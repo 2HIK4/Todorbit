@@ -1,6 +1,6 @@
 # Todorbit
 
-[Official Website](https://2hik4.github.io/Todorbit/) · [Feature Catalogue (54 Capabilities)](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCHITECTURE_MAP.md) · [Open-Source Evidence](docs/OPEN_SOURCE_EVIDENCE.md) · [Contributing](CONTRIBUTING.md)
+[Official Website](https://2hik4.github.io/Todorbit/) · [Feature catalogue](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCHITECTURE_MAP.md) · [Open-Source Evidence](docs/OPEN_SOURCE_EVIDENCE.md) · [Contributing](CONTRIBUTING.md)
 
 ![Todorbit icon](assets/app_icon.png)
 
@@ -17,7 +17,7 @@ Todorbit keeps your **planned date**, **deadline**, **fixed calendar events**, *
 | ![Todorbit Windows Today](docs/screenshots/todorbit-today-redesign.png) | ![Todorbit Android Today](docs/screenshots/todorbit-android-today.png) |
 | *Live `Todorbit.exe` isolated runtime capture (`Graphite Neutral Silver` dark palette).* | *Offscreen synthetic mobile render (`390×844` dark theme).* |
 
-| Interactive Calendar (`Week` Grid) | Embedded Settings > Hotkeys (Beta 30 Candidate) |
+| Interactive Calendar (`Week` Grid) | Embedded Settings > Hotkeys |
 | --- | --- |
 | ![Todorbit Desktop Calendar](docs/screenshots/todorbit-calendar-desktop.png) | ![Todorbit Settings Hotkeys](docs/screenshots/todorbit-settings-hotkeys.png) |
 | *Live `Todorbit.exe` runtime capture showing Day/Week/Month, zoom/undo toolbar, and tasks alongside events.* | *Live `Todorbit.exe` runtime capture of the embedded Hotkeys editor, preset selector, and shortcut filter.* |
@@ -25,13 +25,13 @@ Todorbit keeps your **planned date**, **deadline**, **fixed calendar events**, *
 | Native Windows Tasks Widget (Offscreen Light/Dark-Wallpaper Render) | Native Windows Calendar Widget (Offscreen Light/Dark-Wallpaper Render) |
 | --- | --- |
 | ![Windows Tasks Widget Light](docs/screenshots/widget-tasks-light.png) | ![Windows Calendar Widget Light](docs/screenshots/widget-calendar-light.png) |
-| *Beta 30 candidate `.NET 10` Explorer widget render (`capture-matrix`) with translucent Light palette & directional contrast lift.* | *Beta 30 candidate `.NET 10` Calendar widget render (`capture-matrix`) showing Month dot grid & scrollable Agenda.* |
+| *Beta 30 development line `.NET 10` Explorer widget render (`capture-matrix`) with translucent Light palette & directional contrast lift.* | *Beta 30 development line `.NET 10` Calendar widget render (`capture-matrix`) showing Month dot grid & scrollable Agenda.* |
 
 ---
 
 ## Key Capabilities
 
-Every implemented user-facing capability (`54` verified features across `15` areas, plus transparent platform status and limitations) is inventoried in **[docs/FEATURES.md](docs/FEATURES.md)**:
+The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities across 15 areas for Experimental Beta 30. It distinguishes source and test evidence from runtime checks and lists platform limitations. The [Todorbit Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md) is documented separately as contributor tooling.
 
 1. **Task Planning, Structure & Views**: Separate `scheduledDate` and `deadlineDate`, categories, two-level projects, one-level subtasks, named checklist groups, dependency sequences, progressive recurring step plans, reusable templates, recoverable Archive & Trash, `Saved Views`, `Quick Search` (`Ctrl+K`) covering tasks & events, and multi-criteria `Advanced Search`.
 2. **Interactive Calendar & Smart Reschedule**: Day/Week/Month desktop grid (`CalendarView`) with cursor-anchored zoom, drag/edge resize, and undo (`Ctrl+Z`); touch Android agenda (`MobileCalendar`); deterministic `SmartRescheduleDialog` supporting `move`, `shift`, `push`, `pull`, `swap`, `reorder`, `repack`, `split`, and undo with mandatory preview before committing ([Calendar guide](docs/INTERACTIVE_CALENDAR.md)).
@@ -41,7 +41,7 @@ Every implemented user-facing capability (`54` verified features across `15` are
    - **Android (`RemoteViews`)**: Home-screen Tasks & Calendar widgets with dark/light theme matching and PIN-safe completion routing ([Android guide](docs/ANDROID.md)).
 5. **Local-First Data Safety, Backups & Portability**: Schema v29 SQLite with optimistic CAS revision tokens and atomic multi-table transactions; verified local `VACUUM INTO` snapshots with automatic *Before Restore* recovery copies; portable profile isolation; and selective JSON `SettingsTransfer`.
 6. **Optional Google Drive Backup & Incremental Sync (Experimental)**: Least-privilege `drive.appdata` scope only; client-side **AES-256-GCM + PBKDF2** encrypted full/settings snapshots (`70 MiB` package ceiling); causal `SyncEngine` protocol v2 with **Standard Sync** (readable JSON default) and **Private Encrypted Sync** (Argon2id passphrase wrapper + recovery code), conflict review, and bounded background exchange ([Privacy](docs/PRIVACY.md) · [Sync guide](docs/GOOGLE_DRIVE_SYNC.md) · [Backup guide](docs/GOOGLE_DRIVE_BACKUP.md)).
-7. **Customization & Embedded Hotkeys**: Default `Graphite Neutral Silver` dark palette plus curated presets (`Graphite Violet`, `Amber`, `Sage`, `Beta 27 Teal`, `Dusk`, and `Light`), custom WCAG-checked color picker, non-executable `v1` JSON themes ([Theming](docs/THEMING.md)), inline spell highlighting, and an embedded **Settings > Hotkeys** editor with preset management (Beta 30 candidate).
+7. **Customization & Embedded Hotkeys**: Default `Graphite Neutral Silver` dark palette plus curated presets (`Graphite Violet`, `Amber`, `Sage`, `Beta 27 Teal`, `Dusk`, and `Light`), custom WCAG-checked color picker, non-executable `v1` JSON themes ([Theming](docs/THEMING.md)), inline spell highlighting, and an embedded **Settings > Hotkeys** editor with preset management.
 8. **Resources, Alarms & In-App Updates**: Managed in-SQLite SHA-256 attachments, external paths/URLs, Android share-sheet `SharedInboxScreen`, native scheduled alarms & lock-screen privacy redaction, and SHA-256 / AOSP `ApkVerifier`-verified in-app updates ([Android updates](docs/ANDROID_UPDATES.md)).
 
 ---
@@ -82,7 +82,7 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 | --- | --- | --- | --- |
 | **Latest Public Prerelease** | [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`253f4ed`) | Schema `29` / Protocol `2` | Windows x64 installer (`setup.exe`), portable ZIP, and production-signed Android APKs (`universal`, `arm64`, `x86-64`) with desktop widget contrast/pixel-scroll fixes, embedded **Settings > Hotkeys**, and PR #3 hardening. |
 | **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.30+53` line) | Schema `29` / Protocol `2` | Active Experimental release and stabilization branch (`Stable` remains separate). |
-| **Public Default (`main`)** | Protected release/website anchor | — | Documentation & website updates target `main` cleanly without modifying Stable binaries or merging experimental app code. |
+| **Public Default (`main`)** | Older Windows source and public project pages | — | Public documentation and website updates target `main`. |
 
 - **Disclosures**: Windows binaries are unsigned (Windows 11 primary; Windows 10 limited). Google Drive OAuth branding verification and broad public compliance remain unresolved (disabled by default in source builds until OAuth parameters are supplied). Trademark review remains open ([docs/NAMING_REVIEW.md](docs/NAMING_REVIEW.md)).
 - **Verifiable Public Snapshot**: Metrics, CI workflow links (`Windows checks`, `Android validation`, and `16 KiB PAGE_SIZE=16384` upgrade check), and download counts without fabrication are tracked in [docs/OPEN_SOURCE_EVIDENCE.md](docs/OPEN_SOURCE_EVIDENCE.md).

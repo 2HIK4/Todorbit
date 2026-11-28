@@ -2,16 +2,41 @@
 
 ## Current status
 
+**[v1.0.19-beta.30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)**
+is the current Windows x64 and Android experimental prerelease, build 53, Schema
+29, Sync protocol 2. Its tag points to `253f4ed560018bfbb9acc9f1e110c823c77041d1`.
+See the [Beta 30 verification record](TODORBIT_BETA_30_CANDIDATE.md) for
+exact-source CI, package identity, signed 16 KiB and Windows portable upgrades,
+public asset verification, and remaining manual acceptance steps. The prior
 **[v1.0.19-beta.29](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.29)**
-is the current Windows x64 and Android experimental prerelease, build 52, Schema
-29. Its tag points to `bd9d3375d03964377110943eb7b7a0acd0acc691`. See the
-[Beta 29 verification record](TODORBIT_BETA_29_CANDIDATE.md) for exact-source
-CI, package identity, signed 16 KiB and Windows portable upgrades, public asset
-verification, and the remaining manual acceptance steps. The prior
+checkpoint (`bd9d3375d03964377110943eb7b7a0acd0acc691`, build 52) and
 **[v1.0.19-beta.28](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.28)**
-checkpoint (`21bae9a3407d6e23b82408f36a6e75b286187d64`, build 51) is preserved in
-[its verification record](TODORBIT_BETA_28_CANDIDATE.md). Stable and earlier
-releases retain their classification and assets.
+checkpoint (`21bae9a3407d6e23b82408f36a6e75b286187d64`, build 51) are preserved in
+their verification records. Stable and earlier releases retain their
+classification and assets.
+
+## Public presentation after a release
+
+When shipping a new public Experimental release or changing user-facing features,
+platform availability, privacy/sync disclosures, or distribution assets:
+
+1. Reconcile `README.md`, `docs/FEATURES.md` (preserving capability IDs and
+   keeping developer tooling `F54` separate), `docs/PLATFORM_SUPPORT.md`,
+   `docs/INSTALLATION.md`, `docs/SCREENSHOTS.md`, `docs/OPEN_SOURCE_EVIDENCE.md`,
+   and `website/dist/` against the exact tagged source commit and published
+   release assets.
+2. Keep `ANDROID-SHA256SUMS.txt` scoped to public GitHub release assets and store
+   Play bundle checksums in `ANDROID-PLAY-SHA256SUMS.txt`.
+3. Label every screenshot with its release line and capture method (`live
+   isolated runtime`, `offscreen render`, or `capture-matrix`), using only
+   isolated synthetic records.
+4. Run `python tools/dev/check-docs.py`,
+   `python -m unittest discover -s tools -p test_public_readiness_hygiene.py`,
+   `python website/verify.py`, and `python website/verify_live.py --preview`
+   before opening or merging a public presentation PR to `main`.
+5. After merging to `main` and dispatching `.github/workflows/pages.yml` with
+   `publish_approved=true`, verify `python website/verify_live.py` against
+   `https://2hik4.github.io/Todorbit/`.
 
 ## Historical Beta 22 checkpoint
 

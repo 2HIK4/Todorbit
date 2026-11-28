@@ -198,6 +198,23 @@ class TestImpactBehavior(unittest.TestCase):
         res = self._run_impact(explicit_files=["docs/TESTING.md"])
         self.assertEqual(res["SelectedTests"], ["tools/dev/check-docs.py"])
 
+    def test_public_presentation_paths_select_docs_and_website_checks(self):
+        expected = {'tools/dev/check-docs.py', 'tools/test_public_readiness_hygiene.py'}
+        for path in ('website/dist/assets/site.css', 'README.md', 'docs/FEATURES.md', 'CONTRIBUTING.md', 'docs/PRIVACY.md'):
+            with self.subTest(path=path):
+                result = self._run_impact(explicit_files=[path])
+                self.assertEqual(set(result['SelectedTests']), expected)
+                self.assertFalse(result['RequiresBroadRegression'])
+                self.assertEqual(result['UnmappedFiles'], [])
+
+        res_cat = self._run_impact(explicit_files=['tools/dev/check_public_catalogue.py'])
+        self.assertTrue(
+            {'tools/dev/check-docs.py', 'tools/test_dev_verify.py', 'tools/test_public_readiness_hygiene.py'}.issubset(
+                set(res_cat['SelectedTests'])
+            )
+        )
+        self.assertEqual(res_cat['UnmappedFiles'], [])
+
     def test_auto_branch_baseline_detection(self):
         """Auto-detection captures committed branch diffs plus staged, unstaged, deleted, renamed, and untracked changes."""
         import tempfile

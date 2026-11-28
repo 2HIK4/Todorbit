@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Public Readiness Integration, Live Deployment & Prevention Checks (2026-11-28)
+
+| Invocation / purpose | Source / artifact | Result | Notes / limits |
+| --- | --- | --- | --- |
+| PR #7 exact-head CI (`46141516033` Pages validate, `46141515923` Windows checks) & `main` Pages deploy (`46161416257`) | `88655f4` -> `main` @ `efe5dab` | PASS (`success`) | `46161416257` deployed `https://2hik4.github.io/Todorbit/` (`validate` & `deploy` `success`); post-merge `Windows checks` [`46161397649`](https://github.com/2HIK4/Todorbit/actions/runs/46161397649) running |
+| `python website/verify_live.py` (published mode) & Playwright/axe live audit (`live-verify.cjs`) | `https://2hik4.github.io/Todorbit/` & `https://github.com/2HIK4/Todorbit` | PASS | `10/10` published files SHA-256 matched; `17` links; `18` viewport/theme/legal rows `0` WCAG AA axe violations, `0` console/network errors, `4/4` keyboard focus checks; logged-out GitHub README images & overflow clean |
+| PR #8 exact-head CI (`46141619141` Android validation + API 35 emulator, `46141619186` Lightweight CI) | `66f815b` -> `feature/todorbit-beta27-refinement` @ `4d62171` | PASS (`success`) | Kotlin `2.4.21` (`CVE-2026-53914`), notice bundling, Play checksum separation verified |
+| Experimental prevention Python/TDAT/docs/website suite (`check-docs.py`, `test_public_readiness_hygiene.py`, `test_dev_verify.py`, `test_impact_behavior.py`, `test_prepare_android_release.py`, `test_workspace_paths.py`, `test_architecture_boundaries.py`, `test_process_invocation_safety.py`, `dev registry --refresh/--validate`, `test_registry_sync.py`, `website/verify.py`, `git diff --check`) | `docs/public-readiness-prevention` above `4d62171` | PASS | `231` tests registered & validated; `0` doc errors; `3` static pages verified; `check_public_catalogue.py` regression checks pass |
+| OpenSSF Scorecard v5.7.0 (`scorecard.exe --repo=github.com/2HIK4/Todorbit`) | Live `main` @ `efe5dab` | `4.8 / 10` | Up from `4.2/10` baseline (`Pinned-Dependencies` `0 -> 10`; `CI-Tests: 10`); `Branch-Protection`, `Code-Review`, `SAST`, `Signed-Releases`, `Dependency-Update-Tool` remain `0` |
+
 ## Beta 30 Publication & Exact-Source Verification (`253f4ed`, `1.0.19-beta.30+53`, 2026-11-28)
 
 Exact candidate `253f4ed560018bfbb9acc9f1e110c823c77041d1` on `feature/todorbit-beta27-refinement`.

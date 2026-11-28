@@ -1,5 +1,11 @@
 # AI Review Queue
 
+## PUBLIC-READINESS-INTEGRATION-2026-11-28 — PR #7 & PR #8 Integration, Live Deployment & Prevention Closure (2026-11-28)
+
+- **Independent Reviews**: Separate read-only `research` subagent reviews approved PR #7 (`88655f4` -> `main` @ `efe5dab`) and committed PR #8 (`66f815b` -> `feature/todorbit-beta27-refinement` @ `4d62171`), while rejecting incomplete uncommitted Codex work (`pr8_uncommitted.patch`) due to missing `tools/dev/check_public_catalogue.py` and deleted catalogue integrity assertions.
+- **Remediation & Scope**: Recovered Codex's interrupted edits on `docs/public-readiness-prevention`, implemented `tools/dev/check_public_catalogue.py`, restored catalogue integrity + `sys.path` + `Impact.psm1` coverage across all public presentation files, synced `website/` from `main`, fixed `docs/FEATURES.md` heading 15 formatting, and updated `docs/RELEASE.md`, `docs/DEVELOPER_AUTOMATION_TOOLKIT.md`, `.agents/skills/todorbit-regression/SKILL.md`, `docs/PROGRESS.md`, and `docs/TEST_RUN_LEDGER.md`.
+- **Status**: Verified locally across all Python/TDAT/docs/website/registry checks (`231` tests validated); queued for `Lightweight CI` and final independent review before merging into `feature/todorbit-beta27-refinement`.
+
 ## FINAL-ADVERSARIAL-REVIEW-BETA30-CANDIDATE — Post-Recovery Independent Review & Release Readiness (2026-11-27)
 
 - **Reviewer**: Independent read-only research subagent (`12343420-e948-4dc8-95d5-4fe1e3bfd5bc`) across `f121cd6`, `452bc98`, and `f4de457`.
