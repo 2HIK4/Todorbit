@@ -100,7 +100,8 @@ tools/dev/
   ├── feature_contexts.json     # Curated AI feature context packs (23 features; tests derived from features.json)
   ├── registry.json             # Centralized test registry (228 test suites)
   ├── generate_fixture.py       # Deterministic SQLite fixture generator
-  ├── check-docs.py             # Documentation link and cross-reference validator
+  ├── check_public_catalogue.py # Public feature catalogue and README parity validator
+  ├── check-docs.py             # Documentation link, map, and catalogue validator
   ├── test_toolkit_self.ps1     # 18-point automated self-test suite
   └── modules/
         ├── Doctor.psm1         # Environment audit, toolchain resolution, RAM/disk contention

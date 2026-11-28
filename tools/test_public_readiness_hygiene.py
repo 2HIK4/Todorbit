@@ -6,20 +6,30 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools' / 'dev'))
+from check_public_catalogue import validate_catalogue, validate_readme_catalogue
 
 
 class PublicReadinessHygieneTests(unittest.TestCase):
-    def test_features_catalogue_counts_match_summary(self):
-        features_doc = (ROOT / 'docs/FEATURES.md').read_text(encoding='utf-8')
-        row_ids = re.findall(r'\|\s+\*\*(F\d+)\*\*\s+\|', features_doc)
-        self.assertGreaterEqual(len(row_ids), 50)
-        self.assertEqual(len(row_ids), len(set(row_ids)), 'Duplicate feature IDs in docs/FEATURES.md')
-        total_match = re.search(
-            r'\|\s+\*\*Total\*\*\s+\|\s+\*\*(\d+)\s+Feature Areas\*\*\s+\|\s+\*\*(\d+)\*\*\s+\|',
-            features_doc,
-        )
-        self.assertIsNotNone(total_match, 'Missing Total summary row in docs/FEATURES.md')
-        self.assertEqual(int(total_match.group(2)), len(row_ids))
+    def test_features_catalogue_integrity_and_readme_parity(self):
+        catalogue = (ROOT / 'docs/FEATURES.md').read_text(encoding='utf-8')
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertEqual(validate_catalogue(catalogue), [])
+        self.assertEqual(validate_readme_catalogue(readme, catalogue), [])
+
+    def test_catalogue_validator_catches_regressions(self):
+        catalogue = (ROOT / 'docs/FEATURES.md').read_text(encoding='utf-8')
+        self.assertEqual(validate_catalogue(catalogue), [])
+        dup = catalogue.replace('| **F02** |', '| **F01** |', 1)
+        self.assertTrue(any('duplicate' in err for err in validate_catalogue(dup)))
+        bad_total = catalogue.replace('| **Total** | **15 areas** | **53** |', '| **Total** | **15 areas** | **54** |', 1)
+        self.assertTrue(any('Total row lists 54' in err for err in validate_catalogue(bad_total)))
+        no_total = re.sub(r'^\| \*\*Total\*\* .*$', '', catalogue, flags=re.M)
+        self.assertTrue(any('missing Total' in err for err in validate_catalogue(no_total)))
+
+    def test_website_does_not_reference_stale_54_feature_count(self):
+        index_html = (ROOT / 'website/dist/index.html').read_text(encoding='utf-8')
+        self.assertNotIn('54-feature', index_html)
 
     def test_public_docs_and_website_contain_no_local_paths(self):
         public_paths = [

@@ -5,6 +5,9 @@ import re
 import sys
 from urllib.parse import unquote
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_public_catalogue import validate_catalogue
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULTS = ['AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'SECURITY.md',
             'docs/DEVELOPMENT.md', 'docs/INSTALLATION.md', 'docs/FEATURES.md',
@@ -14,7 +17,7 @@ DEFAULTS = ['AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'SECURITY.md',
             'docs/ARCHITECTURE_MAP.md', 'docs/ARCHITECTURE.md',
             'docs/CODEX_WORKFLOW.md', 'docs/TESTING.md', 'docs/ANDROID.md',
             'docs/ANDROID_SETUP.md', 'docs/ANDROID_GOOGLE_DRIVE.md',
-            'docs/ANDROID_RELEASE.md', 'docs/ANDROID_UPDATES.md']
+            'docs/ANDROID_RELEASE.md', 'docs/ANDROID_UPDATES.md', 'website/README.md']
 
 
 def validate(files=DEFAULTS):
@@ -27,6 +30,8 @@ def validate(files=DEFAULTS):
     for filename in files:
         file = ROOT / filename
         content = file.read_text(encoding='utf-8-sig')
+        if filename == 'docs/FEATURES.md':
+            errors.extend(f'{filename}: {problem}' for problem in validate_catalogue(content))
         for target in re.findall(r'\]\(([^)]+)\)', content):
             target = unquote(target.split('#')[0].strip('<>'))
             if not target or re.match(r'\w+://|mailto:', target):

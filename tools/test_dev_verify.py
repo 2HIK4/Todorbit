@@ -1,5 +1,4 @@
 """Check explicit verification plans and fail-closed command execution."""
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -38,10 +37,10 @@ class CatalogTest(unittest.TestCase):
         self.assertNotIn("'uninstall'", harness)
 
     def test_document_routes_and_feature_paths_exist(self):
-        spec = importlib.util.spec_from_file_location('doc_check', ROOT / 'tools/dev/check-docs.py')
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(module.validate(), [])
+        result = subprocess.run(
+            [sys.executable, 'tools/dev/check-docs.py'], cwd=ROOT, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 @unittest.skipUnless(SHELL, 'PowerShell is required for verification helper checks')

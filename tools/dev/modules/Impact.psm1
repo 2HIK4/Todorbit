@@ -488,10 +488,28 @@ function Invoke-ImpactAnalysis {
             }
         }
 
-        # 11. Documentation-only files
-        if ($clean -match '\.md$' -or $clean -match '^docs/') {
+        # 11. Documentation and public website
+        if ($clean -match '\.md$' -or $clean -match '^(docs|website)/') {
             $fileMapped = $true
             Add-SelectedTest -TestPath 'tools/dev/check-docs.py' -SourceFile $clean -Reason "Documentation integrity check: $clean" -Category 'Documentation'
+        }
+        $publicPresentationPaths = @(
+            'README.md',
+            'CONTRIBUTING.md',
+            'SECURITY.md',
+            'docs/FEATURES.md',
+            'docs/OPEN_SOURCE_EVIDENCE.md',
+            'docs/OPEN_SOURCE_READINESS.md',
+            'docs/PLATFORM_SUPPORT.md',
+            'docs/CONTRIBUTOR_TASKS.md',
+            'docs/INSTALLATION.md',
+            'docs/ROADMAP.md',
+            'docs/PRIVACY.md',
+            'tools/dev/check_public_catalogue.py',
+            'tools/dev/check-docs.py'
+        )
+        if ($clean -match '^website/' -or $clean -in $publicPresentationPaths) {
+            Add-SelectedTest -TestPath 'tools/test_public_readiness_hygiene.py' -SourceFile $clean -Reason "Public presentation check: $clean" -Category 'PublicPresentation'
         }
 
         if (-not $fileMapped) {
