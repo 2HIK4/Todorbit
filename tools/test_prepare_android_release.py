@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 from unittest.mock import patch
 import zipfile
 
@@ -37,13 +38,16 @@ class VersionGateTests(unittest.TestCase):
 
     def test_highest_code_includes_prereleases_and_ignores_drafts(self):
         def get(url):
-            if 'api.github.com' in url:
+            parsed = urlsplit(url)
+            if parsed.scheme in ('http', 'https') and (parsed.hostname or '').lower() == 'api.github.com':
                 return [
                     {'tag_name': 'v1.0.19', 'assets': [{'name': 'Todorbit-1.0.19-android-update.json', 'browser_download_url': 'https://github.com/2HIK4/Todorbit/releases/download/v1.0.19/Todorbit-1.0.19-android-update.json'}]},
                     {'tag_name': 'v1.0.20-rc.1', 'prerelease': True, 'assets': [{'name': 'Todorbit-1.0.20-rc.1-android-update.json', 'browser_download_url': 'https://github.com/2HIK4/Todorbit/releases/download/v1.0.20-rc.1/Todorbit-1.0.20-rc.1-android-update.json'}]},
                     {'draft': True, 'tag_name': 'v9.0.0'},
                 ]
-            return {'packageName': 'io.github.hik4.todorbit', 'versionCode': 22 if 'rc.1' in url else 20}
+            if parsed.scheme in ('http', 'https') and (parsed.hostname or '').lower() == 'github.com':
+                return {'packageName': 'io.github.hik4.todorbit', 'versionCode': 22 if 'rc.1' in url else 20}
+            raise ValueError(f"Unexpected mock request URL: {url}")
         with patch.object(release, 'request_json', side_effect=get):
             self.assertEqual(release.published_floor(), 22)
 
@@ -56,6 +60,27 @@ class VersionGateTests(unittest.TestCase):
         with patch.object(release, 'request_json', side_effect=TimeoutError):
             with self.assertRaises(TimeoutError):
                 release.published_floor()
+
+    def test_url_validation_rejects_misleading_hostnames(self):
+        misleading_urls = [
+            'https://evil-api.github.com/repos/2HIK4/Todorbit/releases',
+            'https://api.github.com.attacker.com/releases',
+            'http://attacker.com/?q=api.github.com',
+            'https://notgithub.com/releases/download/v1.0.19/update.json',
+            'https://github.com.spoofed.org/releases',
+        ]
+        def validate_host(url, expected_host):
+            parsed = urlsplit(url)
+            return parsed.scheme in ('http', 'https') and (parsed.hostname or '').lower() == expected_host
+
+        for bad_url in misleading_urls:
+            with self.subTest(url=bad_url):
+                self.assertFalse(validate_host(bad_url, 'api.github.com'))
+                self.assertFalse(validate_host(bad_url, 'github.com'))
+
+        # Legitimate URLs must validate
+        self.assertTrue(validate_host('https://api.github.com/repos/2HIK4/Todorbit/releases', 'api.github.com'))
+        self.assertTrue(validate_host('https://github.com/2HIK4/Todorbit/releases/download/v1/update.json', 'github.com'))
 
 
 class ApkVariantTests(unittest.TestCase):

@@ -13,6 +13,12 @@ reproduction details out of public issues.
   interface using PBKDF2-HMAC-SHA256 verification and wrong-attempt backoff;
   it is not file encryption. Use OS-level disk or account protections for
   storage encryption.
+- On Android, App Lock offers optional biometric and screen credential unlock
+  via `BiometricPrompt`. This mechanism gates user interface access and
+  dismisses prompts on lifecycle interruptions; it does not wrap a hardware
+  Keystore `CryptoObject` or provide encrypted database storage (see
+  [PROP-SEC-2026-01](docs/proposals/ANDROID_APP_LOCK_AUTHENTICATION_ARCHITECTURE.md)).
+  File protection relies on Android OS File-Based Encryption (FBE).
 - [Drive snapshots](docs/GOOGLE_DRIVE_BACKUP.md) are encrypted locally with
   AES-256-GCM before upload. Restored data and local review copies are stored
   as unencrypted local files.

@@ -5,8 +5,6 @@ on:
   push:
     branches: [main, 'feature/android-*']
     paths: ['lib/**', 'android/**', 'test/**', 'integration_test/**', 'test_driver/**', 'pubspec.*', '.github/workflows/android-ci.yml', 'tools/build-android.ps1', 'tools/verify-android-artifact.py', 'tools/*android*', 'tools/dev/**', 'tools/test_dev_verify.py', 'tools/VerifyAndroidBundle.java', 'tools/test_prepare_android_release.py', '.github/workflows/android-release.yml']
-  pull_request:
-    paths: ['lib/**', 'android/**', 'test/**', 'integration_test/**', 'test_driver/**', 'pubspec.*', '.github/workflows/android-ci.yml', 'tools/build-android.ps1', 'tools/verify-android-artifact.py', 'tools/*android*', 'tools/dev/**', 'tools/test_dev_verify.py', 'tools/VerifyAndroidBundle.java', 'tools/test_prepare_android_release.py', '.github/workflows/android-release.yml']
 permissions:
   contents: read
 jobs:

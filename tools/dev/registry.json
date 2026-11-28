@@ -1,14 +1,14 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-28T22:12:17.0244733+03:00",
-    "TotalTests":  233,
+    "GeneratedAt":  "2026-11-28T23:54:13.0643034+03:00",
+    "TotalTests":  234,
     "Metrics":  {
-                    "TotalExecutableSuites":  233,
+                    "TotalExecutableSuites":  234,
                     "DartUnitAndWidgetSuites":  213,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  17,
+                    "ToolTestSuites":  18,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1280
+                    "EstimatedIndividualTestCases":  1287
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4423,6 +4423,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_ci_workflows",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_dependency_vulnerabilities",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_dependency_vulnerabilities.py",
+                      "Command":  "python -m unittest discover -s tools -p test_dependency_vulnerabilities.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_dependency_vulnerabilities",
                       "Prerequisites":  [
                                             "python"
                                         ]
