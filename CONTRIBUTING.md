@@ -61,4 +61,6 @@ Replace `tasks` with the affected feature. Run the relevant data-safety suites i
 - State what changes, which platforms are affected, and what you tested. Name skipped or blocked checks.
 - Include screenshots from synthetic data for visual changes. Update the feature catalogue, platform matrix, guides, or release notes where behavior changes.
 - Keep personal profiles, databases, backups, diagnostic logs, credentials, and signing material private. Use [private security reporting](SECURITY.md) for vulnerabilities.
+- Dependency updates arrive via `.github/dependabot.yml` (grouped weekly PRs targeting `main` for GitHub Actions and `feature/todorbit-beta27-refinement` for application ecosystems). Never enable auto-merge; roll back a problematic dependency PR with `git revert -m 1 <merge-sha>` and re-verify lockfiles.
+- Keep external GitHub Actions pinned to full 40-character commit SHAs with `persist-credentials: false`, and run `python tools/check_security_hygiene.py` after workflow, `.csproj`, or Android build-config changes.
 - For themes and reviewed attributions, follow the [theme guide](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/THEMING.md) and existing [contributor registry](assets/contributors.json).

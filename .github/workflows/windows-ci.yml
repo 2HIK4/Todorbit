@@ -1,8 +1,8 @@
 name: Windows checks
 
 on:
-  push:
-  pull_request:
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,6 +11,10 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 60
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -18,6 +22,9 @@ jobs:
       - name: Install and verify pinned Inno Setup before app checks
         shell: pwsh
         run: ./tools/install-inno-setup-ci.ps1
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
@@ -32,6 +39,15 @@ jobs:
         run: flutter analyze
       - name: Run Flutter tests
         run: flutter test --concurrency=1
+      - name: Check security hygiene and SBOM suite
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tools -p test_sbom.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tools -p test_security_hygiene.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/check_security_hygiene.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check public OAuth configuration and packaging gates
         shell: pwsh
         run: ./tools/test-google-drive-release-config.ps1
@@ -55,6 +71,21 @@ jobs:
       - name: Release candidate checksums
         shell: pwsh
         run: ./tools/write-release-checksums.ps1
+      - name: Generate SPDX 2.3 SBOM
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\r\n]+)').Matches[0].Groups[1].Value
+          python tools/generate-sbom.py --output ("release/Todorbit-" + $version + "-sbom.spdx.json")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Attest Windows release candidate provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/Todorbit-*-setup.exe
+            release/Todorbit-*-portable.zip
+            release/Todorbit-*-SHA256SUMS.txt
+            release/Todorbit-*-sbom.spdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-release-candidate

@@ -38,3 +38,23 @@ Windows source snapshot.
 
 See [PRIVACY.md](docs/PRIVACY.md) and [PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)
 for current distribution and experimental service limits.
+
+## Supply-chain & static security controls
+
+- GitHub Dependency graph, Dependabot alerts, Dependabot security updates,
+  secret scanning, push protection, and private vulnerability reporting are
+  enabled on `2HIK4/Todorbit`.
+- Automated dependency maintenance is configured in `.github/dependabot.yml`
+  (weekly grouped `github-actions` updates across `main` and
+  `feature/todorbit-beta27-refinement`, plus `pub`, `gradle`, and `nuget`
+  targeting `feature/todorbit-beta27-refinement`). Dependency PRs never
+  auto-merge and require passing `CI Gate` (`ci-gate`) and `CodeQL`.
+- CI workflows pin third-party actions to full 40-character commit SHAs with
+  explicit `permissions:` and `persist-credentials: false`, run
+  `tools/check_security_hygiene.py`, `.NET 10` Roslyn analyzers, and CodeQL
+  (`actions`, `python`, `csharp` on `main`; plus conditional Android
+  `java-kotlin` on Experimental).
+- Non-PR release-candidate workflows generate SPDX 2.3 SBOMs
+  (`tools/generate-sbom.py`) and GitHub build provenance attestations. Build
+  provenance attestations are **not** Windows Authenticode signatures;
+  published Windows binaries remain unsigned.

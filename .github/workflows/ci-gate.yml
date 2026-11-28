@@ -1,0 +1,101 @@
+name: CI Gate
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  detect-changes:
+    name: Detect Applicable Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_windows: ${{ steps.scope.outputs.run_windows }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Evaluate changed paths
+        id: scope
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          changed="$(git diff --name-only "$base...$head")"
+          if printf '%s\n' "$changed" | grep -qvE '^((docs|website)/|\.github/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE|dependabot\.yml$)|[^/]+\.md$)'; then
+            echo "run_windows=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_windows=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  docs-and-security:
+    name: Docs, Website & Security Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - name: Run documentation, website, SBOM, and security checks
+        run: |
+          python -m unittest discover -s tools/dev -p test_check_docs.py
+          python tools/dev/check-docs.py
+          python website/verify.py
+          python -m unittest discover -s tools -p test_sbom.py
+          python -m unittest discover -s tools -p test_security_hygiene.py
+          python tools/check_security_hygiene.py
+
+  windows-checks:
+    name: Windows Release & Packaging Checks
+    needs: [detect-changes, docs-and-security]
+    if: needs.detect-changes.outputs.run_windows == 'true'
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    uses: ./.github/workflows/windows-ci.yml
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [detect-changes, docs-and-security, windows-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DETECT_RESULT: ${{ needs.detect-changes.result }}
+      DOCS_SEC_RESULT: ${{ needs.docs-and-security.result }}
+      WIN_RESULT: ${{ needs.windows-checks.result }}
+      RUN_WIN: ${{ needs.detect-changes.outputs.run_windows }}
+    steps:
+      - name: Evaluate aggregate CI gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$DETECT_RESULT" = "success"
+          test "$DOCS_SEC_RESULT" = "success"
+          if [ "$RUN_WIN" = "true" ]; then
+            test "$WIN_RESULT" = "success"
+          elif [ "$WIN_RESULT" != "skipped" ]; then
+            echo "Unexpected Windows check state: $WIN_RESULT" >&2
+            exit 1
+          fi

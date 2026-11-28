@@ -31,7 +31,7 @@
 
 - Update the feature catalogue, platform matrix, relevant user guides, and changelog or release notes together when release behavior changes. Tie claims to source, tests, and separately labeled runtime evidence.
 - Link each release claim to a specific public tag or commit. Distinguish the current Experimental release, app development, the older default-branch source, and the Stable update channel.
-- For public Markdown run python tools/dev/check-docs.py. For Pages changes run python website/verify.py and check the served preview on narrow and wide viewports, both themes, keyboard navigation, and affected download paths.
+- For public Markdown run python tools/dev/check-docs.py. For Pages changes run python website/verify.py and check the served preview on narrow and wide viewports, both themes, keyboard navigation, and affected download paths. For workflow, dependency, `.csproj`, or Android build-config edits, run `python tools/check_security_hygiene.py` and `python -m unittest discover -s tools -p "test_*.py"`. Keep actions pinned to 40-hex commit SHAs with `persist-credentials: false` and preserve `.github/dependabot.yml` branch separation (`main` vs `feature/todorbit-beta27-refinement`).
 - Use isolated synthetic records for screenshot captures. Label runtime and offscreen captures and record their provenance. Preserve signing, OAuth, data-storage, and platform limitations in public copy.
 - Reconcile release and checksum links against published assets before requesting deployment. Keep website publication under the existing maintainer workflow.
 
