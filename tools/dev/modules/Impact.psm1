@@ -394,7 +394,7 @@ function Invoke-ImpactAnalysis {
         }
 
         # 7. Test, Toolkit & CI infrastructure changes
-        if ($clean -match '^tools/' -or $clean -match '^\.github/workflows/' -or $clean -match '^dev\.(ps1|cmd)$') {
+        if ($clean -match '^tools/' -or $clean -match '^\.github/(workflows/|dependabot\.yml$)' -or $clean -match '^dev\.(ps1|cmd)$') {
             $isInfraChange = $true
             $fileMapped = $true
             $infraTests = @(
@@ -403,6 +403,8 @@ function Invoke-ImpactAnalysis {
                 'tools/test_ci_workflows.py',
                 'tools/test_architecture_boundaries.py',
                 'tools/test_registry_sync.py',
+                'tools/test_security_hygiene.py',
+                'tools/test_sbom.py',
                 'tools/dev/check-docs.py'
             )
             if ($clean -match '^tools/dev/(modules/|dev\.ps1|registry\.json|features\.json|test_)') {
@@ -456,7 +458,7 @@ function Invoke-ImpactAnalysis {
             $isPlatformChange = $true
             $fileMapped = $true
             $platforms.Add('Android') | Out-Null
-            foreach ($at in @('test/android_platform_test.dart', 'test/android_widget_action_test.dart', 'test/mobile_workspace_test.dart')) {
+            foreach ($at in @('test/android_platform_test.dart', 'test/android_widget_action_test.dart', 'test/mobile_workspace_test.dart', 'tools/test_security_hygiene.py', 'tools/test_sbom.py')) {
                 Add-SelectedTest -TestPath $at -SourceFile $clean -Reason "Android platform file change: $clean" -Category 'PlatformAndroid'
             }
         }
@@ -464,8 +466,14 @@ function Invoke-ImpactAnalysis {
             $isPlatformChange = $true
             $fileMapped = $true
             $platforms.Add('Windows') | Out-Null
-            foreach ($wt in @('test/native_widget_service_test.dart', 'test/desktop_widget_test.dart', 'test/widget_release_audit_test.dart', 'tools/test_background_sync_schema.py')) {
+            foreach ($wt in @('test/native_widget_service_test.dart', 'test/desktop_widget_test.dart', 'test/widget_release_audit_test.dart', 'tools/test_background_sync_schema.py', 'tools/test_security_hygiene.py', 'tools/test_sbom.py')) {
                 Add-SelectedTest -TestPath $wt -SourceFile $clean -Reason "Windows platform or widget shell change: $clean" -Category 'PlatformWindows'
+            }
+        }
+        if ($clean -eq 'THIRD_PARTY_NOTICES.md') {
+            $fileMapped = $true
+            foreach ($nt in @('tools/test_prepare_android_release.py', 'tools/test_security_hygiene.py')) {
+                Add-SelectedTest -TestPath $nt -SourceFile $clean -Reason "Third-party notice change: $clean" -Category 'ReleaseNotices'
             }
         }
 

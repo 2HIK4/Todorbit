@@ -129,6 +129,10 @@ jobs:
   windows-verification:
     name: Windows Full Verification
     if: inputs.test_group == 'windows-verification'
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
     uses: ./.github/workflows/windows-ci.yml
     secrets:
       GOOGLE_DRIVE_RELEASE_CONFIG: ${{ secrets.GOOGLE_DRIVE_RELEASE_CONFIG }}

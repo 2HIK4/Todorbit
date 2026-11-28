@@ -1,14 +1,14 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-28T18:49:30.1026241+03:00",
-    "TotalTests":  231,
+    "GeneratedAt":  "2026-11-28T22:12:17.0244733+03:00",
+    "TotalTests":  233,
     "Metrics":  {
-                    "TotalExecutableSuites":  231,
+                    "TotalExecutableSuites":  233,
                     "DartUnitAndWidgetSuites":  213,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  15,
+                    "ToolTestSuites":  17,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1271
+                    "EstimatedIndividualTestCases":  1280
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4523,6 +4523,46 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_registry_sync",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_sbom",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_sbom.py",
+                      "Command":  "python -m unittest discover -s tools -p test_sbom.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_sbom",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_security_hygiene",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_security_hygiene.py",
+                      "Command":  "python -m unittest discover -s tools -p test_security_hygiene.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_security_hygiene",
                       "Prerequisites":  [
                                             "python"
                                         ]

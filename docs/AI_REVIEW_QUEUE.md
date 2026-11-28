@@ -1,5 +1,10 @@
 # AI Review Queue
 
+## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
+
+- **Scope & Changes (`security/hardening-supply-chain-and-notices`)**: Enabled `.NET 10` Roslyn analyzers (`widget-shell-probe.csproj`), added `tools/generate-sbom.py` + `tools/test_sbom.py` (SPDX 2.3), added `tools/check_security_hygiene.py` + `tools/test_security_hygiene.py`, pinned all external actions across Android/Pages/verification workflows, added `.github/workflows/codeql.yml` (`actions`, `python`, `csharp`, conditional `java-kotlin`) and `.github/workflows/ci.yml` `dotnet-checks` + aggregate `CI Gate` (`ci-gate`), added non-PR `actions/attest-build-provenance` + SPDX SBOM emission in `windows-ci.yml` and `android-release.yml` (GitHub artifacts only), updated `THIRD_PARTY_NOTICES.md` & `tools/test_prepare_android_release.py` (CRLF + split-APK notices/checksums), and wired TDAT `Impact.psm1` + `registry.json` (`233` tests).
+- **Status**: Verified locally across `109` Python tool checks (`1` `pwsh` skip), `17/17` impact tests, `233`-suite TDAT registry validation, `0`-warning `.NET 10` Release analyzer build, `check_security_hygiene.py`, `check-docs.py`, `website/verify.py`, and `git diff --check`; queued for independent review and GitHub Actions CI before merging to `feature/todorbit-beta27-refinement`.
+
 ## PUBLIC-READINESS-INTEGRATION-2026-11-28 — PR #7 & PR #8 Integration, Live Deployment & Prevention Closure (2026-11-28)
 
 - **Independent Reviews**: Separate read-only `research` subagent reviews approved PR #7 (`88655f4` -> `main` @ `efe5dab`) and committed PR #8 (`66f815b` -> `feature/todorbit-beta27-refinement` @ `4d62171`), while rejecting incomplete uncommitted Codex work (`pr8_uncommitted.patch`) due to missing `tools/dev/check_public_catalogue.py` and deleted catalogue integrity assertions.

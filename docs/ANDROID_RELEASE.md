@@ -89,8 +89,14 @@ signature, native alignment and checksums, and emits:
 - `Todorbit-<version>-android-update.json`
 - `ANDROID-SHA256SUMS.txt` covers the APKs, update metadata, and Android notes intended for GitHub.
 - `ANDROID-PLAY-SHA256SUMS.txt` covers the Play bundle for the separate candidate and stays with that candidate.
+- `Todorbit-<version>-android-sbom.spdx.json` captures SPDX 2.3 dependency inventory, and `actions/attest-build-provenance` attests the GitHub candidate APK, update metadata, and `ANDROID-SHA256SUMS.txt` digests (never the unpublished Play AAB).
 
 The preparation check also verifies the exact project third-party notice inside each package. Use a fresh candidate output directory so files from an earlier build cannot be mistaken for the current candidate.
+
+### Protected environment status (`android-signing`)
+
+- **Confirmed present**: `github-pages` environment; repository secret `GOOGLE_DRIVE_RELEASE_CONFIG`.
+- **Confirmed missing (owner action required before dispatching `.github/workflows/android-release.yml`)**: GitHub environment `android-signing` restricted to `feature/todorbit-beta27-refinement` (or explicit release tags), secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`, and environment variable `ANDROID_SIGNING_CERT_SHA256` = `00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`. Verify `ANDROID_SIGNING_CERT_SHA256` against the prior published APK before triggering a signed candidate run, and never print or commit secret values.
 
 These are unpublished Actions artifacts retained 14 days; artifact access follows
 the repository's Actions permissions and is not made private by environment
