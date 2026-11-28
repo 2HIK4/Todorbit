@@ -55,6 +55,10 @@ class SbomGeneratorTests(unittest.TestCase):
         second = sbom_mod.build_sbom(ROOT, created="2026-11-28T00:00:00Z")
         self.assertEqual(first, second)
 
+    def test_sbom_default_created_is_utc_z(self):
+        payload = sbom_mod.build_sbom(ROOT)
+        self.assertRegex(payload["creationInfo"]["created"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
 
 if __name__ == "__main__":
     unittest.main()

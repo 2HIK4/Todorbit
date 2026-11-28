@@ -11,8 +11,10 @@ from pathlib import Path
 ACTION_USES_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")
 PINNED_ACTION_RE = re.compile(r"^[^@]+@[0-9a-f]{40}$")
 DANGEROUS_RUN_INTERP_RE = re.compile(
-    r"\$\{\{\s*github\.event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body)|"
-    r"comment\.body|review\.body|head_commit\.message|commits\[[^\]]+\]\.message)\s*\}\}"
+    r"\$\{\{\s*(?:github\.head_ref|github\.event\.(?:issue\.(?:title|body)|"
+    r"pull_request\.(?:title|body|head\.(?:ref|label))|"
+    r"discussion\.(?:title|body)|comment\.body|review\.body|"
+    r"head_commit\.message|commits\[[^\]]+\]\.message))\s*\}\}"
 )
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----")
 
@@ -33,8 +35,13 @@ def check_workflows(repo_root: Path, require_ci_gate: bool = True) -> list[str]:
         lines = text.splitlines()
         rel = wf_path.relative_to(repo_root).as_posix()
 
-        if not re.search(r"(?m)^permissions:\s*($|\S)", text):
+        perm_match = re.search(r"(?m)^permissions:\s*(.*)$", text)
+        if not perm_match:
             errors.append(f"{rel}: missing explicit top-level 'permissions:' block.")
+        else:
+            perm_value = perm_match.group(1).split("#", 1)[0].strip()
+            if perm_value in {"write-all", "read-all"}:
+                errors.append(f"{rel}: overly broad top-level permissions '{perm_value}'.")
 
         if re.search(r"(?m)^  ci-gate:\s*$", text) and re.search(r"(?m)^\s*name:\s*CI Gate\s*$", text):
             found_ci_gate = True
@@ -54,7 +61,7 @@ def check_workflows(repo_root: Path, require_ci_gate: bool = True) -> list[str]:
             if re.match(r"^\s*(?:-\s*)?run:\s*", line):
                 if DANGEROUS_RUN_INTERP_RE.search(line):
                     errors.append(f"{rel}:{idx}: untrusted github.event interpolation inside run step.")
-                if line.rstrip().endswith(("|", "|-", ">", ">-")):
+                if re.match(r"^\s*(?:-\s*)?run:\s*[|>][0-9+-]*(?:\s+#.*)?$", line):
                     in_run_block = True
                     run_indent = indent
 
@@ -65,16 +72,22 @@ def check_workflows(repo_root: Path, require_ci_gate: bool = True) -> list[str]:
                     errors.append(f"{rel}:{idx}: action '{ref}' must be pinned to a full 40-char commit SHA.")
 
                 if ref.startswith("actions/checkout@"):
-                    block_lines = []
-                    base_indent = indent
-                    for look_line in lines[idx:]:
-                        if look_line.strip() and (len(look_line) - len(look_line.lstrip(" "))) <= base_indent:
-                            if not look_line.lstrip(" ").startswith("with:"):
-                                break
-                        block_lines.append(look_line)
-                        if len(block_lines) > 15:
+                    step_start = idx - 1
+                    while step_start > 0 and not re.match(r"^\s*-\s+", lines[step_start]):
+                        if (len(lines[step_start]) - len(lines[step_start].lstrip(" "))) < indent:
                             break
-                    if not any("persist-credentials: false" in item for item in block_lines):
+                        step_start -= 1
+                    step_indent = len(lines[step_start]) - len(lines[step_start].lstrip(" "))
+                    step_lines = [lines[step_start]]
+                    for look_line in lines[step_start + 1:]:
+                        if look_line.strip() and (len(look_line) - len(look_line.lstrip(" "))) <= step_indent:
+                            break
+                        step_lines.append(look_line)
+                    has_persist_false = any(
+                        re.match(r"^\s*persist-credentials:\s*false(?:\s+#.*)?$", item)
+                        for item in step_lines
+                    )
+                    if not has_persist_false:
                         errors.append(f"{rel}:{idx}: actions/checkout must set 'persist-credentials: false'.")
 
     if require_ci_gate and not found_ci_gate:
@@ -88,12 +101,15 @@ def check_dependabot(repo_root: Path) -> list[str]:
     dep_path = repo_root / ".github" / "dependabot.yml"
     if not dep_path.is_file():
         return ["Missing .github/dependabot.yml on default branch."]
-    text = dep_path.read_text(encoding="utf-8")
+    raw_lines = [line.split("#", 1)[0] for line in dep_path.read_text(encoding="utf-8").splitlines()]
+    text = "\n".join(raw_lines)
     if "version: 2" not in text:
         errors.append(".github/dependabot.yml: missing 'version: 2'.")
     for ecosystem in ('"github-actions"', '"pub"', '"gradle"', '"nuget"'):
         if ecosystem not in text:
             errors.append(f".github/dependabot.yml: missing ecosystem {ecosystem}.")
+    if "target-branch: \"feature/todorbit-beta27-refinement\"" not in text:
+        errors.append(".github/dependabot.yml: missing target-branch feature/todorbit-beta27-refinement for app ecosystems.")
     if "auto-merge" in text.lower():
         errors.append(".github/dependabot.yml: automatic merge must not be enabled.")
     return errors

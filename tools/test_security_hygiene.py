@@ -60,6 +60,20 @@ class SecurityHygieneTests(unittest.TestCase):
             self.assertTrue(any("CVE-2026-53914" in e for e in errors))
             self.assertTrue(any("distributionSha256Sum" in e for e in errors))
 
+    def test_rejects_write_all_permissions_and_head_ref_in_commented_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            wf_dir = repo / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "bad.yml").write_text(
+                "name: Bad\non: pull_request\npermissions: write-all\njobs:\n  ci-gate:\n    name: CI Gate\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n        # persist-credentials: false\n      - run: | # note\n          echo ${{ github.head_ref }}\n",
+                encoding="utf-8",
+            )
+            errors = hygiene.check_workflows(repo, require_ci_gate=True)
+            self.assertTrue(any("write-all" in e for e in errors))
+            self.assertTrue(any("persist-credentials: false" in e for e in errors))
+            self.assertTrue(any("untrusted github.event interpolation" in e for e in errors))
+
     def test_rejects_run_in_shell_in_dart_source(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = Path(folder)
