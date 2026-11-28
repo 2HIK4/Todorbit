@@ -99,8 +99,6 @@ tools/dev/
   ├── features.json             # Feature-to-file and feature-to-test mapping
   ├── feature_contexts.json     # Curated AI feature context packs (23 features; tests derived from features.json)
   ├── registry.json             # Centralized test registry (refreshed via dev registry --refresh)
-  ├── generate-sbom.py          # Deterministic SPDX 2.3 SBOM generator
-  ├── check_security_hygiene.py # Static CI/Android/.NET/secret hygiene validator
   ├── generate_fixture.py       # Deterministic SQLite fixture generator
   ├── check_public_catalogue.py # Public feature catalogue and README parity validator
   ├── check-docs.py             # Documentation link, map, and catalogue validator
@@ -118,6 +116,8 @@ tools/dev/
         ├── Benchmarks.psm1     # Performance benchmarking and efficiency telemetry
         └── Reliability.psm1    # Release artifact auditing and fault-injection testing
 ```
+
+Complementary repository security and supply-chain scripts live directly under `tools/` (`tools/generate-sbom.py` for SPDX 2.3 SBOM generation and `tools/check_security_hygiene.py` for static CI/Android/.NET/secret hygiene verification).
 
 ---
 

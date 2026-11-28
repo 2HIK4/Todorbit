@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -139,15 +140,15 @@ def resolve_created_timestamp(repo_root: Path, explicit: str | None) -> str:
         return explicit
     try:
         proc = subprocess.run(
-            ["git", "-C", str(repo_root), "log", "-1", "--format=%cI"],
+            ["git", "-C", str(repo_root), "log", "-1", "--format=%ct"],
             capture_output=True,
             text=True,
             check=True,
         )
         raw = proc.stdout.strip()
         if raw:
-            return raw
-    except (OSError, subprocess.SubprocessError):
+            return datetime.fromtimestamp(int(raw), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return DEFAULT_CREATED
 
