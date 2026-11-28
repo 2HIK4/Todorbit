@@ -71,6 +71,21 @@ Assert-Test "Doctor detects unprepared worktree missing package_config.json" {
     }
 }
 
+# 1c. Doctor handles non-Git directory fixture safely
+Assert-Test "Doctor handles non-Git directory fixture safely" {
+    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("todorbit-doc-nongit-" + [Guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path (Join-Path $tmpDir 'tools\dev\modules') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $scriptDir 'modules\Doctor.psm1') -Destination (Join-Path $tmpDir 'tools\dev\modules\Doctor.psm1') -Force
+    try {
+        $subOut = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Import-Module '$tmpDir\tools\dev\modules\Doctor.psm1' -Force -DisableNameChecking; Invoke-TodorbitDoctor -Json"
+        $subDoc = $subOut | ConvertFrom-Json
+        $gitCheck = $subDoc.Checks | Where-Object { $_.Name -eq 'Worktree and Branch Isolation' }
+        ($gitCheck.Status -eq 'WARNING') -and ($gitCheck.Detail -match 'not a Git repository') -and ($subDoc.Warnings -match 'is not a Git repository')
+    } finally {
+        Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # 2. Test Registry Integrity
 Assert-Test "Centralized test registry consistency (0 issues, all valid)" {
     $reg = Test-TestRegistry

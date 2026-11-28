@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var googleToken: String? = null
     private var googleResolutionOpen = false
     private var activityVisible = false
+    private var biometricCancellation: CancellationSignal? = null
     private lateinit var updater: AndroidUpdater
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -291,18 +292,33 @@ class MainActivity : FlutterActivity() {
 
     private fun authenticate(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < 28) { result.success(false); return }
+        biometricCancellation?.cancel()
+        val signal = CancellationSignal()
+        biometricCancellation = signal
         var answered = false
         val builder = BiometricPrompt.Builder(this).setTitle("Unlock Todorbit")
         if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(
             android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
                 android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-        else builder.setNegativeButton("Cancel", mainExecutor) { _, _ -> if(!answered) {answered=true; result.success(false)} }
+        else builder.setNegativeButton("Cancel", mainExecutor) { _, _ ->
+            if (biometricCancellation === signal) biometricCancellation = null
+            if(!answered) {answered=true; result.success(false)}
+        }
         try {
-            builder.build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(value: BiometricPrompt.AuthenticationResult) { if(!answered) { answered=true; result.success(true) } }
-                override fun onAuthenticationError(code: Int, message: CharSequence) { if(!answered) { answered=true; result.success(false) } }
+            builder.build().authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(value: BiometricPrompt.AuthenticationResult) {
+                    if (biometricCancellation === signal) biometricCancellation = null
+                    if(!answered) { answered=true; result.success(true) }
+                }
+                override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    if (biometricCancellation === signal) biometricCancellation = null
+                    if(!answered) { answered=true; result.success(false) }
+                }
             })
-        } catch (_: Exception) { if(!answered) result.success(false) }
+        } catch (_: Exception) {
+            if (biometricCancellation === signal) biometricCancellation = null
+            if(!answered) result.success(false)
+        }
     }
 
     private fun googleAuthorize(result: MethodChannel.Result, interactive: Boolean, force: Boolean, account: String?) {
@@ -335,7 +351,15 @@ class MainActivity : FlutterActivity() {
         else request()
     }
 
+    override fun onPause() {
+        biometricCancellation?.cancel()
+        biometricCancellation = null
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        biometricCancellation?.cancel()
+        biometricCancellation = null
         if (currentInstance === this) currentInstance = null
         super.onDestroy()
     }

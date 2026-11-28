@@ -22,6 +22,7 @@ jobs:
     outputs:
       run_flutter: ${{ steps.scope.outputs.run_flutter }}
       run_dotnet: ${{ steps.scope.outputs.run_dotnet }}
+      run_android: ${{ steps.scope.outputs.run_android }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +36,7 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "run_flutter=true" >> "$GITHUB_OUTPUT"
             echo "run_dotnet=true" >> "$GITHUB_OUTPUT"
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           base="${{ github.event.pull_request.base.sha }}"
@@ -49,6 +51,11 @@ jobs:
             echo "run_dotnet=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_dotnet=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(lib/|android/|test/|integration_test/|test_driver/|pubspec\.|tools/.*android|tools/VerifyAndroidBundle\.java|\.github/workflows/android-ci\.yml|\.github/workflows/android-release\.yml)'; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
           fi
 
   docs-and-security:
@@ -85,7 +92,9 @@ jobs:
           python -m unittest discover -s tools -p test_architecture_boundaries.py
           python -m unittest discover -s tools -p test_sbom.py
           python -m unittest discover -s tools -p test_security_hygiene.py
+          python -m unittest discover -s tools -p test_dependency_vulnerabilities.py
           python tools/check_security_hygiene.py
+          python tools/check_dependency_vulnerabilities.py
 
   fast-checks:
     name: Fast Cross-Platform Checks
@@ -201,10 +210,16 @@ jobs:
           $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
           if ($proc.ExitCode -ne 0) { exit $proc.ExitCode }
 
+  android-checks:
+    name: Android Validation Checks
+    needs: [detect-changes, docs-and-security]
+    if: needs.detect-changes.outputs.run_android == 'true'
+    uses: ./.github/workflows/android-ci.yml
+
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [detect-changes, docs-and-security, fast-checks, dotnet-checks]
+    needs: [detect-changes, docs-and-security, fast-checks, dotnet-checks, android-checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -214,6 +229,8 @@ jobs:
       RUN_FLUTTER: ${{ needs.detect-changes.outputs.run_flutter }}
       DOTNET_RESULT: ${{ needs.dotnet-checks.result }}
       RUN_DOTNET: ${{ needs.detect-changes.outputs.run_dotnet }}
+      ANDROID_RESULT: ${{ needs.android-checks.result }}
+      RUN_ANDROID: ${{ needs.detect-changes.outputs.run_android }}
     steps:
       - name: Evaluate aggregate CI gate
         shell: bash
@@ -231,5 +248,11 @@ jobs:
             test "$DOTNET_RESULT" = "success"
           elif [ "$DOTNET_RESULT" != "skipped" ]; then
             echo "Unexpected .NET check state: $DOTNET_RESULT" >&2
+            exit 1
+          fi
+          if [ "$RUN_ANDROID" = "true" ]; then
+            test "$ANDROID_RESULT" = "success"
+          elif [ "$ANDROID_RESULT" != "skipped" ]; then
+            echo "Unexpected Android check state: $ANDROID_RESULT" >&2
             exit 1
           fi

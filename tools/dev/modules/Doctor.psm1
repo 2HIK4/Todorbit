@@ -309,64 +309,71 @@ function Invoke-TodorbitDoctor {
     })
 
     # 5. Git Isolation, Root Discovery & Worktree Hygiene
-    $rawBranch = (& git -C $repoRoot branch --show-current 2>$null)
-    $currentBranch = if ($rawBranch) { ($rawBranch | Out-String).Trim() } else { '(detached HEAD)' }
-    $rawCommit = (& git -C $repoRoot rev-parse --short HEAD 2>$null)
-    $currentCommit = if ($rawCommit) { ($rawCommit | Out-String).Trim() } else { '(unknown)' }
-    $gitTopLevel = (& git -C $repoRoot rev-parse --show-toplevel 2>$null)
-    $worktreeLines = @(& git -C $repoRoot worktree list --porcelain 2>$null)
-    $isolationStatus = 'OK'
-    $isolationDetail = "Worktree: $repoRoot | Branch: $currentBranch | Commit: $currentCommit"
-    $resolvedRepoRoot = [IO.Path]::GetFullPath($repoRoot)
+    $isGitRepo = Test-Path -LiteralPath (Join-Path $repoRoot '.git')
+    if ($isGitRepo) {
+        $rawBranch = (& git -C $repoRoot branch --show-current 2>$null)
+        $currentBranch = if ($rawBranch) { ($rawBranch | Out-String).Trim() } else { '(detached HEAD)' }
+        $rawCommit = (& git -C $repoRoot rev-parse --short HEAD 2>$null)
+        $currentCommit = if ($rawCommit) { ($rawCommit | Out-String).Trim() } else { '(unknown)' }
+        $gitTopLevel = (& git -C $repoRoot rev-parse --show-toplevel 2>$null)
+        $worktreeLines = @(& git -C $repoRoot worktree list --porcelain 2>$null)
+        $isolationStatus = 'OK'
+        $isolationDetail = "Worktree: $repoRoot | Branch: $currentBranch | Commit: $currentCommit"
+        $resolvedRepoRoot = [IO.Path]::GetFullPath($repoRoot)
 
-    if ($gitTopLevel) {
-        $resolvedGitTop = [IO.Path]::GetFullPath(($gitTopLevel | Out-String).Trim())
-        if ($resolvedGitTop -ine $resolvedRepoRoot) {
-            $isolationStatus = 'WARNING'
-            $warnings.Add("Repo root ($resolvedRepoRoot) differs from Git top-level ($resolvedGitTop).")
+        if ($gitTopLevel) {
+            $resolvedGitTop = [IO.Path]::GetFullPath(($gitTopLevel | Out-String).Trim())
+            if ($resolvedGitTop -ine $resolvedRepoRoot) {
+                $isolationStatus = 'WARNING'
+                $warnings.Add("Repo root ($resolvedRepoRoot) differs from Git top-level ($resolvedGitTop).")
+            }
         }
-    }
 
-    $prunableWorktrees = @()
-    $newerWorktreePaths = @()
-    $currentWtPath = $null
-    $currentWtBranch = $null
-    $currentWtHead = $null
-    $currentWtPrunable = $false
-    foreach ($wtLine in ($worktreeLines + @(''))) {
-        if ([string]::IsNullOrWhiteSpace($wtLine)) {
-            if ($currentWtPath) {
-                if ($currentWtPrunable -or -not (Test-Path -LiteralPath $currentWtPath)) {
-                    $prunableWorktrees += $currentWtPath
-                } elseif ([IO.Path]::GetFullPath($currentWtPath) -ine $resolvedRepoRoot -and $currentWtHead) {
-                    $null = & git -C $repoRoot merge-base --is-ancestor HEAD $currentWtHead 2>$null
-                    $headIsAncestorOfOther = ($LASTEXITCODE -eq 0)
-                    $null = & git -C $repoRoot merge-base --is-ancestor $currentWtHead HEAD 2>$null
-                    $otherIsAncestorOfHead = ($LASTEXITCODE -eq 0)
-                    if ($headIsAncestorOfOther -and -not $otherIsAncestorOfHead -and $currentWtBranch) {
-                        $newerWorktreePaths += "$currentWtPath ($currentWtBranch)"
+        $prunableWorktrees = @()
+        $newerWorktreePaths = @()
+        $currentWtPath = $null
+        $currentWtBranch = $null
+        $currentWtHead = $null
+        $currentWtPrunable = $false
+        foreach ($wtLine in ($worktreeLines + @(''))) {
+            if ([string]::IsNullOrWhiteSpace($wtLine)) {
+                if ($currentWtPath) {
+                    if ($currentWtPrunable -or -not (Test-Path -LiteralPath $currentWtPath)) {
+                        $prunableWorktrees += $currentWtPath
+                    } elseif ([IO.Path]::GetFullPath($currentWtPath) -ine $resolvedRepoRoot -and $currentWtHead) {
+                        $null = & git -C $repoRoot merge-base --is-ancestor HEAD $currentWtHead 2>$null
+                        $headIsAncestorOfOther = ($LASTEXITCODE -eq 0)
+                        $null = & git -C $repoRoot merge-base --is-ancestor $currentWtHead HEAD 2>$null
+                        $otherIsAncestorOfHead = ($LASTEXITCODE -eq 0)
+                        if ($headIsAncestorOfOther -and -not $otherIsAncestorOfHead -and $currentWtBranch) {
+                            $newerWorktreePaths += "$currentWtPath ($currentWtBranch)"
+                        }
                     }
                 }
+                $currentWtPath = $null
+                $currentWtBranch = $null
+                $currentWtHead = $null
+                $currentWtPrunable = $false
+                continue
             }
-            $currentWtPath = $null
-            $currentWtBranch = $null
-            $currentWtHead = $null
-            $currentWtPrunable = $false
-            continue
+            if ($wtLine -match '^worktree\s+(.+)$') { $currentWtPath = [IO.Path]::GetFullPath($Matches[1].Trim()) }
+            elseif ($wtLine -match '^HEAD\s+([0-9a-fA-F]+)$') { $currentWtHead = $Matches[1].Trim() }
+            elseif ($wtLine -match '^branch\s+refs/heads/(.+)$') { $currentWtBranch = $Matches[1].Trim() }
+            elseif ($wtLine -match '^prunable') { $currentWtPrunable = $true }
         }
-        if ($wtLine -match '^worktree\s+(.+)$') { $currentWtPath = [IO.Path]::GetFullPath($Matches[1].Trim()) }
-        elseif ($wtLine -match '^HEAD\s+([0-9a-fA-F]+)$') { $currentWtHead = $Matches[1].Trim() }
-        elseif ($wtLine -match '^branch\s+refs/heads/(.+)$') { $currentWtBranch = $Matches[1].Trim() }
-        elseif ($wtLine -match '^prunable') { $currentWtPrunable = $true }
-    }
 
-    if ($prunableWorktrees.Count -gt 0) {
+        if ($prunableWorktrees.Count -gt 0) {
+            $isolationStatus = 'WARNING'
+            $warnings.Add("Missing/prunable Git worktree path(s) detected: $($prunableWorktrees -join ', '). Verify active checkout before editing.")
+        }
+        if ($newerWorktreePaths.Count -gt 0) {
+            $isolationStatus = 'WARNING'
+            $warnings.Add("Ahead descendant worktree(s) exist while running from '$repoRoot': $($newerWorktreePaths -join '; '). Confirm intended worktree.")
+        }
+    } else {
         $isolationStatus = 'WARNING'
-        $warnings.Add("Missing/prunable Git worktree path(s) detected: $($prunableWorktrees -join ', '). Verify active checkout before editing.")
-    }
-    if ($newerWorktreePaths.Count -gt 0) {
-        $isolationStatus = 'WARNING'
-        $warnings.Add("Ahead descendant worktree(s) exist while running from '$repoRoot': $($newerWorktreePaths -join '; '). Confirm intended worktree.")
+        $isolationDetail = "Directory '$repoRoot' is not a Git repository or worktree root."
+        $warnings.Add("Repo root ($repoRoot) is not a Git repository.")
     }
     $checks.Add([pscustomobject]@{
         Category = 'Git'
