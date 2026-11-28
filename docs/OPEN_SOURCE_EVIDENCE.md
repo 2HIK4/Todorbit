@@ -20,6 +20,7 @@ Snapshot taken **November 28, 2026**. Todorbit is an independently maintained, M
 | Beta 30 binary downloads | Windows installer 3, portable ZIP 3, Android ARM64 2, universal 3, x86-64 3 |
 | Public contribution history | One GitHub-attributed contributor. Four merged PRs authored by the maintainer and zero external merged PR authors at observation. |
 | Community Standards | GitHub API reported 100%. Three issue templates are present on the default branch. The API did not return an issue-template link. |
+| Automated security & maintenance | GitHub Dependency graph, Dependabot alerts, Dependabot security updates, secret scanning, push protection, and private vulnerability reporting enabled; `.github/dependabot.yml`, CodeQL (`actions`, `python`, `csharp`, and conditional Experimental Android `java-kotlin`), SHA-pinned workflows, aggregate `CI Gate`, and SPDX 2.3 SBOM + non-PR build provenance attestations configured (`actions/attest-build-provenance` verifies CI origin, not Windows Authenticode signing). |
 
 Counts come from [public release metadata](https://api.github.com/repos/2HIK4/Todorbit/releases?per_page=100), [repository metadata](https://api.github.com/repos/2HIK4/Todorbit), [contributors](https://github.com/2HIK4/Todorbit/graphs/contributors), [pull requests](https://github.com/2HIK4/Todorbit/pulls?q=is%3Apr), and [Community Standards](https://github.com/2HIK4/Todorbit/community). Downloads are file requests. Distinct users and active usage are unknown.
 
