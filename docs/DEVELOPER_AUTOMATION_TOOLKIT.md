@@ -98,7 +98,9 @@ tools/dev/
   ├── dev.ps1                   # Unified CLI entrypoint and command router
   ├── features.json             # Feature-to-file and feature-to-test mapping
   ├── feature_contexts.json     # Curated AI feature context packs (23 features; tests derived from features.json)
-  ├── registry.json             # Centralized test registry (228 test suites)
+  ├── registry.json             # Centralized test registry (refreshed via dev registry --refresh)
+  ├── generate-sbom.py          # Deterministic SPDX 2.3 SBOM generator
+  ├── check_security_hygiene.py # Static CI/Android/.NET/secret hygiene validator
   ├── generate_fixture.py       # Deterministic SQLite fixture generator
   ├── check_public_catalogue.py # Public feature catalogue and README parity validator
   ├── check-docs.py             # Documentation link, map, and catalogue validator

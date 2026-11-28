@@ -215,6 +215,19 @@ class TestImpactBehavior(unittest.TestCase):
         )
         self.assertEqual(res_cat['UnmappedFiles'], [])
 
+    def test_security_and_supply_chain_paths_select_hygiene_and_sbom_suites(self):
+        for path in ('.github/dependabot.yml', '.github/workflows/codeql.yml', 'experiments/widget-shell-probe/widget-shell-probe.csproj'):
+            with self.subTest(path=path):
+                res = self._run_impact(explicit_files=[path])
+                self.assertIn('tools/test_security_hygiene.py', res['SelectedTests'])
+                self.assertIn('tools/test_sbom.py', res['SelectedTests'])
+                self.assertEqual(res['UnmappedFiles'], [])
+
+        res_notices = self._run_impact(explicit_files=['THIRD_PARTY_NOTICES.md'])
+        self.assertIn('tools/test_prepare_android_release.py', res_notices['SelectedTests'])
+        self.assertIn('tools/test_security_hygiene.py', res_notices['SelectedTests'])
+        self.assertEqual(res_notices['UnmappedFiles'], [])
+
     def test_auto_branch_baseline_detection(self):
         """Auto-detection captures committed branch diffs plus staged, unstaged, deleted, renamed, and untracked changes."""
         import tempfile

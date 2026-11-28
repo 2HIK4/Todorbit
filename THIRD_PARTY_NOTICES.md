@@ -1,6 +1,8 @@
 # Third-party notices
 
-The Windows bundle includes Flutter and package license notices generated at `data/flutter_assets/NOTICES.Z`. Keep that file in both installer and portable distributions. APKs and Android App Bundles also include this project notice in their Flutter assets. Dependencies and resolved versions are in `pubspec.lock` and `experiments/widget-shell-probe/widget-shell-probe.csproj`.
+The Windows bundle includes Flutter and package license notices generated at `data/flutter_assets/NOTICES.Z`. Keep that file in both installer and portable distributions. APKs and Android App Bundles also include Flutter and Dart package license notices at `assets/flutter_assets/NOTICES.Z`, verified at release-preparation time by `tools/prepare-android-release.py`. Dependencies and resolved versions are recorded in `pubspec.lock`, `experiments/widget-shell-probe/widget-shell-probe.csproj`, and `android/app/build.gradle.kts` (generated SBOM artifacts in CI follow SPDX 2.3).
+
+Android builds also include AndroidX, Google Play Services, and JetBrains/Kotlin runtime libraries (`androidx.core:core`, `com.google.android.gms:play-services-auth`, `org.jetbrains.kotlin:kotlin-stdlib`, and, in the `github` flavor only, `com.android.tools.build:apksig` under Apache-2.0) whose Gradle dependencies are governed by Apache-2.0 or Android SDK / Google APIs license terms as resolved by Gradle during APK/AAB packaging.
 
 The self-contained native widget contains .NET 10 runtime and Windows Desktop components. Their license files and runtime third-party notices, copied from the 10.0.6 runtime packs, are bundled in `third_party/`. Review and refresh those files when updating the .NET runtime pack. `Microsoft.Data.Sqlite` is MIT licensed; `SQLitePCLRaw` is Apache-2.0 licensed, and its license and upstream notice are also in `third_party/`. SQLite itself is public domain. These notices apply to the external components and do not change the Todorbit project license.
 

@@ -4,7 +4,8 @@ on:
   # PR branch filters inspect the base, not the contribution branch.
   pull_request:
   push:
-    branches: [ main ]
+    branches: [ main, feature/todorbit-beta27-refinement ]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,8 +15,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect-changes:
+    name: Detect Applicable Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_flutter: ${{ steps.scope.outputs.run_flutter }}
+      run_dotnet: ${{ steps.scope.outputs.run_dotnet }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Evaluate changed paths
+        id: scope
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "run_flutter=true" >> "$GITHUB_OUTPUT"
+            echo "run_dotnet=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          changed="$(git diff --name-only "$base" "$head")"
+          if printf '%s\n' "$changed" | grep -qvE '^((docs|website)/|\.github/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE|dependabot\.yml)|[^/]+\.md$)'; then
+            echo "run_flutter=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_flutter=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed" | grep -qE '^(experiments/widget-shell-probe/|tools/isolated-launcher/|\.github/workflows/ci\.yml$)'; then
+            echo "run_dotnet=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_dotnet=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  docs-and-security:
+    name: Docs, Contracts and Security Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+
+      - name: Validate documentation links and route catalog
+        run: |
+          python tools/dev/check-docs.py
+          python tools/dev/check-docs.py docs/DEFERRED_VERIFICATION.md
+
+      - name: Validate developer helper, workflows, TDAT safety, SBOM, and security hygiene
+        run: |
+          python -m unittest discover -s tools -p test_dev_verify.py
+          python -m unittest discover -s tools -p test_ci_workflows.py
+          python -m unittest discover -s tools -p test_registry_sync.py
+          python -m unittest discover -s tools -p test_process_invocation_safety.py
+          python -m unittest discover -s tools -p test_workspace_paths.py
+          python -m unittest discover -s tools -p test_public_readiness_hygiene.py
+          python -m unittest discover -s tools -p test_architecture_boundaries.py
+          python -m unittest discover -s tools -p test_sbom.py
+          python -m unittest discover -s tools -p test_security_hygiene.py
+          python tools/check_security_hygiene.py
+
   fast-checks:
     name: Fast Cross-Platform Checks
+    needs: [detect-changes, docs-and-security]
+    if: needs.detect-changes.outputs.run_flutter == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -64,27 +139,6 @@ jobs:
             test/notification_auto_dismiss_test.dart \
             test/calendar_card_contrast_test.dart 2>&1 | tee .buildlog/ci/analysis.log
 
-      - name: Validate documentation links and route catalog
-        run: |
-          python tools/dev/check-docs.py 2>&1 | tee .buildlog/ci/docs.log
-          python tools/dev/check-docs.py docs/DEFERRED_VERIFICATION.md 2>&1 | tee -a .buildlog/ci/docs.log
-
-      - name: Validate developer verification helper
-        run: python -m unittest discover -s tools -p test_dev_verify.py 2>&1 | tee .buildlog/ci/developer-tools.log
-
-      - name: Validate workflow routing and failure contracts
-        run: python -m unittest discover -s tools -p test_ci_workflows.py 2>&1 | tee .buildlog/ci/workflow-contracts.log
-
-      - name: Validate TDAT test registry, workspace paths, and process invocation safety
-        run: |
-          python -m unittest discover -s tools -p test_registry_sync.py 2>&1 | tee .buildlog/ci/tdat-registry.log
-          python -m unittest discover -s tools -p test_process_invocation_safety.py 2>&1 | tee -a .buildlog/ci/tdat-registry.log
-          python -m unittest discover -s tools -p test_workspace_paths.py 2>&1 | tee -a .buildlog/ci/tdat-registry.log
-          python -m unittest discover -s tools -p test_public_readiness_hygiene.py 2>&1 | tee -a .buildlog/ci/tdat-registry.log
-
-      - name: Validate architecture boundaries and dependency direction
-        run: python -m unittest discover -s tools -p test_architecture_boundaries.py 2>&1 | tee .buildlog/ci/architecture-boundaries.log
-
       - name: Run fast critical regression tests (Level 1 & Critical Level 2)
         run: |
           flutter test --no-pub --concurrency=1 \
@@ -110,3 +164,72 @@ jobs:
           path: .buildlog/ci/*.log
           if-no-files-found: warn
           retention-days: 7
+
+  dotnet-checks:
+    name: Desktop Widget Analyzers & Self-Test
+    needs: [detect-changes, docs-and-security]
+    if: needs.detect-changes.outputs.run_dotnet == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build widget helper with Roslyn analyzers
+        shell: pwsh
+        run: |
+          dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run widget self-test in isolated profile
+        shell: pwsh
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'TodorbitCI\DotnetSelfTest\Roaming'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'TodorbitCI\DotnetSelfTest\Local'
+          New-Item -ItemType Directory -Force -Path $env:APPDATA,$env:LOCALAPPDATA | Out-Null
+          $exe = Get-ChildItem -Path 'experiments/widget-shell-probe/bin/Release' -Filter 'TodorbitWidget.exe' -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) { throw 'TodorbitWidget.exe missing after Release build' }
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+          if ($proc.ExitCode -ne 0) { exit $proc.ExitCode }
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [detect-changes, docs-and-security, fast-checks, dotnet-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DETECT_RESULT: ${{ needs.detect-changes.result }}
+      DOCS_SEC_RESULT: ${{ needs.docs-and-security.result }}
+      FLUTTER_RESULT: ${{ needs.fast-checks.result }}
+      RUN_FLUTTER: ${{ needs.detect-changes.outputs.run_flutter }}
+      DOTNET_RESULT: ${{ needs.dotnet-checks.result }}
+      RUN_DOTNET: ${{ needs.detect-changes.outputs.run_dotnet }}
+    steps:
+      - name: Evaluate aggregate CI gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$DETECT_RESULT" = "success"
+          test "$DOCS_SEC_RESULT" = "success"
+          if [ "$RUN_FLUTTER" = "true" ]; then
+            test "$FLUTTER_RESULT" = "success"
+          elif [ "$FLUTTER_RESULT" != "skipped" ]; then
+            echo "Unexpected Flutter check state: $FLUTTER_RESULT" >&2
+            exit 1
+          fi
+          if [ "$RUN_DOTNET" = "true" ]; then
+            test "$DOTNET_RESULT" = "success"
+          elif [ "$DOTNET_RESULT" != "skipped" ]; then
+            echo "Unexpected .NET check state: $DOTNET_RESULT" >&2
+            exit 1
+          fi

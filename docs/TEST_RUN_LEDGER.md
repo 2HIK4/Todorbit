@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## Final Security, Supply-Chain & Maintenance Hardening (2026-11-28)
+
+| Invocation / purpose | Source / artifact | Result | Notes / limits |
+| --- | --- | --- | --- |
+| `dev.ps1 registry --refresh` & `--validate` | `security/hardening-supply-chain-and-notices` | PASS (`233` tests) | Registered `test_sbom.py` and `test_security_hygiene.py` (`0` missing/unregistered) |
+| `python -m unittest discover -s tools -p "test_*.py" -v` & `test_impact_behavior.py` | `security/hardening-supply-chain-and-notices` | PASS (`109` ran, `1` skip + `17/17` impact) | `test_prepare_android_release.py` (`18/18` w/ CRLF + split-APK), `test_sbom.py` (`2/2`), `test_security_hygiene.py` (`4/4`), `test_registry_sync.py`, `test_ci_workflows.py` (`1` `pwsh` skip on host) |
+| `dev.ps1 self-test` | `security/hardening-supply-chain-and-notices` | PARTIAL (`17 Passed, 1 Failed`) | Pre-existing `Doctor.psm1:312` `git branch --show-current` NativeCommandError in temporary non-git fixture |
+| `check_security_hygiene.py`, `check-docs.py`, `website/verify.py`, `dotnet build -c Release --no-restore`, `git diff --check` | `security/hardening-supply-chain-and-notices` | PASS | `0` hygiene issues, `0` doc errors, `3` static pages verified, `0 Warning(s) / 0 Error(s)` with `.NET 10` Roslyn analyzers |
+
 ## Public Readiness Integration, Live Deployment & Prevention Checks (2026-11-28)
 
 | Invocation / purpose | Source / artifact | Result | Notes / limits |

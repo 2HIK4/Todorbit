@@ -105,6 +105,59 @@ class CandidateNoticeTests(unittest.TestCase):
                     with zipfile.ZipFile(package, 'w') as artifact:
                         artifact.write(notice, prefix + 'assets/flutter_assets/THIRD_PARTY_NOTICES.md')
                     release.verify_project_notices(package)
+                    crlf_notice = notice.read_text(encoding='utf-8').replace('\r\n', '\n').replace('\n', '\r\n')
+                    with zipfile.ZipFile(package, 'w') as artifact:
+                        artifact.writestr(prefix + 'assets/flutter_assets/THIRD_PARTY_NOTICES.md', crlf_notice.encode('utf-8'))
+                    release.verify_project_notices(package)
+
+    def test_split_apks_verify_notices_and_manifest_checksums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            uni, arm64, x64 = root / 'uni.apk', root / 'arm64.apk', root / 'x64.apk'
+            notes, output = root / 'notes.md', root / 'output'
+            notice = Path(release.__file__).resolve().parents[1] / 'THIRD_PARTY_NOTICES.md'
+            for artifact, label in ((uni, 'uni'), (arm64, 'arm64'), (x64, 'x64')):
+                with zipfile.ZipFile(artifact, 'w') as archive:
+                    archive.write(notice, 'assets/flutter_assets/THIRD_PARTY_NOTICES.md')
+                    archive.writestr('assets/marker.txt', label)
+            notes.write_text('Split APK notes', encoding='utf-8')
+            argv = ['prepare', '--apk', str(uni), '--arm64-apk', str(arm64), '--x64-apk', str(x64),
+                    '--apk-only', '--version', '1.0.19-beta.10', '--version-code', '33',
+                    '--certificate-sha256', 'a' * 64, '--notes', str(notes), '--output', str(output)]
+            abi_returns = [['arm64-v8a', 'x86_64'], ['arm64-v8a'], ['x86_64']]
+            with patch('sys.argv', argv), patch.object(release, 'verify_apk', side_effect=abi_returns), \
+                    patch.object(release, 'published_floor', return_value=32), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                release.main()
+            manifest = json.loads((output / 'Todorbit-1.0.19-beta.10-android-update.json').read_text(encoding='utf-8'))
+            self.assertEqual([item['abis'] for item in manifest['apks']], [['x86_64'], ['arm64-v8a'], ['arm64-v8a', 'x86_64']])
+            sums = (output / 'ANDROID-SHA256SUMS.txt').read_text(encoding='utf-8')
+            for filename in (
+                'Todorbit-1.0.19-beta.10-android-universal.apk',
+                'Todorbit-1.0.19-beta.10-android-arm64.apk',
+                'Todorbit-1.0.19-beta.10-android-x64.apk',
+                'Todorbit-1.0.19-beta.10-android-update.json',
+            ):
+                self.assertIn(filename, sums)
+
+    def test_split_apk_fails_when_arm64_notice_missing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            uni, arm64 = root / 'uni.apk', root / 'arm64.apk'
+            notes, output = root / 'notes.md', root / 'output'
+            notice = Path(release.__file__).resolve().parents[1] / 'THIRD_PARTY_NOTICES.md'
+            with zipfile.ZipFile(uni, 'w') as archive:
+                archive.write(notice, 'assets/flutter_assets/THIRD_PARTY_NOTICES.md')
+            with zipfile.ZipFile(arm64, 'w') as archive:
+                archive.writestr('assets/empty.txt', 'missing notice')
+            notes.write_text('Split APK notes', encoding='utf-8')
+            argv = ['prepare', '--apk', str(uni), '--arm64-apk', str(arm64), '--apk-only',
+                    '--version', '1.0.19-beta.10', '--version-code', '33',
+                    '--certificate-sha256', 'a' * 64, '--notes', str(notes), '--output', str(output)]
+            with patch('sys.argv', argv), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                    patch.object(release, 'published_floor', return_value=32), \
+                    self.assertRaisesRegex(ValueError, 'missing the project third-party notice'):
+                release.main()
 
 
 class ApkOnlyPreparationTests(unittest.TestCase):

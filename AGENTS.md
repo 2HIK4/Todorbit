@@ -50,7 +50,8 @@
 - Calendar performance fixes need comparable Profile or Release traces using the same isolated populated fixture. Report UI and raster timings separately and preserve recurrence window, gesture and write contracts.
 - Native painting, shell attachment, input, DPI or menu changes require native Release/self-test plus the relevant [manual widget checklist](docs/windows-widget.md). Automated tests do not prove physical Windows behavior; report unobserved behavior accurately.
 - Review diffs and run `git diff --check`. Do not commit builds, caches, secrets, credentials or machine-specific settings.
-- Reuse the existing maintainer-approved Android signer for updates. Verify the certificate against the prior published APK, and run the official 16 KiB gate on the actual candidate with synthetic data and preferences.
+- Preserve the existing maintainer-approved Android signer (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`) for updates; never create, expose, or rotate signing keys without explicit authorization. Verify certificates against the prior published APK and keep `ANDROID-PLAY-SHA256SUMS.txt` separate from `ANDROID-SHA256SUMS.txt`.
+- Keep CI supply-chain hygiene intact: pin external GitHub Actions to 40-hex commit SHAs with `persist-credentials: false`, preserve explicit `permissions:` and aggregate `CI Gate` contracts (`tools/check_security_hygiene.py`), keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), and never claim GitHub build provenance attestations equal Windows Authenticode signing.
 - Do not publish a release unless explicitly requested. Preserve version synchronization, CI, installer, updater and checksum gates in [release preparation](docs/RELEASE.md). Documentation-only work needs no version bump or package rebuild.
 
 ## Public release and documentation checks

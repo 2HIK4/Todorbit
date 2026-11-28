@@ -142,6 +142,27 @@ The script verifies the Release executables and prints the installer SHA-256.
 Run `./tools/build-portable.ps1` for the portable ZIP. Both packages are
 unsigned; a signing certificate and distribution decision remain open. Use
 `./tools/write-release-checksums.ps1` for versioned checksums and updater sidecars.
+Non-PR `.github/workflows/windows-ci.yml` runs also generate a deterministic
+SPDX 2.3 SBOM (`tools/generate-sbom.py`) and attach GitHub build provenance
+attestations (`actions/attest-build-provenance`) to installer, portable,
+checksum, and SBOM artifacts; GitHub build provenance attestations verify CI
+build origin and are **not** Windows Authenticode signatures.
+
+## Automated dependency maintenance, CodeQL, and rollback
+
+- **Dependabot (`.github/dependabot.yml` on `main`)**: Weekly grouped checks
+  update `github-actions` across `main` and `feature/todorbit-beta27-refinement`,
+  while `pub`, `gradle`, and `nuget` target `feature/todorbit-beta27-refinement`
+  only (preserving Stable/Experimental separation). Dependabot PRs never
+  auto-merge and must pass `CI Gate` (`ci-gate`) plus `CodeQL` before merge. To
+  roll back a dependency PR, revert its merge commit (`git revert -m 1 <sha>`)
+  after confirming `pubspec.lock`, `android/gradle/wrapper/`, and
+  `widget-shell-probe.csproj` restore cleanly.
+- **Static analysis**: `.github/workflows/codeql.yml` runs `actions`, `python`,
+  and `csharp` (`build-mode: none`) plus conditional Android `java-kotlin`
+  (`build-mode: manual`), alongside `.NET 10` Roslyn analyzers and
+  `tools/check_security_hygiene.py`. Dart analysis remains covered by
+  `flutter analyze` (GitHub CodeQL has no native Dart analyzer).
 
 The installer is configured to use `%LOCALAPPDATA%\Programs\Life Manager`, adds a
 Start menu shortcut, and offers an optional desktop shortcut. It does not

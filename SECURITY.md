@@ -31,3 +31,17 @@ reproduction details out of public issues.
 
 See [PRIVACY.md](docs/PRIVACY.md) and [PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)
 for current distribution and experimental service limits.
+
+## Supply-chain & static security controls
+
+- GitHub Dependency graph, Dependabot alerts, Dependabot security updates,
+  secret scanning, push protection, and private vulnerability reporting are
+  enabled on `2HIK4/Todorbit`.
+- CI workflows pin third-party actions to full 40-character commit SHAs with
+  minimal `permissions:` and `persist-credentials: false`, and enforce
+  `tools/check_security_hygiene.py`, `.NET 10` Roslyn analyzers, and CodeQL
+  (`actions`, `python`, `csharp`, and conditional Android `java-kotlin`).
+- Non-PR Windows and Android release-candidate workflows generate SPDX 2.3 SBOMs
+  (`tools/generate-sbom.py`) and GitHub build provenance attestations. Build
+  provenance attestations are **not** Windows Authenticode code-signing;
+  published Windows installers and portable archives remain unsigned.
