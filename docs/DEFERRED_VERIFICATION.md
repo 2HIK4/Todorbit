@@ -1,5 +1,14 @@
 # Deferred Verification Backlog
 
+## Smart Import future verification (2026-11-29)
+
+Phase 0 is a source audit. No feature code yet exists to verify. The
+[Smart Import TDAT plan](proposals/SMART_IMPORT_ARCHITECTURE.md#tdat-verification-plan)
+owns the planned scopes for compatibility, cross-platform runtime, performance,
+accessibility and owner acceptance. Run the focused critical checks as each
+boundary changes. Broader verification follows the scheduled TDAT stage and
+existing release gates.
+
 ## Android signing workflow follow-up (2026-11-29)
 
 The [protected signing audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md)

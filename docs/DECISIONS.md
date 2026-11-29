@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-11-29 Smart Import Phase 0 proposal
+
+The [Smart Import decision register](proposals/SMART_IMPORT_ARCHITECTURE.md#decision-register)
+records the recommended create-only workflow, one recoverable local draft and
+one atomic repository commit after explicit review. The local commit receipt,
+mixed-version Sync policy, all-day semantics and launch scope are proposals
+pending owner review and implementation evidence.
+
 ## 2026-11-29 Todorbit Permanent Engineering Protocol
 
 Use a single [engineering protocol](TODORBIT_ENGINEERING_PROTOCOL.md) and one

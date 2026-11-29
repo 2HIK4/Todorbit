@@ -1,5 +1,22 @@
 # Persistent test run ledger
 
+## Smart Import Phase 0 (2026-11-29)
+
+Source `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` on isolated branch
+`codex/smart-import-phase-zero` with only planning documentation edits.
+[Audit and handover](proposals/SMART_IMPORT_ARCHITECTURE.md).
+
+| Check | Result and scope |
+| --- | --- |
+| `.\dev doctor` and `.\dev context` | Context packs returned for tasks, calendar, mobile, database and Sync. Shared Inbox has no pack. Doctor reported the fresh checkout lacks a package configuration, Windows Developer Mode is disabled, free RAM was low and a Dart process was active. No repair was needed for source and docs inspection. |
+| `.\tools\dev\verify.ps1 -Mode Governance -Plan` | Plan resolved two Python steps and `git diff --check HEAD`. Governance execution was unnecessary for the unchanged routing/tooling. |
+| `python tools/dev/check-docs.py` on the proposal and four touched ledgers | Passed with zero errors. |
+| In-memory Python parse of the five proposed JSON examples | All five passed strict duplicate-key, basic envelope, local ID/reference, dependency, hierarchy and date/interval checks. Internal report anchors resolved. The official schema and application validator are future work. |
+| `git diff --check` and no-index whitespace check of the new proposal | Passed. Worktree diff is documentation-only. |
+
+Application, platform and comprehensive TDAT checks are future work as
+described in the [proposal](proposals/SMART_IMPORT_ARCHITECTURE.md#tdat-verification-plan).
+
 ## Todorbit engineering protocol (2026-11-29)
 
 ### Experimental integration

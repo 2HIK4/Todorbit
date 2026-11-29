@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import Phase 0 (2026-11-29)
+
+Completed the source audit and implementation proposal on the isolated
+`codex/smart-import-phase-zero` branch from Experimental `4b5e360`. The
+owner's next decision is whether to authorize the import engine and isolated
+draft package. The [proposal](proposals/SMART_IMPORT_ARCHITECTURE.md) records
+the scope, independent safety review, open compatibility decisions and handover.
+
 ## Permanent engineering protocol (2026-11-29)
 
 Experimental integration is tracked in [PR #24](https://github.com/2HIK4/Todorbit/pull/24).
