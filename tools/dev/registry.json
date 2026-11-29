@@ -1,14 +1,14 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-28T23:54:13.0643034+03:00",
-    "TotalTests":  234,
+    "GeneratedAt":  "2026-11-29T08:00:01.1946605+03:00",
+    "TotalTests":  235,
     "Metrics":  {
-                    "TotalExecutableSuites":  234,
+                    "TotalExecutableSuites":  235,
                     "DartUnitAndWidgetSuites":  213,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  18,
+                    "ToolTestSuites":  19,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1287
+                    "EstimatedIndividualTestCases":  1305
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4365,6 +4365,26 @@
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "android_emulator"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_android_biometric_behavior",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_android_biometric_behavior.py",
+                      "Command":  "python -m unittest discover -s tools -p test_android_biometric_behavior.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_android_biometric_behavior",
+                      "Prerequisites":  [
+                                            "python"
                                         ]
                   },
                   {

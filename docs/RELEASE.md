@@ -214,6 +214,13 @@ signal; the optional focus/lifecycle setting locks on return when Flutter
 receives a lifecycle interruption. Native privacy behavior still needs manual
 acceptance on an isolated profile.
 
+## Branch protection and merge policy
+
+- Branch protection rulesets are active on both `main` and `feature/todorbit-beta27-refinement`.
+- All pull requests require required status checks (CI Gate) to pass before merging.
+- Administrator bypass (`--admin` or ruleset bypass) is strictly prohibited for routine merges, regular releases, and dependency updates.
+- Bypassing branch protections is restricted exclusively to documented emergency recovery procedures authorized by repository maintainers.
+
 ## Known limitations and troubleshooting
 
 - Windows 10 compatibility is unverified. The native widget's Explorer child

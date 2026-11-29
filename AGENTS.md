@@ -53,6 +53,7 @@
 - Preserve the existing maintainer-approved Android signer (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`) for updates; never create, expose, or rotate signing keys without explicit authorization. Verify certificates against the prior published APK and keep `ANDROID-PLAY-SHA256SUMS.txt` separate from `ANDROID-SHA256SUMS.txt`.
 - Keep CI supply-chain hygiene intact: pin external GitHub Actions to 40-hex commit SHAs with `persist-credentials: false`, preserve explicit `permissions:` and aggregate `CI Gate` contracts (`tools/check_security_hygiene.py`), keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), and never claim GitHub build provenance attestations equal Windows Authenticode signing.
 - Do not publish a release unless explicitly requested. Preserve version synchronization, CI, installer, updater and checksum gates in [release preparation](docs/RELEASE.md). Documentation-only work needs no version bump or package rebuild.
+- Branch protection rulesets enforce required CI and review gates on `main` and `feature/todorbit-beta27-refinement`. Administrator bypass (`--admin` or ruleset bypass) is strictly prohibited for routine merges, dependency bumps, or regular pull requests. It is reserved exclusively for documented emergency recovery operations with explicit owner authorization. Required CI checks must pass before merging; never merge against failing or startup-failed checks.
 
 ## Public release and documentation checks
 
