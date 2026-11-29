@@ -6,6 +6,11 @@ on:
         description: Tracked Markdown release-notes path
         required: true
         default: docs/ANDROID_BETA_2_RELEASE_NOTES.md
+      verify_only:
+        description: Verify signing without monotonic release check
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -88,11 +93,14 @@ jobs:
         env:
           CERTIFICATE: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
           NOTES_PATH: ${{ inputs.notes_path }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $env:PATH = "$env:ANDROID_HOME/build-tools/36.0.0;$env:PATH"
           $version = (Select-String -Path pubspec.yaml -Pattern '^version: (.+)\+(\d+)$').Matches[0]
-          python tools/prepare-android-release.py --apk build/app/outputs/flutter-apk/app-github-release.apk --arm64-apk build/app/outputs/flutter-apk/app-arm64-v8a-github-release.apk --x64-apk build/app/outputs/flutter-apk/app-x86_64-github-release.apk --aab build/app/outputs/bundle/playRelease/app-play-release.aab --version $version.Groups[1].Value --version-code $version.Groups[2].Value --certificate-sha256 $env:CERTIFICATE --notes $env:NOTES_PATH --output release/android-candidate
+          $extra = @()
+          if ($env:VERIFY_ONLY -eq 'true') { $extra += '--verify-only' }
+          python tools/prepare-android-release.py --apk build/app/outputs/flutter-apk/app-github-release.apk --arm64-apk build/app/outputs/flutter-apk/app-arm64-v8a-github-release.apk --x64-apk build/app/outputs/flutter-apk/app-x86_64-github-release.apk --aab build/app/outputs/bundle/playRelease/app-play-release.aab --version $version.Groups[1].Value --version-code $version.Groups[2].Value --certificate-sha256 $env:CERTIFICATE --notes $env:NOTES_PATH --output release/android-candidate @extra
           if ($LASTEXITCODE -ne 0) { throw 'Android candidate verification failed' }
           python tools/generate-sbom.py --output ("release/android-candidate/Todorbit-" + $version.Groups[1].Value + "-android-sbom.spdx.json")
           if ($LASTEXITCODE -ne 0) { throw 'Android SBOM generation failed' }
