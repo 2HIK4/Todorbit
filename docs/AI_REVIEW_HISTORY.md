@@ -1,5 +1,16 @@
 # Independent AI review history
 
+## Todorbit engineering protocol (2026-11-29)
+
+A separate reviewer independently tested the proposed governance change from
+`c5731c2` in disposable Git repositories. The review found that hidden Markdown
+could satisfy routes, unusable or case-colliding test registrations could pass,
+and Git status settings could hide dirty inputs. The reviewer independently
+rechecked those fixes. Follow-up cases covered image-only routes, unmatched
+backticks across paragraphs, and test-shaped directories with zero Dart tests.
+Permanent fixtures cover those boundaries. Hosted CI is tracked in the backlog.
+[Audit and evidence](TODORBIT_ENGINEERING_PROTOCOL_AUDIT_2026_11_29.md).
+
 ## Android signing follow-up (2026-11-29)
 
 A separate read-only Codex review checked the version boundaries, cleanup

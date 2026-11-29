@@ -76,10 +76,20 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Validate documentation links and route catalog
+      - name: Run developer governance checks
+        shell: pwsh
         run: |
-          python tools/dev/check-docs.py
-          python tools/dev/check-docs.py docs/DEFERRED_VERIFICATION.md
+          ./tools/dev/verify.ps1 -Mode Governance
+
+      - name: Upload governance receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: governance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .buildlog/verify/*/result.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Validate developer helper, workflows, TDAT safety, SBOM, and security hygiene
         run: |

@@ -26,8 +26,8 @@ artifacts or repeat local full suites merely to refresh a receipt.
 | **Level 3: Deferred Regression** | Broad serial Flutter test suites, multi-module integration, cross-platform host regression, and release tooling unit tests | Batched periodically or triggered on-demand; record requirements in [Deferred verification](DEFERRED_VERIFICATION.md). |
 | **Level 4: Release Acceptance** | Packaging (Release C++ build, Inno Setup installer, signed APK), isolated registered Windows upgrades, physical display DPI checks, Android 16 KiB runtime, and real Google OAuth | Mandatory before publication; record requirements in [Deferred verification](DEFERRED_VERIFICATION.md). Never treat Levels 1â€“3 as release readiness. |
 
-These correspond to risk tiers. The local helper modes remain Quick/Feature/Full.
-Critical selects explicit affected checks; Release adds the required CI, artifact
+These correspond to risk tiers. The local helper modes are Quick, Feature, Full
+and Governance. Critical selects explicit affected checks. Release adds CI, artifact
 and platform acceptance gates. Full Flutter suites need a concrete integration or
 release reason, not an ordinary UI edit. Record unexecuted Level 3 and Level 4 gates in
 [Deferred verification](DEFERRED_VERIFICATION.md). Diagnose a failed environment before
@@ -122,11 +122,16 @@ purpose and covered functionality, commit/artifact hash, result, new/rerun statu
 and the specific reason for a rerun. Record reused evidence separately with its
 source and why it remains valid; do not imply it was executed again.
 
-Detailed output belongs under ignored `.buildlog/`, normally `.buildlog/verify/`;
-never paste repetitive terminal progress into Markdown. `verify.ps1` already
-records command, source, exit code and log paths; the task receipt supplies purpose,
-coverage and reuse/invalidation decisions. Platform/manual checks need the same
-identity/result record. For example:
+Detailed output belongs under ignored `.buildlog/`, normally `.buildlog/verify/`.
+`verify.ps1` writes a schema-versioned `result.json` with the source commit,
+dirty flag, mode, UTC timestamps, planned step count, and each completed
+command, exit code, duration and log path. A successful command receipt has
+`status: passed` and a zero exit code for each executed step. Governance always executes all planned
+steps. Other modes may record cache hits or resumed steps in the skipped count. Failed and
+interrupted runs have `failed` or `running` status. Inspect command logs for
+skipped tests and record their scope. Record exact dirty-source, assertion,
+dependency and environment evidence in the task receipt before reusing a pass.
+Platform and manual checks need the same identity and result record.
 
 | Invocation / purpose | Source / artifact | Result | New or rerun / reason |
 | --- | --- | --- | --- |
@@ -138,6 +143,40 @@ which recorded results it invalidates. Rerun those checks and preserve unaffecte
 passes. Minimize simultaneous emulators/builds, repeated large downloads and
 unrelated platform rebuilds; never reduce meaningful coverage or bypass signing,
 schema, backup, data-preservation or release-integrity gates to save resources.
+
+## Governance checks
+
+Run these commands from the repository root with Git, Python and PowerShell.
+
+```powershell
+.\dev verify governance -Plan
+.\dev verify governance
+```
+
+The same mode runs in the always-on Docs, Contracts and Security Hygiene job before the dependent Flutter checks. Full includes those
+checks and the on-demand `all-host` workflow includes the validator and Python
+tests. Governance mode covers these deterministic contracts:
+
+- Native Claude and Gemini imports, root links to the protocol and canonical
+  skills, scoped Git-discoverable instructions, and basic repository skill
+  metadata and reference paths.
+- Inline local link destinations in maintained routing documents and the
+  architecture map's path references. External URLs, Markdown heading anchors
+  and reference-style links are outside this lightweight check.
+- JSON feature groups with case-insensitive unique keys, nonempty source/test
+  lists, existing source paths and focused Flutter test files or directories or Python test files under tools.
+  The governance self-test suite exercises good
+  and broken routes, invalid registrations, exit codes and receipts with
+  temporary repositories and synthetic inputs.
+- Local Git diff whitespace checks. On a clean CI checkout the local diff
+  is empty. CI runs the repository contract checks against the checkout.
+
+Register Flutter test groups in [the feature catalog](../tools/dev/features.json).
+Register a new independent tool suite in the applicable runner/CI route and in
+this guide. A focused Flutter regression can use its existing feature group
+or the explicit Quick test list. Reviewers confirm assertion coverage and
+documentation accuracy. Check CI evidence and owner-dependent acceptance
+separately before releasing.
 
 ## Checks by functionality
 
@@ -323,15 +362,12 @@ retention using redirected application data on both sides of the swap.
 
 GitHub Actions workflows are partitioned into lightweight automatic gates and on-demand comprehensive verification to prevent wasteful cloud consumption and runner thrashing:
 
-1. **[Lightweight CI](../.github/workflows/ci.yml)**: all pull-request base branches
-   (not source-branch prefixes), and pushes to `main`; stable check name
-   `Fast Cross-Platform Checks`. Ubuntu, serial portable safety smoke tests,
-   analysis of lib/selected tests, route/docs validation and focused Python helper/
-   workflow shell-contract tests. Full repository analysis remains a comprehensive
-   gate. The 25-minute ceiling includes a cold SDK/dependency setup; first cloud
-   timings must confirm/tune this budget. Mobile/theme breadth moves to manual
-   regression; migration/CAS/recurrence/codec/backup coverage stays automatic,
-   with sync-journal and CAL-01 integrity tests included.
+1. **[Lightweight CI](../.github/workflows/ci.yml)** runs on pull requests and
+   pushes to main and Experimental. The always-on Docs, Contracts and Security
+   Hygiene job runs Governance and retains its JSON receipt for seven days.
+   Changed paths determine the Flutter, desktop widget and Android jobs.
+   The required Experimental status is the aggregate `CI Gate`. Release
+   candidate checks and physical acceptance remain separate.
 2. **[Comprehensive Verification](../.github/workflows/manual-verification.yml)**:
    workflow_dispatch only. `flutter-regression` = full test/ directory on Ubuntu;
    `calendar-recurrence` = calendar, recurrence, integrity and history;
@@ -371,19 +407,11 @@ are resolved with `--enforce-lockfile`; PR cache scope must remain isolated from
 trusted branch caches. Diagnostic uploads include named log files only, not
 whole .buildlog profiles/databases/packages.
 
-### First GitHub execution and required-check migration
+### Verify an Experimental pull request
 
-No cloud run or repository branch-protection/ruleset inspection has occurred.
-Only after an authorized reviewed commit/push, open a PR to obtain the new
-`Fast Cross-Platform Checks` status. An owner must inspect Settings > Rules /
-Branches: any formerly required standalone `windows` context from **Windows
-checks** no longer runs automatically. After observing the intended new check,
-replace that stale requirement with `Fast Cross-Platform Checks` if lightweight
-PR policy is desired; retain Windows/Android exact-candidate release gates.
-Existing Android/Pages check names are unchanged. Do not assume nested
-`Windows Full Verification / windows` or `windows-regression / windows` satisfies
-an old standalone required check. If merge queue is enabled, add and validate a
-`merge_group` trigger before requiring this workflow for queue entries.
+Confirm `CI Gate` passed on the current, up-to-date PR and inspect the Governance
+receipt in Docs, Contracts and Security Hygiene. Review applicable results and
+preserve the exact-candidate platform and release gates.
 
 Dispatch workflows must exist on the default branch before the dispatch API/UI
 can invoke them. After that registration, select the exact candidate ref:

@@ -130,6 +130,21 @@ if [[ -n "$FAIL_MATCH" && "$command" == "$FAIL_MATCH"* ]]; then exit 17; fi
 
 @unittest.skipUnless(PWSH, 'PowerShell required for the Windows CI failure contract')
 class WindowsFailureTests(unittest.TestCase):
+    def test_lightweight_ci_executes_governance_and_propagates_failure(self):
+        block = run_block('ci.yml', 'Run developer governance checks')
+        with tempfile.TemporaryDirectory(prefix='todorbit-ci-governance-') as temporary:
+            root = Path(temporary)
+            (root / 'tools/dev').mkdir(parents=True)
+            (root / 'tools/dev/verify.ps1').write_text(
+                'param([string]$Mode)\nWrite-Output "Synthetic mode: $Mode"\n'
+                'throw "Synthetic verification failure"\n')
+            result = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-Command',
+                                     "$ErrorActionPreference='Stop'\n" + block],
+                                    cwd=root, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('Synthetic mode: Governance', result.stdout)
+            self.assertIn('Synthetic verification failure', result.stderr)
+
     def test_first_python_failure_is_not_hidden_by_second_suite(self):
         block = run_block('windows-ci.yml', 'Validate developer routes and verification helper')
         with tempfile.TemporaryDirectory(prefix='todorbit-ci-pwsh-') as temporary:

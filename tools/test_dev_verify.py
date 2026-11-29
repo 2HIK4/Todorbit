@@ -59,6 +59,20 @@ class VerifyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('tests are never guessed', plain_error(result.stderr))
 
+    def test_governance_plan_is_self_contained_and_included_in_full(self):
+        steps = self.plan('-Mode', 'Governance')
+        self.assertEqual(steps, [
+            {'tool': 'python', 'arguments': ['tools/dev/check-docs.py']},
+            {'tool': 'python', 'arguments': ['-m', 'unittest', 'tools.test_dev_governance']},
+            {'tool': 'git', 'arguments': ['diff', '--check', 'HEAD']},
+        ])
+        self.assertEqual(self.plan('-Mode', 'Full')[:2], steps[:2])
+
+    def test_governance_rejects_mixed_platform_selection(self):
+        result = self.run_helper('-Mode', 'Governance', '-Platform', 'Windows', '-Plan')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Select app or platform checks separately', plain_error(result.stderr))
+
     def test_every_feature_plan_uses_its_explicit_tests(self):
         catalog = json.loads((ROOT / 'tools/dev/features.json').read_text())
         for feature, group in catalog.items():

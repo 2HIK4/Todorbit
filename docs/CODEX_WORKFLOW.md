@@ -1,5 +1,8 @@
 # Codex workflow
 
+Start with the [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md)
+and the [Developer Automation Toolkit](DEVELOPER_AUTOMATION_TOOLKIT.md).
+
 Use a new chat for a distinct objective; continue the current chat while fixing or reviewing the same change. Start with the goal, affected screen or behavior, constraints, and observable acceptance criteria. Link a prior decision or progress entry only when it matters.
 
 Use low reasoning for narrow, reversible edits and routine questions; medium for multi-file implementation or debugging; high for migrations, native interop, difficult regressions, and architectural tradeoffs. Raise effort when evidence warrants it. Keep the model choice and effort adjustable per task; do not sacrifice correctness to save tokens.
@@ -81,6 +84,14 @@ assertions, dependencies/configuration and environment before reusing evidence.
 - The primary development machine has 16GB RAM. Run all test commands sequentially with `--concurrency=1`.
 - Never launch concurrent Flutter test processes, Gradle builds, or Android emulators simultaneously.
 - Avoid repetitive full-suite executions; use focused tests during active development.
+
+## Review and verification tracking
+
+The implementer records scope, tests and source evidence in the
+[review queue](AI_REVIEW_QUEUE.md) when independent review is warranted.
+The reviewer records findings and the reviewed source in
+[review history](AI_REVIEW_HISTORY.md). Track outstanding testing and
+owner acceptance in [Deferred verification](DEFERRED_VERIFICATION.md).
 
 ## Engineering quality workflow
 

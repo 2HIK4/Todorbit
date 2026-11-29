@@ -1,5 +1,14 @@
 # Progress
 
+## Permanent engineering protocol (2026-11-29)
+
+Integrated the shared Todorbit protocol and agent entry points, and added a
+tooling-only Governance mode to TDAT and Lightweight CI. Local work is on
+`codex/todorbit-engineering-protocol` from `c5731c2`. Hosted CI and receipt
+upload remain pending an authorized push and PR.
+[Audit and owner handoff](TODORBIT_ENGINEERING_PROTOCOL_AUDIT_2026_11_29.md) ·
+[Verification](TEST_RUN_LEDGER.md#todorbit-engineering-protocol-2026-11-29).
+
 ## Protected Android signing verification (2026-11-29)
 
 - Recovered [PR #21](https://github.com/2HIK4/Todorbit/pull/21) and

@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-11-29 Todorbit Permanent Engineering Protocol
+
+Use a single [engineering protocol](TODORBIT_ENGINEERING_PROTOCOL.md) and one
+root instruction entry point. Claude and Gemini import the root. Specialized
+skills and the architecture, design, testing and release guides retain their
+domain authority. Reuse TDAT and Lightweight CI for deterministic checks.
+Use the existing ledgers and review process for evidence, reviewer judgment and
+owner-dependent gates. [Baseline audit and rollout](TODORBIT_ENGINEERING_PROTOCOL_AUDIT_2026_11_29.md).
+
 ## 2026-11-24: Todorbit Developer Automation Toolkit (TDAT) & AI Engineering Harness
 
 Codify a permanent, automation-first developer tooling architecture:

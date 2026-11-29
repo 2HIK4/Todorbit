@@ -433,6 +433,15 @@ is not a physical mouse-drag pass or native-companion acceptance.
 
 ### DEF-CI-CLOUD
 
+**Todorbit engineering protocol follow-up (2026-11-29).** Local governance,
+workflow-contract and YAML validation do not establish hosted execution. After
+the owner's authorized reviewed push and PR, check the exact candidate's
+`CI Gate` and Docs, Contracts and Security Hygiene job. Confirm Governance runs before
+Flutter setup, inspect the `governance-<run>-<attempt>` artifact for matching
+source, status and completed steps, and add the run link to the test ledger.
+Review the pending required-check migration below separately.
+[Governance audit and handoff](TODORBIT_ENGINEERING_PROTOCOL_AUDIT_2026_11_29.md).
+
 2026-11-14 progress: focused [PR #1](https://github.com/2HIK4/Todorbit/pull/1)
 targets the existing development baseline `053fa0f`, preserving the 165 historical
 commits outside `main`. First [automatic run](https://github.com/2HIK4/Todorbit/actions/runs/43636796051)
@@ -454,7 +463,7 @@ product checkpoint, plus the reviewed [ARCH-01 changes](ARCH01_CODEX_REVIEW_2026
 when included in the next authorized candidate. Verify the architecture step and
 calendar contract tests actually run on Ubuntu/Python 3.13; local Python 3.14,
 actionlint and inert failure probes do not close cloud acceptance.
-Follow [first execution and required-check migration](TESTING.md#first-github-execution-and-required-check-migration):
+Follow [first execution and required-check migration](TESTING.md#verify-an-experimental-pull-request):
 authorized commit/push/PR first, then inspect required-check rules and register
 dispatch workflows on the default branch. Run the automatic job and all six
 manual selections on exact refs. Verify Linux Flutter 3.47.7/Dart compatibility,

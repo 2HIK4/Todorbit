@@ -1,14 +1,14 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-29T18:34:13.5636186+03:00",
-    "TotalTests":  235,
+    "GeneratedAt":  "2026-11-29T19:46:17.9046971+03:00",
+    "TotalTests":  236,
     "Metrics":  {
-                    "TotalExecutableSuites":  235,
+                    "TotalExecutableSuites":  236,
                     "DartUnitAndWidgetSuites":  213,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  19,
+                    "ToolTestSuites":  20,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1308
+                    "EstimatedIndividualTestCases":  1325
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4463,6 +4463,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_dependency_vulnerabilities",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_dev_governance",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_dev_governance.py",
+                      "Command":  "python -m unittest discover -s tools -p test_dev_governance.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_dev_governance",
                       "Prerequisites":  [
                                             "python"
                                         ]

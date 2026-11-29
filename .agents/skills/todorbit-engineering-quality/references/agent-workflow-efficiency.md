@@ -16,6 +16,11 @@ Excessive context consumption degrades agent reasoning, wastes token budget, and
 3. **Bounded File Reading**:
    - Inspect specific line ranges with `read_file` rather than reading thousand-line source files in their entirety.
    - When inspecting test results, read only summary lines and failure traces.
+4. **Verify checked-in routes**: When changing instruction discovery or
+   developer links, verify the proposed files in a disposable clean Git
+   snapshot. A locally present untracked file can mask a broken route in CI.
+   Use the [governance check](../../../../docs/TESTING.md#governance-checks)
+   and add fixture coverage for any repeatable discovery defect.
 
 ---
 
