@@ -14,11 +14,14 @@ reproduction details out of public issues.
   it is not file encryption. Use OS-level disk or account protections for
   storage encryption.
 - On Android, App Lock offers optional biometric and screen credential unlock
-  via `BiometricPrompt`. This mechanism gates user interface access and
-  dismisses prompts on lifecycle interruptions; it does not wrap a hardware
-  Keystore `CryptoObject` or provide encrypted database storage (see
-  [PROP-SEC-2026-01](docs/proposals/ANDROID_APP_LOCK_AUTHENTICATION_ARCHITECTURE.md)).
-  File protection relies on Android OS File-Based Encryption (FBE).
+  via `BiometricPrompt` with lifecycle-aware cancellation signal and active session
+  validation. This mitigates delayed callbacks, background unlocks, and window
+  overlay bypasses. This mechanism gates user interface access; it does not wrap
+  a hardware Keystore `CryptoObject` or provide encrypted database storage at rest
+  (see [PROP-SEC-2026-01](docs/proposals/ANDROID_APP_LOCK_AUTHENTICATION_ARCHITECTURE.md)).
+  This accepted limitation preserves usability and prevents catastrophic data lockout
+  on biometric enrollment changes (`KeyPermanentlyInvalidatedException`). File
+  protection relies on Android OS File-Based Encryption (FBE).
 - [Drive snapshots](docs/GOOGLE_DRIVE_BACKUP.md) are encrypted locally with
   AES-256-GCM before upload. Restored data and local review copies are stored
   as unencrypted local files.
@@ -45,9 +48,20 @@ for current distribution and experimental service limits.
   enabled on `2HIK4/Todorbit`.
 - CI workflows pin third-party actions to full 40-character commit SHAs with
   minimal `permissions:` and `persist-credentials: false`, and enforce
-  `tools/check_security_hygiene.py`, `.NET 10` Roslyn analyzers, and CodeQL
-  (`actions`, `python`, `csharp`, and conditional Android `java-kotlin`).
+  `tools/check_security_hygiene.py`, `.NET 10` Roslyn analyzers, and multi-ecosystem
+  dependency scanning (`tools/check_dependency_vulnerabilities.py`).
+- Branch protection enforces the aggregate `CI Gate` on pull requests across Flutter,
+  .NET, Android, documentation, and dependency checks. CodeQL security analysis
+  (`actions`, `python`, `csharp`, and conditional Android `java-kotlin`) executes as
+  a separate asynchronous analysis workflow and is non-blocking to prevent matrix
+  check hangs on conditional or documentation-only PRs; findings are reviewed
+  asynchronously by maintainers.
 - Non-PR Windows and Android release-candidate workflows generate SPDX 2.3 SBOMs
-  (`tools/generate-sbom.py`) and GitHub build provenance attestations. Build
-  provenance attestations are **not** Windows Authenticode code-signing;
-  published Windows installers and portable archives remain unsigned.
+  (`tools/generate-sbom.py`) and GitHub build provenance attestations.
+  - **SBOM Limitations**: Manifest-derived SBOMs capture declared dependencies
+    from lockfiles (`pubspec.lock`, `*.csproj`, Gradle files). They do not
+    exhaustively represent compiled native C/C++ libraries, Flutter engine binaries,
+    or unlisted transitive dependencies.
+  - **Build Provenance**: Build provenance attestations are SLSA provenance
+    attestations via GitHub OIDC / Sigstore; they are **not** Windows Authenticode
+    code-signing. Published Windows installers and portable archives remain unsigned.

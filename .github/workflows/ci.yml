@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [ main, feature/todorbit-beta27-refinement ]
+  schedule:
+    - cron: '30 4 * * 1' # Weekly Monday run at 04:30 UTC for periodic dependency vulnerability monitoring
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'schedule' }}
 
 jobs:
   detect-changes:

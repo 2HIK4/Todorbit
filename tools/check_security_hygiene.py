@@ -134,6 +134,17 @@ def check_android_and_dotnet_config(repo_root: Path) -> list[str]:
         if "<EnableNETAnalyzers>true</EnableNETAnalyzers>" not in csproj_text:
             errors.append("experiments/widget-shell-probe/widget-shell-probe.csproj: EnableNETAnalyzers must be true.")
 
+    main_activity = repo_root / "android" / "app" / "src" / "main" / "kotlin" / "io" / "github" / "hik4" / "todorbit" / "MainActivity.kt"
+    if main_activity.is_file():
+        act_text = main_activity.read_text(encoding="utf-8")
+        for req_term, desc in (
+            ("signal.isCanceled", "MainActivity.kt must check signal.isCanceled before allowing authentication"),
+            ("currentAuthSessionId", "MainActivity.kt must track currentAuthSessionId against stale/superseded callbacks"),
+            ("activityVisible", "MainActivity.kt must verify activityVisible before/during authentication"),
+        ):
+            if req_term not in act_text:
+                errors.append(desc)
+
     notices = repo_root / "THIRD_PARTY_NOTICES.md"
     if notices.is_file():
         notices_text = notices.read_text(encoding="utf-8")

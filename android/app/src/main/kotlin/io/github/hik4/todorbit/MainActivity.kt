@@ -47,6 +47,8 @@ class MainActivity : FlutterActivity() {
     private var googleResolutionOpen = false
     private var activityVisible = false
     private var biometricCancellation: CancellationSignal? = null
+    private var activeAuthResult: MethodChannel.Result? = null
+    private var currentAuthSessionId = 0L
     private lateinit var updater: AndroidUpdater
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +75,17 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
-    override fun onStop() { activityVisible=false; AndroidSurfaces.foregroundUnlocked=false; super.onStop() }
+    override fun onStop() {
+        activityVisible = false
+        AndroidSurfaces.foregroundUnlocked = false
+        biometricCancellation?.cancel()
+        biometricCancellation = null
+        activeAuthResult?.let { old ->
+            activeAuthResult = null
+            try { old.success(false) } catch (_: Exception) {}
+        }
+        super.onStop()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -292,32 +304,63 @@ class MainActivity : FlutterActivity() {
 
     private fun authenticate(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < 28) { result.success(false); return }
+        if (!activityVisible) { result.success(false); return }
+
+        // Cancel and cleanly dismiss any superseded authentication session
         biometricCancellation?.cancel()
+        biometricCancellation = null
+        activeAuthResult?.let { old ->
+            activeAuthResult = null
+            try { old.success(false) } catch (_: Exception) {}
+        }
+
+        val sessionId = ++currentAuthSessionId
         val signal = CancellationSignal()
         biometricCancellation = signal
+        activeAuthResult = result
         var answered = false
-        val builder = BiometricPrompt.Builder(this).setTitle("Unlock Todorbit")
-        if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(
-            android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-        else builder.setNegativeButton("Cancel", mainExecutor) { _, _ ->
+
+        fun finishAuth(success: Boolean) {
+            if (answered) return
+            answered = true
             if (biometricCancellation === signal) biometricCancellation = null
-            if(!answered) {answered=true; result.success(false)}
+            if (activeAuthResult === result) activeAuthResult = null
+            try { result.success(success) } catch (_: Exception) {}
         }
+
+        val builder = BiometricPrompt.Builder(this).setTitle("Unlock Todorbit")
+        if (Build.VERSION.SDK_INT >= 30) {
+            builder.setAllowedAuthenticators(
+                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+        } else {
+            builder.setNegativeButton("Cancel", mainExecutor) { _, _ ->
+                finishAuth(false)
+            }
+        }
+
         try {
             builder.build().authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(value: BiometricPrompt.AuthenticationResult) {
-                    if (biometricCancellation === signal) biometricCancellation = null
-                    if(!answered) { answered=true; result.success(true) }
+                    // Strictly verify session validity:
+                    // 1. Must match current session ID
+                    // 2. Must be the exact active cancellation signal
+                    // 3. Signal must NOT be canceled
+                    // 4. Activity must still be visible/resumed
+                    val isCurrentSession = (sessionId == currentAuthSessionId) &&
+                        (biometricCancellation === signal) &&
+                        !signal.isCanceled &&
+                        activityVisible
+                    finishAuth(isCurrentSession)
                 }
+
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
-                    if (biometricCancellation === signal) biometricCancellation = null
-                    if(!answered) { answered=true; result.success(false) }
+                    finishAuth(false)
                 }
             })
         } catch (_: Exception) {
-            if (biometricCancellation === signal) biometricCancellation = null
-            if(!answered) result.success(false)
+            finishAuth(false)
         }
     }
 
@@ -354,12 +397,20 @@ class MainActivity : FlutterActivity() {
     override fun onPause() {
         biometricCancellation?.cancel()
         biometricCancellation = null
+        activeAuthResult?.let { old ->
+            activeAuthResult = null
+            try { old.success(false) } catch (_: Exception) {}
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
         biometricCancellation?.cancel()
         biometricCancellation = null
+        activeAuthResult?.let { old ->
+            activeAuthResult = null
+            try { old.success(false) } catch (_: Exception) {}
+        }
         if (currentInstance === this) currentInstance = null
         super.onDestroy()
     }
