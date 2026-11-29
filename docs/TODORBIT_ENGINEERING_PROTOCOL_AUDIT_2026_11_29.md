@@ -70,6 +70,20 @@ owner authorization require evidence and human or agent judgment.
 
 ## Verification and owner handoff
 
+[PR #24](https://github.com/2HIK4/Todorbit/pull/24) targets Experimental.
+The first adapted candidate `f64d2a8` passed hosted Governance and uploaded
+a receipt for synthetic merge `e4b9863`. The downloaded receipt recorded a
+clean checkout and three successful commands.
+[Governance job](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/job/141418567052) ·
+[JSON artifact](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/artifacts/15319248945).
+
+The integration also updated `docs/DEVELOPER_AUTOMATION_TOOLKIT.md`,
+`tools/dev/dev.ps1` and `tools/dev/registry.json`. Independent review found that
+failed Governance runs could suggest an unsupported resume command.
+Governance now runs fresh, skips checkpoint writes and reports how to retry.
+The PR tracks final exact-source checks and the Experimental merge record.
+[PR checks](https://github.com/2HIK4/Todorbit/pull/24/checks).
+
 See the [test ledger](TEST_RUN_LEDGER.md#todorbit-engineering-protocol-2026-11-29)
 for commands, fixture results and source fingerprints. The independent review
 and correction record is in [AI Review History](AI_REVIEW_HISTORY.md).

@@ -2,6 +2,12 @@
 
 ## Permanent engineering protocol (2026-11-29)
 
+Experimental integration is tracked in [PR #24](https://github.com/2HIK4/Todorbit/pull/24).
+Hosted Governance and its receipt upload passed on the first adapted
+candidate. Review found and corrected fresh-run recovery guidance. The PR
+tracks the final `CI Gate` and merge status. The source checkout and three
+unrelated untracked documents remain outside the integration worktree.
+
 Integrated the shared Todorbit protocol and agent entry points, and added a
 tooling-only Governance mode to TDAT and Lightweight CI. Local work is on
 `codex/todorbit-engineering-protocol` from `c5731c2`. Hosted CI and receipt

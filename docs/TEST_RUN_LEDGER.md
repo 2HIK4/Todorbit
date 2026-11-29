@@ -2,6 +2,29 @@
 
 ## Todorbit engineering protocol (2026-11-29)
 
+### Experimental integration
+
+Experimental base `9b2d643` and first adapted candidate `f64d2a8` in
+[PR #24](https://github.com/2HIK4/Todorbit/pull/24). Local TDAT Governance
+passed all three steps with 13 fixture tests. Registry validation passed at
+236 suites. Workflow shell contracts (6 tests), security hygiene, registry
+contracts (4 tests), and changed workflow actionlint passed. The installed
+Gemini memory parser expanded the integrated root instructions locally.
+Windows PowerShell 5.1 passed the focused receipt fixtures in independent
+review. Claude Code and a standalone Antigravity rule-test environment were
+unavailable for a live check.
+
+Hosted Governance passed on clean PR merge SHA `e4b9863`, and all three
+command results in the downloaded JSON were zero. Follow-up local receipt
+fixtures passed after correcting fresh-run guidance. Independent review also
+verified a passed first check followed by a failed second check leaves an
+existing checkpoint untouched. Use the [PR checks](https://github.com/2HIK4/Todorbit/pull/24/checks)
+and PR evidence summary for final-head and merge outcomes.
+[Hosted job](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/job/141418567052) ·
+[JSON artifact](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/artifacts/15319248945).
+
+### Original protocol branch
+
 Governance source baseline `c5731c2af6fdfa685cac36978ed95797f335d0f0`, branch
 `codex/todorbit-engineering-protocol`. Windows 11 10.0.26200, PowerShell
 7.6.9, Python 3.14.5. At 19:30 UTC+03:00, verified the implementation in
