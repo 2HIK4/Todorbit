@@ -21,6 +21,9 @@ Excessive context consumption degrades agent reasoning, wastes token budget, and
    snapshot. A locally present untracked file can mask a broken route in CI.
    Use the [governance check](../../../../docs/TESTING.md#governance-checks)
    and add fixture coverage for any repeatable discovery defect.
+   On older-branch integrations, verify against the target TDAT registry and
+   command runner. A fresh-only check must skip checkpoint writes and provide
+   recovery instructions that match the supported command.
 
 ---
 

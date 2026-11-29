@@ -285,15 +285,17 @@ try {
         $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
         $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments '--no-pub --concurrency=1 --reporter=expanded' -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
       }
-      $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
-        Timestamp = (Get-Date -Format 'o')
-        Source = $source
-        ScopeSignature = $scopeSignature
-        Mode = $Mode
-        Feature = $Feature
-        Platform = $Platform
-        Completed = @($completedKeys)
-      })
+      if ($Mode -ne 'Governance') {
+        $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
+          Timestamp = (Get-Date -Format 'o')
+          Source = $source
+          ScopeSignature = $scopeSignature
+          Mode = $Mode
+          Feature = $Feature
+          Platform = $Platform
+          Completed = @($completedKeys)
+        })
+      }
     } else {
       $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo })
     }
@@ -306,6 +308,10 @@ try {
   $receipt.status = if ($failed) { 'failed' } else { 'passed' }
   $receipt.finishedAt = [DateTimeOffset]::UtcNow.ToString('o')
   Write-Receipt
-  if (-not $failed) { Clear-VerificationCheckpoint -Name $checkpointName }
-  if ($failed) { throw "Verification failed. Evidence: $logRoot/result.json (re-run with -Resume after fixing to reuse passed checkpoints)" }
+  if (-not $failed -and $Mode -ne 'Governance') { Clear-VerificationCheckpoint -Name $checkpointName }
+  if ($failed) {
+    $retry = if ($Mode -eq 'Governance') { 'rerun Governance after fixing the failure' }
+      else { 're-run with -Resume after fixing to reuse passed checkpoints' }
+    throw "Verification failed. Evidence: $receiptPath ($retry)"
+  }
 } finally { Pop-Location }

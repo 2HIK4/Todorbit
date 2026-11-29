@@ -195,6 +195,8 @@ class ReceiptTests(RepositoryFixture):
         result, receipt = self.run_governance()
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(receipt['status'], 'failed')
+        self.assertIn('rerun Governance', result.stderr)
+        self.assertNotIn('-Resume', result.stderr)
         self.assertTrue(receipt['finishedAt'])
         self.assertEqual(receipt['plannedStepCount'], 3)
         self.assertEqual(len(receipt['steps']), 1)
