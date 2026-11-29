@@ -64,7 +64,7 @@ Future<void> openAndVerify(File file, {bool legacy = false}) async {
               )
               .get())
           .length,
-      55,
+      56,
     );
     expect(
       (await db.customSelect('PRAGMA integrity_check').getSingle())
@@ -102,6 +102,35 @@ void main() {
     file = File('${directory.path}/life.sqlite');
   });
   tearDown(() async => directory.delete(recursive: true));
+
+  test('schema 29 import receipt migration preserves portable definitions and data', () async {
+    final initial = await AppDatabase.open(file);
+    final task = await LifeRepository(initial)
+        .addTask(const TaskDraft(title: 'Keep this'));
+    await initial.close();
+    final old = sqlite.sqlite3.open(file.path);
+    old.execute('DROP TABLE smart_import_receipts');
+    old.execute('PRAGMA user_version=29');
+    final portableBefore = schema(old);
+    old.close();
+    expect(await MigrationGate.olderSchema(file), 29);
+    final migrated = await AppDatabase.open(file);
+    expect((await LifeRepository(migrated).tasks()).single.id, task.id);
+    await migrated.close();
+    final upgraded = sqlite.sqlite3.open(file.path);
+    try {
+      expect(upgraded.userVersion, 30);
+      expect(AppDatabase.syncRecordSchemaVersion, 29);
+      expect(upgraded.select('SELECT * FROM smart_import_receipts'), isEmpty);
+      expect(
+        schema(upgraded)
+            .where((item) => item['tbl_name'] != 'smart_import_receipts'),
+        portableBefore,
+      );
+    } finally {
+      upgraded.close();
+    }
+  });
 
   test(
     'fresh and zero-byte files create complete persistent databases',

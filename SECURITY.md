@@ -8,6 +8,12 @@ reproduction details out of public issues.
 
 ## Data protection
 
+- The unreleased Smart Import foundation writes recoverable drafts in private
+  profile storage outside normal snapshots, settings export and Sync.
+  OS-account storage protections apply. Full SQLite snapshots include only
+  confirmed planner rows and the minimal local receipt used for retry
+  recovery. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
 - The local SQLite database and local recovery copies are readable by the
   operating-system account that owns them. Todorbit's optional PIN locks the
   interface using PBKDF2-HMAC-SHA256 verification and wrong-attempt backoff;

@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-11-29 Smart Import persistence decision
+
+Use SQLite storage schema 30 and retain Sync record schema 29. Commit a local
+receipt with the planner transaction and retain the receipt after cleanup.
+Reconcile uncertain attempts through explicit review. Keep imported events
+timed, preserve checklist order and keep task draft order independent from
+live sorts. See [Phase 1 decisions](proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
 ## 2026-11-29 Smart Import Phase 0 proposal
 
 The [Smart Import decision register](proposals/SMART_IMPORT_ARCHITECTURE.md#decision-register)

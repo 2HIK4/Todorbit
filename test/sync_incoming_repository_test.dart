@@ -50,7 +50,7 @@ void main() {
     key,
     workspace: source.workspace,
     account: source.account,
-    expectedSchema: AppDatabase.currentSchemaVersion,
+    expectedSchema: AppDatabase.syncRecordSchemaVersion,
   );
   Future<PendingSyncBatch> wrap(
     List<SyncRecordOperation> operations, {
@@ -59,7 +59,7 @@ void main() {
     final batch = SyncBatch(
       id: const Uuid().v4(),
       device: device ?? source.device,
-      schema: AppDatabase.currentSchemaVersion,
+      schema: AppDatabase.syncRecordSchemaVersion,
       operations: operations,
     );
     final bytes = await codec.encrypt(
@@ -159,7 +159,7 @@ void main() {
         key,
         workspace: target.workspace,
         account: target.account,
-        expectedSchema: AppDatabase.currentSchemaVersion,
+        expectedSchema: AppDatabase.syncRecordSchemaVersion,
       );
       expect(local.operations.single.revision.observed[source.device], isNull);
     },

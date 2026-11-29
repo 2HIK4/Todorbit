@@ -183,7 +183,7 @@ extension SyncIncomingRepository on LifeRepository {
       key,
       workspace: binding.workspace,
       account: binding.account,
-      expectedSchema: AppDatabase.currentSchemaVersion,
+      expectedSchema: AppDatabase.syncRecordSchemaVersion,
     );
     if (remote.properties['batchId'] != batch.id ||
         remote.properties['deviceId'] != batch.device) {

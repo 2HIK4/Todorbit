@@ -2,9 +2,13 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:life_manager/app/smart_import/smart_import_controller.dart';
 import 'package:life_manager/data/app_database.dart';
+import 'package:life_manager/data/backup_service.dart';
 import 'package:life_manager/data/life_repository.dart';
+import 'package:life_manager/data/smart_import/import_draft_store.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/smart_import/import_document.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
@@ -17,6 +21,231 @@ void main() {
   });
 
   tearDown(() async => database.close());
+
+  test(
+    'Smart Import creates a reviewed graph once and preserves draft edits',
+    () async {
+      repository = LifeRepository(
+        database,
+        taskClock: () => DateTime.utc(2026, 12, 1),
+      );
+      final profile = await Directory.systemTemp.createTemp('todorbit-import-');
+      addTearDown(() => profile.delete(recursive: true));
+      final backup = BackupService(File('${profile.path}/workspace.sqlite'));
+      var refreshes = 0;
+      SmartImportController controller() => SmartImportController(
+        repository: repository,
+        backup: backup,
+        refreshAfterCommit: () async {
+          refreshes++;
+        },
+      );
+      final original = controller();
+      addTearDown(original.dispose);
+      final opened = await original.create(
+        ImportDocument(
+          title: 'Study',
+          rows: [
+            ImportRow(ImportKind.category, 'study', {'title': 'Study'}),
+            ImportRow(ImportKind.project, 'course', {
+              'title': 'Course',
+              'categoryId': 'study',
+            }),
+            ImportRow(ImportKind.task, 'section', {
+              'title': 'Section',
+              'projectId': 'course',
+            }),
+            ImportRow(ImportKind.task, 'lecture', {
+              'title': 'Lecture',
+              'parentId': 'section',
+              'projectId': 'course',
+              'scheduledDay': '2026-12-08',
+              'deadline': '2026-12-12',
+            }),
+            ImportRow(ImportKind.checklist, 'review', {
+              'title': 'Review',
+              'taskId': 'lecture',
+            }),
+            ImportRow(ImportKind.checklistItem, 'exercise', {
+              'title': 'Exercise',
+              'taskId': 'lecture',
+              'groupId': 'review',
+              'done': true,
+            }),
+            ImportRow(ImportKind.event, 'class', {
+              'title': 'Class',
+              'startsAt': '2026-12-08T11:00:00Z',
+              'endsAt': '2026-12-08T12:00:00Z',
+            }),
+          ],
+        ),
+      );
+      final dates = ImportDayRange('2026-12-07', '2026-12-13');
+      final edited = await original.edit(opened.draft!.revision, (draft) {
+        draft.schedule(
+          'slot',
+          'lecture',
+          DateTime.utc(2026, 12, 8, 12),
+          DateTime.utc(2026, 12, 8, 13),
+        );
+      });
+      final undone = await original.undo(edited.draft!.revision);
+      expect(
+        undone.plan!.unscheduledTasks.map((row) => row.id),
+        contains('lecture'),
+      );
+      final restarted = controller();
+      addTearDown(restarted.dispose);
+      final recovered = await restarted.recover();
+      final redone = await restarted.redo(recovered.draft!.revision);
+      expect(redone.plan!.unscheduledTasks.map((row) => row.id), ['section']);
+      final comparison = await restarted.readExisting(dates);
+      expect(comparison.tasks, isEmpty);
+      expect(comparison.events, isEmpty);
+      expect(comparison.sessions, isEmpty);
+      expect(await repository.tasks(), isEmpty);
+      expect(refreshes, 0);
+
+      var accepted = await restarted.review(redone.draft!.revision);
+      expect(accepted.plan.diagnostics, isEmpty);
+      await repository.addEvent(
+        EventDraft(
+          title: 'Concurrent commitment',
+          startsAt: DateTime.utc(2026, 12, 8, 12, 15),
+          endsAt: DateTime.utc(2026, 12, 8, 12, 30),
+        ),
+      );
+      await expectLater(
+        restarted.confirm(accepted),
+        throwsA(
+          isA<ImportApplyRejected>().having(
+            (error) => error.code,
+            'code',
+            'confirm.stale_or_invalid',
+          ),
+        ),
+      );
+      expect(await repository.tasks(), isEmpty);
+      final resumed = await restarted.resumeForReview();
+      accepted = await restarted.review(resumed.draft!.revision);
+      expect(
+        accepted.plan.diagnostics.map((d) => d.code),
+        contains('calendar.overlap_existing'),
+      );
+      final result = await restarted.confirm(accepted);
+      expect(result.replayed, isFalse);
+      expect(result.receipt.created, hasLength(8));
+      expect((await restarted.confirm(accepted)).replayed, isTrue);
+      expect(await repository.tasks(), hasLength(2));
+      expect(await repository.taskParents(), {
+        result.receipt.created['lecture']!.id:
+            result.receipt.created['section']!.id,
+      });
+      expect((await repository.checklistItems()).single.done, isTrue);
+      expect(await repository.sessions(), hasLength(1));
+      expect(refreshes, 1);
+      final sameSource = await restarted.create(opened.draft!.content.document);
+      final repeated = await restarted.review(sameSource.draft!.revision);
+      expect(
+        repeated.plan.diagnostics.map((d) => d.code),
+        contains('duplicate.exact_document'),
+      );
+    },
+  );
+
+  test(
+    'Smart Import detects a restored backup with a pending attempt',
+    () async {
+      final profile = await Directory.systemTemp.createTemp(
+        'todorbit-import-restore-',
+      );
+      final file = File('${profile.path}/workspace.sqlite');
+      final backup = BackupService(file);
+      var active = await AppDatabase.open(file);
+      addTearDown(() async {
+        await active.close();
+        await profile.delete(recursive: true);
+      });
+      var repo = LifeRepository(active);
+      var controller = SmartImportController(
+        repository: repo,
+        backup: backup,
+        refreshAfterCommit: () async {},
+      );
+      final before = await backup.createBackup(BackupKind.manual);
+      var draft = (await controller.create(
+        ImportDocument(
+          title: 'Restore',
+          rows: [
+            ImportRow(ImportKind.task, 'task', {'title': 'Restored test'}),
+          ],
+        ),
+      )).draft!;
+      final contested = await controller.review(draft.revision);
+      await backup.withRestoreFence(() async {
+        await expectLater(controller.confirm(contested), throwsStateError);
+        await expectLater(
+          BackupService(file).scheduleRestore(
+            before,
+            appSchemaVersion: AppDatabase.currentSchemaVersion,
+          ),
+          throwsStateError,
+        );
+      });
+      expect(await repo.tasks(), isEmpty);
+      expect(await repo.readImportReceipt(draft.id), isNull);
+      expect(await backup.hasScheduledRestore(), isFalse);
+      expect(controller.current.stage, ImportDraftStage.needsReview);
+      draft = (await controller.resumeForReview()).draft!;
+      final plan = (await controller.review(draft.revision)).plan;
+      await ImportDraftStore(profile).withLock((storage) async {
+        final checkpoint = await storage.read();
+        await storage.write(checkpoint, draft.markAttempt(plan.digest));
+      });
+      await repo.commitConfirmedImport(draft.id, plan.digest, draft.content);
+      final recoveredCommit = await controller.recover();
+      expect(recoveredCommit.receipt!.draftId, draft.id);
+      await controller.dispose();
+      await backup.scheduleRestore(
+        before,
+        appSchemaVersion: AppDatabase.currentSchemaVersion,
+      );
+      await active.close();
+      await backup.applyScheduledRestore(
+        appSchemaVersion: AppDatabase.currentSchemaVersion,
+      );
+      active = await AppDatabase.open(file);
+      await backup.markRestoreOpened();
+      repo = LifeRepository(active);
+      controller = SmartImportController(
+        repository: repo,
+        backup: backup,
+        refreshAfterCommit: () async {},
+      );
+      addTearDown(controller.dispose);
+      expect(await repo.readImportReceipt(draft.id), isNull);
+      expect((await controller.recover()).stage, ImportDraftStage.needsReview);
+      expect(await repo.tasks(), isEmpty);
+      final resumed = await controller.resumeForReview();
+      expect(resumed.draft!.id, isNot(draft.id));
+      final accepted = await controller.review(resumed.draft!.revision);
+      await controller.confirm(accepted);
+      expect(await repo.tasks(), hasLength(1));
+    },
+  );
+
+  test('Smart Import validates civil dates and offset instants separately', () {
+    expect(parseImportDay('2011-12-30'), DateTime.utc(2011, 12, 30));
+    expect(parseImportDay('2026-02-29'), isNull);
+    expect(parseImportInstant('2026-11-01T01:30:00'), isNull);
+    final first = parseImportInstant('2026-11-01T01:30:00-04:00')!;
+    final second = parseImportInstant('2026-11-01T01:30:00-05:00')!;
+    expect(second.difference(first), const Duration(hours: 1));
+    expect(
+      parseImportInstant('2026-11-01T23:30:00-04:00'),
+      DateTime.utc(2026, 11, 2, 3, 30),
+    );
+  });
 
   test('task lifecycle persists through queries', () async {
     final category = await repository.addCategory('University');

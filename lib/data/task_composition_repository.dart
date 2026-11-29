@@ -24,7 +24,7 @@ extension TaskCompositionRepository on LifeRepository {
   ) async {
     if (title.trim().isEmpty) throw ArgumentError('Enter a checklist name');
     final id = _uuid.v4();
-    await db.transaction(() async {
+    return db.transaction(() async {
       await _requireActiveTask(taskId);
       final position =
           (await db
@@ -34,13 +34,26 @@ extension TaskCompositionRepository on LifeRepository {
                   )
                   .getSingle())
               .read<int>('n');
-      final now = DateTime.now().toUtc().toIso8601String();
+      final now = DateTime.now().toUtc();
       await db.customStatement(
         'INSERT INTO task_checklist_groups(id,task_id,title,position,created_at,updated_at) VALUES(?,?,?,?,?,?)',
-        [id, taskId, title.trim(), position, now, now],
+        [
+          id,
+          taskId,
+          title.trim(),
+          position,
+          now.toIso8601String(),
+          now.toIso8601String(),
+        ],
+      );
+      return TaskChecklistGroup(
+        id: id,
+        taskId: taskId,
+        title: title.trim(),
+        position: position,
+        updatedAt: now,
       );
     });
-    return (await checklistGroups()).firstWhere((group) => group.id == id);
   }
 
   Future<void> renameChecklistGroup(
@@ -145,13 +158,7 @@ extension TaskCompositionRepository on LifeRepository {
       }
       for (final child in subtasks) {
         final saved = await addTask(child);
-        await db.customInsert(
-          'INSERT INTO task_parent_links(child_id,parent_id) VALUES(?,?)',
-          variables: [
-            Variable.withString(saved.id),
-            Variable.withString(created.id),
-          ],
-        );
+        await _insertParentLink(saved.id, created.id);
       }
       await addDraftResources(created.id, resources);
     });
@@ -176,7 +183,6 @@ extension TaskCompositionRepository on LifeRepository {
       return task;
     });
   }
-
 
   Future<Map<String, String>> taskParents() async {
     final rows = await db
@@ -214,17 +220,16 @@ extension TaskCompositionRepository on LifeRepository {
         throw StateError('Only one level of subtasks is supported');
       }
       child = await addTask(draft);
-      await db.customInsert(
-        '''INSERT INTO task_parent_links(child_id,parent_id)
-        VALUES(?,?)''',
-        variables: [
-          Variable.withString(child.id),
-          Variable.withString(parent.id),
-        ],
-      );
+      await _insertParentLink(child.id, parent.id);
     });
     return child;
   }
+
+  Future<void> _insertParentLink(String childId, String parentId) =>
+      db.customStatement(
+        'INSERT INTO task_parent_links(child_id,parent_id) VALUES(?,?)',
+        [childId, parentId],
+      );
 
   Future<List<TaskChecklistItem>> checklistItems() async {
     final rows = await db.customSelect('''SELECT * FROM task_checklist
@@ -248,8 +253,18 @@ extension TaskCompositionRepository on LifeRepository {
     String title, {
     String? groupId,
   }) async {
+    await _insertChecklistItem(taskId, title, groupId: groupId);
+  }
+
+  Future<String> _insertChecklistItem(
+    String taskId,
+    String title, {
+    String? groupId,
+    bool done = false,
+  }) async {
     final cleaned = title.trim();
     if (cleaned.isEmpty) throw ArgumentError('Checklist title is required');
+    final id = _uuid.v4();
     await db.transaction(() async {
       final existing = await db
           .customSelect(
@@ -285,11 +300,12 @@ extension TaskCompositionRepository on LifeRepository {
       await db.customInsert(
         '''INSERT INTO task_checklist
         (id,task_id,title,is_done,position,created_at,updated_at,group_id)
-        VALUES(?,?,?,0,?,?,?,?)''',
+        VALUES(?,?,?,?,?,?,?,?)''',
         variables: [
-          Variable.withString(_uuid.v4()),
+          Variable.withString(id),
           Variable.withString(taskId),
           Variable.withString(cleaned),
+          Variable.withInt(done ? 1 : 0),
           Variable.withInt(position),
           Variable.withString(now),
           Variable.withString(now),
@@ -297,6 +313,7 @@ extension TaskCompositionRepository on LifeRepository {
         ],
       );
     });
+    return id;
   }
 
   Future<void> updateChecklistItem(

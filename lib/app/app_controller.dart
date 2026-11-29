@@ -1,4 +1,5 @@
 import 'app_refresh_snapshot.dart';
+import 'smart_import/smart_import_controller.dart';
 import '../domain/focus_session.dart';
 import '../domain/task_resources.dart';
 
@@ -74,6 +75,19 @@ class AppController extends ChangeNotifier {
   final CalendarPreferenceStore? calendarPreferenceStore;
   final BackupService? backupService;
   final WidgetConfigurationStore? widgetStore;
+  SmartImportController? _smartImport;
+
+  /// Foreground preview routes must obtain this after the profile is unlocked.
+  SmartImportController? get smartImport {
+    final backup = backupService;
+    if (backup == null || _disposed) return null;
+    return _smartImport ??= SmartImportController(
+      repository: repository,
+      backup: backup,
+      refreshAfterCommit: refreshAfterLocalChange,
+    );
+  }
+
   String? backupError;
   VoidCallback? onLocalChange;
 
@@ -572,6 +586,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_smartImport?.dispose());
     _timerHeartbeat?.cancel();
     _focusTicker?.cancel();
     _midnightTimer?.cancel();

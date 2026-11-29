@@ -16,9 +16,11 @@ import 'sync_device_schema.dart';
 class AppDatabase extends GeneratedDatabase {
   AppDatabase(super.executor);
 
-  static const currentSchemaVersion = 29;
-  // These versions have identical immutable Sync recovery-table layouts.
-  static const compatibleSyncHistorySchemas = {26, 27, 28, 29};
+  static const currentSchemaVersion = 30;
+  // Schema 30 adds local import receipts only. Keep envelopes readable by
+  // schema-29 peers and leave their portable fields and journals unchanged.
+  static const syncRecordSchemaVersion = 29;
+  static const compatibleSyncHistorySchemas = {26, 27, 28, 29, 30};
   bool _syncGroupingReady = false;
   final Object _syncGroupZone = Object();
 
@@ -286,6 +288,7 @@ class AppDatabase extends GeneratedDatabase {
         await upgradeSyncExchangeSchema(this);
         await upgradeSyncVisibilitySchema(this);
         await upgradeSyncDeviceCapture(this);
+        await _createImportReceipts();
         if (existing.isNotEmpty) {
           final reference = AppDatabase(NativeDatabase.memory());
           try {
@@ -312,6 +315,11 @@ class AppDatabase extends GeneratedDatabase {
             to != currentSchemaVersion) {
           throw StateError('No migration registered from schema $from to $to');
         }
+        if (from == 29) {
+          await _createImportReceipts();
+          await customStatement('PRAGMA user_version = $currentSchemaVersion');
+          return;
+        }
         if (from == 26 || from == 27 || from == 28) {
           if (from == 26) {
             await _createEventProjects();
@@ -331,6 +339,7 @@ class AppDatabase extends GeneratedDatabase {
             causal: true,
             visibility: true,
           );
+          await _createImportReceipts();
           await customStatement('PRAGMA user_version = $currentSchemaVersion');
           return;
         }
@@ -387,10 +396,27 @@ class AppDatabase extends GeneratedDatabase {
         if (from < 24) await upgradeSyncExchangeSchema(this);
         if (from < 25) await upgradeSyncVisibilitySchema(this);
         if (from < 26) await upgradeSyncDeviceCapture(this);
+        await _createImportReceipts();
         await customStatement('PRAGMA user_version = $currentSchemaVersion');
       }),
     ),
   );
+
+  Future<void> _createImportReceipts() async {
+    await customStatement('''
+    CREATE TABLE IF NOT EXISTS smart_import_receipts (
+      draft_id TEXT PRIMARY KEY NOT NULL,
+      plan_digest TEXT NOT NULL CHECK(length(plan_digest) = 64),
+      source_digest TEXT NOT NULL CHECK(length(source_digest) = 64),
+      committed_at TEXT NOT NULL,
+      created_json TEXT NOT NULL CHECK(json_valid(created_json))
+    )
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS smart_import_receipts_source
+      ON smart_import_receipts(source_digest)
+    ''');
+  }
 
   // GLOB treats '_' literally; LIKE would also hide user names like sqlitecustom.
   Future<List<Map<String, Object?>>> _schemaDefinition() async =>

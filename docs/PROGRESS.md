@@ -1,12 +1,23 @@
 # Progress
 
+## Smart Import Phase 1 (2026-11-29)
+
+Implemented the internal import engine, one recoverable draft, read-only
+planner comparison and transactional create-only apply on the isolated
+`codex/smart-import-phase-zero` branch. Storage schema 30 has local receipts
+and keeps Sync wire schema 29. Focused verification and independent review
+are recorded in the [ledger](TEST_RUN_LEDGER.md#smart-import-phase-1-2026-11-29)
+and [review history](AI_REVIEW_HISTORY.md#smart-import-phase-1-2026-11-29).
+The [preview handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover)
+defines the actual interfaces. The next owner decision is authorization
+for the interactive Windows and Android previews.
+
 ## Smart Import Phase 0 (2026-11-29)
 
 Completed the source audit and implementation proposal on the isolated
 `codex/smart-import-phase-zero` branch from Experimental `4b5e360`. The
-owner's next decision is whether to authorize the import engine and isolated
-draft package. The [proposal](proposals/SMART_IMPORT_ARCHITECTURE.md) records
-the scope, independent safety review, open compatibility decisions and handover.
+[proposal](proposals/SMART_IMPORT_ARCHITECTURE.md) retains the planning audit
+and independent safety review.
 
 ## Permanent engineering protocol (2026-11-29)
 

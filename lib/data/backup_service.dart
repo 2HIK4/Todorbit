@@ -44,6 +44,40 @@ class BackupSummary {
 /// It never copies a live WAL file or removes user-created backup files.
 class BackupService {
   BackupService(this.databaseFile);
+  static final _restoreFences = <String>{};
+
+  /// Share the profile's restore boundary with confirmed planner imports.
+  /// Order a confirmed import entirely before or after publishing a pending
+  /// restore marker. The fence also covers startup database replacement.
+  Future<T> withRestoreFence<T>(Future<T> Function() action) async {
+    final lock = File(
+      path.join(databaseFile.parent.absolute.path, 'restore-access.lock'),
+    );
+    final key = path.normalize(
+      Platform.isWindows ? lock.path.toLowerCase() : lock.path,
+    );
+    if (!_restoreFences.add(key)) {
+      throw StateError('A restore or import is already in progress');
+    }
+    RandomAccessFile? handle;
+    try {
+      final type = await FileSystemEntity.type(lock.path, followLinks: false);
+      if (type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.file) {
+        throw StateError('The profile restore lock is unavailable');
+      }
+      handle = await lock.open(mode: FileMode.append);
+      await handle.lock(FileLock.exclusive);
+      return await action();
+    } finally {
+      try {
+        await handle?.close();
+      } finally {
+        _restoreFences.remove(key);
+      }
+    }
+  }
+
   final File databaseFile;
   static const automaticRetention = 14;
   static final _managedName = RegExp(
@@ -319,6 +353,18 @@ class BackupService {
 
   Future<bool> hasScheduledRestore() => _restoreMarker.exists();
 
+  /// The startup restore receipt stays on this profile across app launches.
+  /// Pending or damaged restore state must fail closed before import review.
+  Future<String> importReviewGeneration() async {
+    if (await hasScheduledRestore()) {
+      throw StateError('A backup restore is pending');
+    }
+    if (!await _restoreStatus.exists()) return 'initial';
+    final receipt = await completedRestore();
+    if (receipt == null) throw StateError('Restore receipt is not ready');
+    return receipt.openedAt.toUtc().toIso8601String();
+  }
+
   Future<BackupRecord?> restorationRecoveryBackup() async {
     if (!await _restoreStatus.exists()) return null;
     final data = jsonDecode(await _restoreStatus.readAsString()) as Map;
@@ -460,45 +506,62 @@ class BackupService {
       throw StateError('Backup changed. Reload the list.');
     }
     final digest = await Isolate.run(() => _hashFile(selectedPath));
-    if (expectedLocalFingerprint != null &&
-        await databaseFingerprint(databaseFile.path) !=
-            expectedLocalFingerprint) {
-      throw StateError(
-        'Local data changed during review. Review the backup again before replacing it.',
+    await withRestoreFence(() async {
+      if (await _restoreMarker.exists()) {
+        throw StateError('A restore is already scheduled. Cancel it first.');
+      }
+      if (expectedLocalFingerprint != null &&
+          await databaseFingerprint(databaseFile.path) !=
+              expectedLocalFingerprint) {
+        throw StateError(
+          'Local data changed during review. Review the backup again before replacing it.',
+        );
+      }
+      if (expectedLocalPreferences != null &&
+          await profilePreferencesFingerprint(databaseFile.parent) !=
+              expectedLocalPreferences) {
+        throw StateError(
+          'Local preferences changed during review. Review the backup again.',
+        );
+      }
+      final temporary = File('${_restoreMarker.path}.tmp');
+      if (await temporary.exists()) await temporary.delete();
+      await temporary.writeAsString(
+        jsonEncode({
+          'filename': filename,
+          'bytes': stat.size,
+          'modified_us': stat.modified.toUtc().microsecondsSinceEpoch,
+          'schema': verifiedSchema,
+          'sha256': digest,
+          'portableSettings': ?portableSettings,
+          'expectedLocalFingerprint': ?expectedLocalFingerprint,
+          'expectedLocalPreferences': ?expectedLocalPreferences,
+          'cloudTransfer': ?cloudTransfer,
+        }),
+        flush: true,
       );
-    }
-    if (expectedLocalPreferences != null &&
-        await profilePreferencesFingerprint(databaseFile.parent) !=
-            expectedLocalPreferences) {
-      throw StateError(
-        'Local preferences changed during review. Review the backup again.',
-      );
-    }
-    final temporary = File('${_restoreMarker.path}.tmp');
-    if (await temporary.exists()) await temporary.delete();
-    await temporary.writeAsString(
-      jsonEncode({
-        'filename': filename,
-        'bytes': stat.size,
-        'modified_us': stat.modified.toUtc().microsecondsSinceEpoch,
-        'schema': verifiedSchema,
-        'sha256': digest,
-        'portableSettings': ?portableSettings,
-        'expectedLocalFingerprint': ?expectedLocalFingerprint,
-        'expectedLocalPreferences': ?expectedLocalPreferences,
-        'cloudTransfer': ?cloudTransfer,
-      }),
-      flush: true,
-    );
-    await temporary.rename(_restoreMarker.path);
+      await temporary.rename(_restoreMarker.path);
+    });
   }
 
   Future<void> cancelScheduledRestore() async {
-    if (await _restoreMarker.exists()) await _restoreMarker.delete();
+    if (!await _restoreMarker.exists()) return;
+    await withRestoreFence(() async {
+      if (await _restoreMarker.exists()) await _restoreMarker.delete();
+    });
   }
 
   /// Call before opening Drift. The caller first closes the native widget.
   Future<BackupRecord?> applyScheduledRestore({
+    required int appSchemaVersion,
+  }) async {
+    if (!await _restoreMarker.exists()) return null;
+    return withRestoreFence(
+      () => _applyScheduledRestore(appSchemaVersion: appSchemaVersion),
+    );
+  }
+
+  Future<BackupRecord?> _applyScheduledRestore({
     required int appSchemaVersion,
   }) async {
     if (!await _restoreMarker.exists()) return null;
@@ -750,6 +813,7 @@ void _validateLifeManagerSnapshot(String filePath) {
     }
     if (schema >= 15) required.add('task_resources');
     if (schema >= 29) required.add('task_resource_subtasks');
+    if (schema >= 30) required.add('smart_import_receipts');
     if (schema >= 16) required.add('event_occurrence_changes');
     if (schema >= 17) required.add('entity_icons');
     if (schema >= 18) {

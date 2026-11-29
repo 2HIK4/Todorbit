@@ -348,7 +348,7 @@ void main() {
             key,
             workspace: a.workspace,
             account: a.account,
-            expectedSchema: AppDatabase.currentSchemaVersion,
+            expectedSchema: AppDatabase.syncRecordSchemaVersion,
           )).toJson();
           decoded['schema'] = 26;
           for (final operation in decoded['operations'] as List) {
@@ -496,7 +496,7 @@ void main() {
       key,
       workspace: b.workspace,
       account: b.account,
-      expectedSchema: AppDatabase.currentSchemaVersion,
+      expectedSchema: AppDatabase.syncRecordSchemaVersion,
     );
     expect(clear.operations.last.revision.parents, heads.toSet());
     expect((await apply(reverse: true)).state, SyncApplyState.applied);

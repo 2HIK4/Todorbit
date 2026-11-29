@@ -2,6 +2,100 @@
 
 Phase 0 proposal · 29 November 2026 · For owner review
 
+## Phase 1 implementation and preview handover
+
+The unreleased foundation is implemented in the isolated development branch.
+There is no Smart Import navigation or external file entry point yet. The
+original Phase 0 audit below records the planning baseline and future scope.
+
+| Boundary | Implemented contract |
+| --- | --- |
+| Source adaptation | `ImportSourceAdapter<Input>.read` returns a bounded `ImportDocument` with ordered `ImportRow` values, local IDs and optional inert source metadata. The adapter owns raw byte, nesting, duplicate key and format checks. Internal records are independent of the future public protocol, draft checkpoint version 1, SQLite schema 30 and Sync wire schema 29. See [domain source](../../lib/domain/smart_import/import_document.dart). |
+| Draft and editing | After App Lock permits access, obtain the profile-scoped `AppController.smartImport`. Call `recover` or `open` with a typed adapter. Observe `current` and `updates`. Use `edit(revision, ...)` for atomic draft edit groups and `undo`/`redo` for shared, recoverable history. `ImportDraftEdits` accepts keyed data from editors without passing a planner write controller. Change inclusion, fields, parent, order and destination mapping with deliberate commands. Schedule or resize through `schedule` and `reschedule`. Remove the last session to return a task to the unscheduled projection. |
+| Read models | `ImportPlan.rows` retains rejected/excluded rows with field and relationship diagnostics. `childrenOf`, `commitments(range)`, `unscheduledTasks`, `creates`, `mappedDestinations` and `skipped` supply layout and summary data. `readExisting(ImportDayRange)` supplies separate existing task, event and session models. Keep their origin in UI callbacks and disallow edits for existing entries. Existing task occurrences are stored occurrences only. Existing recurring events use the regular bounded projector including moved exceptions. |
+| Review and apply | `review(revision)` supplies an `ImportConfirmation` with live comparison, warnings and `capturesSync`. Rebind the summary after a stale error. Use `confirm(confirmation)` only from explicit Apply. The repository recomputes the plan and Sync binding fingerprint under the writer transaction and inserts the receipt with all planner and capture rows. The result includes created destination IDs, replay status, and cleanup/refresh status. `refreshCommitted` retries only the ordinary application refresh. |
+| Recovery | Two alternating, checksummed profile-local slots keep the prior checkpoint and bounded undo/redo. Stage, flush and rename before a new slot is current. Recover a matching receipt as completed even if no draft cleanup ran. A pending attempt without a receipt always requires `resumeForReview` and a fresh confirmation. A completed app-managed restore rebinds the draft to a new identity. `resumeForReview(recoverPrevious: true)` explicitly recovers a readable slot. `discardDamaged` is an explicit destructive action scoped to unreadable draft files. `discard` clears only the expected draft. |
+| Time and ordering | Tasks have civil-day values. Events and sessions are absolute UTC instants from explicit-offset input. Elapsed planned sessions warn and remain planned. Overlap is half-open, with separate warnings for existing all-day commitments. Imported all-day, local wall time, recurrence, reminders, tags, resource activation, attachment lookup, actual work and arbitrary deep hierarchy are unsupported and surfaced. A course maps to the existing project/task/subtask hierarchy. Draft rows preserve proposed order. Only checklist order is persisted as manual order. Existing task sorts determine live task and sibling order. |
+| Durable completion | One local receipt is keyed by draft UUID. It retains the attempt digest and created mapping even if records are later changed, moved or deleted. The separately retained original canonical document digest supplies advisory exact-source warnings across draft edits. No public import history, automatic pruning of receipts or whole-import undo. Normal item edit/Trash remains available. |
+
+See the [controller](../../lib/app/smart_import/smart_import_controller.dart),
+[draft commands](../../lib/domain/smart_import/import_draft.dart),
+[validator](../../lib/domain/smart_import/import_plan.dart),
+[store](../../lib/data/smart_import/import_draft_store.dart), and
+[repository](../../lib/data/smart_import_repository.dart).
+The [synthetic repository journey](../../test/repository_test.dart) shows an
+internal course fixture and resource-free event and session inputs. It does
+not define the public file format.
+
+### Schema and recovery decision
+
+Schema 30 adds the local `smart_import_receipts` table and a source digest
+lookup index. No existing settings, Sync, history, or planner table has both
+the right ownership and transactional lifetime. A sidecar can retain the
+attempt, but cannot atomically prove that the planner transaction committed.
+The receipt holds a draft UUID, plan and original document digests, UTC
+commit time and created IDs/kinds. It contains no notes, source files or keys.
+Keep receipts while their draft identity can be recovered. Ordinary backups
+include committed receipts through full SQLite snapshots, while draft files
+stay in profile-private storage outside normal snapshots, Sync and exports.
+
+Schema 29 upgrades additively through the existing before-upgrade backup
+and migration gate. Both Standard and Private Sync still send and accept
+wire schema 29. Local storage schema compatibility includes 30 for existing
+Sync history inspection. Capture tables, payloads, triggers and encryption
+remain on the established paths. The matching Windows companion now accepts
+storage schema 30 and keeps its existing table queries. Android's Flutter
+database opener uses the same migration and schema gate.
+
+An older binary or standalone companion safely rejects newer storage
+schemas. Use the matching package to open an upgraded profile. A return to
+an older binary requires a separate verified before-upgrade snapshot with its
+usual data-loss warning for newer changes. There is no downgrade rewrite.
+Full backups made after migration also require software supporting schema
+30. No additional mixed-version Sync policy or new user action was required
+for the schema-only receipt. Packaged and real paired-device checks remain
+release gates.
+
+Normal startup retains a completed restore receipt. The draft generation
+uses that receipt and blocks while restore is pending or damaged. A profile
+file lock orders restore scheduling and startup replacement with confirmed
+imports. Confirm checks the generation under this shared lock and retains
+the lock through the SQLite transaction.
+Unpaired restored profiles can import after explicit review. A bound
+quarantined or suspended Sync profile must reconcile through its normal flow
+before importing. Even without a known restore marker, an attempted draft
+with no receipt goes to fresh review. A manual database replacement outside
+the application can evade the restore-generation check, so a missing receipt
+cannot establish whether an old attempt ever committed. No recovery command
+automatically retries writes.
+
+### Phase 1 deferred verification manifest
+
+The comprehensive TDAT stage owns the following acceptance cases. Use
+disposable profile paths and synthetic files or fake Drive. Separate
+mechanical assertions from physical platform and UX evidence. Extend
+existing TDAT commands and the fixture/test registry in that stage.
+
+| Area and owner | Acceptance and fixtures for TDAT |
+| --- | --- |
+| Structural admission and schema | From `import_document.dart` and `import_plan.dart`, exercise invalid/duplicate/missing IDs, explicit null, unknown fields, tags, unsafe URLs, nested/cyclic relationships, long Unicode, invalid dates and offset precision. Use signed-offset, DST fall-back offsets and midnight rollover fixtures. Future format adapter must reject malformed encoding, duplicate decoded keys and excessive raw depth before domain construction. |
+| Draft command safety | From `import_draft.dart` and controller, cover hierarchy, inclusion closure, invalid conversion, ordered/done checklist, reorder, resize and unschedule. Verify UI-independent editable snapshot and undo/redo across close, reopen and bulk commands. Verify no planner, Sync, preferences, timers, search, notification, alarms, widget or backup writes before confirmation. |
+| Persistence and interruption | Staged writes, out-of-space, write/rename error, checksum/version mismatch, readable alternate slot, damaged explicit discard, unexpected stopped process, data privacy, Windows and Android locks and same-directory replacement. Kill during checkpoint and just before/after SQLite commit. Test simultaneous confirmation across connections and intentional repeat from a new draft. Check exact destination IDs and no second refresh/write on receipt replay. |
+| Migration and native compatibility | Authentic 29 snapshot fixtures on both platforms, crash during upgrade and continued integrity of backup/restore, older app refusal, updated Windows companion and native writer, Android restore/upgrade plus signed 16 KiB path. Review installed and portable identity/rollback. Confirm unchanged portable definitions and remote record payloads. |
+| Transaction and Sync | Preserve before-state on errors at every creation/receipt boundary. Compare journal group completeness, two-writer stale plan checks, linked row FK validity and no altered live destination. Simulate first pairing while reviewing, rebind while reviewing, locked Private key, restore quarantine, and off/on capture. Test Standard and Private 29↔30 transfer including pending ciphertext, compatible recovery, restore before and after receipt, >512 operation groups across interrupted envelopes and later changes/deletes. |
+| Calendar | Use scoped date windows with long spans, date-only planned/due markers, fixed event recurrence with cancelled/moved exception, all-day comparison, touching intervals and overnight slots. Edit overlap context mid-review. A recurring exception title change must update duplicate evidence. Compare desktop Day/Week/Month and Android agenda coverage once those surfaces exist. |
+| Scale and runtime | Exercise 50/250 domain rows, 1 MiB payload and candidate limit boundaries. Measure parse/validation, checkpoint memory and latency, SQLite writer lock time, recurring exception query, overlap density, sync groups/framing, and list/calendar projection. Compare source and harness fingerprints. These limits are provisional. The recurring override SQL can still scan stored exceptions for moved intervals, though result materialization is capped. |
+| Owner and release evidence | Real Windows and Android recovery, file manager/Explorer and picker lifecycle when integration exists, physical input, accessibility, and separately authorized two-device Sync. Exact-source release gates, signatures, hashes, Windows widget compatibility and owner acceptance remain required. |
+
+Phase 2 can bind both preview modes to this controller and its existing versus
+proposed read models. Reuse the shared task and checklist rows, editor fields
+and Calendar gesture geometry. Keep the editors on `ImportDraftEdits`.
+Windows time-grid and Android agenda need their own command adapters.
+Retain the unresolved UX checkpoints for Android gesture parity, selection
+clarity and accidental live actions. Imported all-day events and permanently
+ordered task siblings need separate supported-model decisions before those
+features are offered. Phase 2 needs separate owner authorization.
+
 ## Executive summary
 
 Smart Import is feasible as an offline, create-only workflow. A file adapter produces an import draft. List and Calendar edit the same draft, while Calendar overlays read-only existing commitments. A single explicit confirmation sends the reviewed draft to `LifeRepository` for one SQLite transaction. Normal application refresh and Sync follow the commit.

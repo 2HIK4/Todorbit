@@ -14,9 +14,12 @@ Todorbit is an offline-first productivity system. User tasks, planned schedules,
 
 ---
 
-## 2. SQLite Schema Evolution (Current: Schema 28)
+## 2. SQLite Schema Evolution
 
 The schema version is tracked in `lib/data/app_database.dart` via `AppDatabase.currentSchemaVersion`.
+Keep storage and Sync record compatibility distinct. When a migration adds
+local-only tables, verify preserved wire envelopes independently of the
+new storage version and the companion and full-snapshot version gates.
 
 ### Migration Invariants:
 1. **Never alter historical migrations**: Migrations from version `N` to `N+1` are permanent history.

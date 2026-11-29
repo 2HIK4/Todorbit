@@ -9,6 +9,7 @@ import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/sync_schema.dart';
 import 'package:life_manager/data/profile_fingerprint.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/smart_import/import_document.dart';
 import 'package:life_manager/domain/task_resources.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:uuid/uuid.dart';
@@ -43,6 +44,82 @@ void main() {
     await db.close();
     await root.delete(recursive: true);
   });
+
+  test(
+    'Smart Import rolls back portable journal and rows if its receipt fails',
+    () async {
+      final content = ImportContent(
+        ImportDocument(
+          title: 'Capture',
+          rows: [
+            ImportRow(ImportKind.task, 'parent', {'title': 'Parent'}),
+            ImportRow(ImportKind.task, 'child', {
+              'title': 'Child',
+              'parentId': 'parent',
+            }),
+          ],
+        ),
+      );
+      final offline = await repository.reviewImport(content);
+      expect(offline.capturesSync, isFalse);
+      await activate();
+      await expectLater(
+        repository.commitConfirmedImport(
+          'captured-draft',
+          offline.digest,
+          content,
+        ),
+        throwsA(isA<ImportApplyRejected>()),
+      );
+      expect(await repository.tasks(), isEmpty);
+
+      final plan = await repository.reviewImport(content);
+      expect(plan.capturesSync, isTrue);
+      await db.customStatement('''
+      CREATE TRIGGER reject_test_receipt BEFORE INSERT ON smart_import_receipts
+      BEGIN SELECT RAISE(ABORT,'synthetic receipt failure'); END
+    ''');
+      final baseline = await pending();
+      await expectLater(
+        repository.commitConfirmedImport(
+          'captured-draft',
+          plan.digest,
+          content,
+        ),
+        throwsA(isA<sqlite.SqliteException>()),
+      );
+      expect(await repository.tasks(), isEmpty);
+      expect(await pending(), baseline);
+      expect(await repository.readImportReceipt('captured-draft'), isNull);
+      await db.customStatement('DROP TRIGGER reject_test_receipt');
+      final committed = await repository.commitConfirmedImport(
+        'captured-draft',
+        plan.digest,
+        content,
+      );
+      expect(committed.replayed, isFalse);
+      final existingOperations = baseline
+          .map((row) => row['operation_id'])
+          .toSet();
+      final journal = (await pending()).where(
+        (row) => !existingOperations.contains(row['operation_id']),
+      );
+      expect(
+        journal.map((item) => item['entity']),
+        containsAll(['tasks', 'task_parent_links']),
+      );
+      final groupIds = journal.map((row) => row['mutation_group_id']).toSet();
+      expect(groupIds, hasLength(1));
+      final groups = await db
+          .customSelect('SELECT id,complete FROM sync_mutation_groups')
+          .get();
+      final group = groups.singleWhere(
+        (row) => row.read<String>('id') == groupIds.single,
+      );
+      expect(group.read<int>('complete'), 1);
+      expect(AppDatabase.syncRecordSchemaVersion, 29);
+    },
+  );
 
   test('schema 22 upgrades with record IDs and managed bytes intact', () async {
     final task = await repository.addTask(

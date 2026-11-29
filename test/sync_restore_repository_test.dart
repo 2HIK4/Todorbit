@@ -178,7 +178,7 @@ void main() {
           key,
           workspace: restored.workspace,
           account: restored.account,
-          expectedSchema: AppDatabase.currentSchemaVersion,
+          expectedSchema: AppDatabase.syncRecordSchemaVersion,
         );
         sent.addAll(decoded.operations.map((op) => op.revision.id));
         for (final operation in decoded.operations.where(
@@ -236,7 +236,7 @@ void main() {
         key,
         workspace: restored.workspace,
         account: restored.account,
-        expectedSchema: AppDatabase.currentSchemaVersion,
+        expectedSchema: AppDatabase.syncRecordSchemaVersion,
       );
       expect(decodedDecision.operations, isNotEmpty);
       expect(

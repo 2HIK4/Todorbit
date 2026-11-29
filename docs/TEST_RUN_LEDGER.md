@@ -1,5 +1,28 @@
 # Persistent test run ledger
 
+## Smart Import Phase 1 (2026-11-29)
+
+Experimental source baseline `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`,
+Phase 0 checkpoint `32a49b9`, branch `codex/smart-import-phase-zero`.
+Windows host with Flutter 3.47.7 and Dart 3.13.5. All planner and native
+checks used synthetic data and disposable test profiles. No TDAT registry
+or runner changes were needed for these focused checks.
+
+| Check | Observed result and scope |
+| --- | --- |
+| TDAT Quick with final Dart paths and seven explicitly selected suites | Format and focused analysis passed with zero findings. 56 tests passed across repository (11), backup (13), Sync exchange (11), incoming (8), restore (1), event recurrence (7), and Standard mode (5). Includes retry idempotency, draft restart, exact-source warning after edits, stale overlap, the shared restore lock, recovery after full restore, UTC/civil values and older wire batches. Receipt `.buildlog/verify/20261129-211041-8670/result.json`. |
+| Earlier focused SQLite and Sync integrity run | Database initialization (23), Sync journal (10) and Sync remote apply (32) passed. Includes the 29→30 unchanged portable definitions check, full rollback on receipt failure, one complete journal group, and re-review after binding change. Receipt `.buildlog/verify/20261129-210335-8927/result.json`. The runner then stopped on three stale PRAGMA expectations in Sync exchange. The assertion uses the storage version after the fix, while codec tests use the wire version. Earlier initialization likewise exposed and then corrected the old table count. The late restore-lock change was covered by final backup, Sync restore and repository tests. |
+| `python tools/test_architecture_boundaries.py` | 39 tests passed. |
+| Bounded standalone Windows companion Release build and existing `--self-test` | Built with zero warnings or errors and passed the isolated native self-test. Logs `.buildlog/verify/smart-import-native/{build,self-test}.log`. This is not a packaged application upgrade or a physical live schema-30 profile check. |
+| Repository documentation links and Git whitespace | Passed. |
+
+Dependency resolution produced the package configuration. Flutter's plugin
+symlink step reported Windows Developer Mode disabled. Host checks ran
+with `--no-pub`. No active isolated DTD target was available for hot
+reload. Full app, packaged Windows and Android lifecycle, physical UI,
+performance, and real paired Standard/Private Sync remain in the
+[deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-deferred-verification-manifest).
+
 ## Smart Import Phase 0 (2026-11-29)
 
 Source `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` on isolated branch

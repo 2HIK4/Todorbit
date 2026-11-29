@@ -56,7 +56,7 @@ void main() {
     key,
     workspace: binding.workspace,
     account: binding.account,
-    expectedSchema: AppDatabase.currentSchemaVersion,
+    expectedSchema: AppDatabase.syncRecordSchemaVersion,
   );
   setUp(() async {
     root = await Directory.systemTemp.createTemp('todorbit-staged-batch-');
@@ -141,7 +141,7 @@ void main() {
           .customSelect('PRAGMA user_version')
           .getSingle()
           .then((row) => row.read<int>('user_version')),
-      29,
+      AppDatabase.currentSchemaVersion,
     );
     expect(
       await db

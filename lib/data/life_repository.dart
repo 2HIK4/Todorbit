@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' show max;
 
 import 'package:meta/meta.dart';
 import 'package:drift/drift.dart';
@@ -24,6 +25,8 @@ import '../domain/task_resources.dart';
 import '../domain/task_composition.dart';
 import '../domain/progressive_plan.dart';
 import '../domain/scheduling_models.dart';
+import '../domain/smart_import/import_document.dart';
+import '../domain/smart_import/import_plan.dart';
 import 'app_database.dart';
 import 'support_introduction_store.dart';
 import 'backup_service.dart';
@@ -60,6 +63,7 @@ part 'sync_apply_repository.dart';
 part 'sync_resolution_repository.dart';
 part 'sync_status_repository.dart';
 part 'sync_restore_repository.dart';
+part 'smart_import_repository.dart';
 
 class LifeRepository {
   LifeRepository(this.db, {DateTime Function()? taskClock})
@@ -73,7 +77,6 @@ class LifeRepository {
   Future<void> close() async {
     await db.close();
   }
-
 
   // updated_at is also the persisted task concurrency token. A frozen/coarse
   // clock or rollback must never reuse it. Writers with an expected snapshot use
@@ -133,9 +136,16 @@ class LifeRepository {
         .toList();
   }
 
-  Future<List<LifeTask>> tasks() async {
-    final rows = await db.customSelect(
-      '''SELECT t.*, o.series_id AS recurrence_series_id,
+  Future<List<LifeTask>> tasks() => _tasksMatching();
+
+  Future<List<LifeTask>> _tasksMatching({
+    String where = '',
+    List<Variable> variables = const [],
+    int? limit,
+  }) async {
+    final rows = await db
+        .customSelect(
+          '''SELECT t.*, o.series_id AS recurrence_series_id,
               o.ordinal AS recurrence_ordinal, o.nominal_date,
               o.disposition AS recurrence_disposition,
               o.is_edited AS recurrence_edited,
@@ -153,8 +163,12 @@ class LifeRepository {
               AND (p.id IS NULL OR p.deleted_at IS NULL)
               AND (link.parent_id IS NULL OR
                 (parent.deleted_at IS NULL AND parent.archived_at IS NULL))
-            ORDER BY t.priority DESC, t.scheduled_date ASC, t.created_at DESC''',
-    ).get();
+            $where
+            ORDER BY t.priority DESC, t.scheduled_date ASC, t.created_at DESC
+            ${limit == null ? '' : 'LIMIT ?'}''',
+          variables: [...variables, if (limit != null) Variable.withInt(limit)],
+        )
+        .get();
     return rows.map(_taskFromRow).toList();
   }
 
@@ -234,17 +248,7 @@ class LifeRepository {
         if (cycle != null) {
           throw ArgumentError('Dependency would create a cycle');
         }
-        await db.customInsert(
-          '''
-          INSERT INTO task_dependencies(task_id,prerequisite_id,created_at)
-          VALUES(?,?,?)
-        ''',
-          variables: [
-            Variable.withString(taskId),
-            Variable.withString(prerequisiteId),
-            Variable.withString(now),
-          ],
-        );
+        await _insertPrerequisite(taskId, prerequisiteId, now);
       }
       await db.customUpdate(
         'UPDATE tasks SET updated_at=? WHERE id=?',
@@ -252,6 +256,15 @@ class LifeRepository {
       );
     });
   }
+
+  Future<void> _insertPrerequisite(
+    String taskId,
+    String prerequisiteId,
+    String now,
+  ) => db.customStatement(
+    'INSERT INTO task_dependencies(task_id,prerequisite_id,created_at) VALUES(?,?,?)',
+    [taskId, prerequisiteId, now],
+  );
 
   Future<List<TaskSequence>> sequences() async {
     final rows = await db
@@ -375,17 +388,32 @@ class LifeRepository {
     });
   }
 
-  Future<List<FixedEvent>> events() async {
-    final rows = await db.customSelect(
-      '''SELECT e.* FROM fixed_events e LEFT JOIN projects p ON p.id=e.project_id
+  Future<List<FixedEvent>> events() => _eventsMatching();
+
+  Future<List<FixedEvent>> _eventsMatching({
+    String where = '',
+    List<Variable> variables = const [],
+    int? limit,
+  }) async {
+    final rows = await db
+        .customSelect(
+          '''SELECT e.* FROM fixed_events e LEFT JOIN projects p ON p.id=e.project_id
           LEFT JOIN categories c ON c.id=e.category_id
           WHERE e.deleted_at IS NULL AND (e.project_id IS NULL OR (p.deleted_at IS NULL))
-          AND (e.category_id IS NULL OR (c.deleted_at IS NULL)) ORDER BY e.starts_at''',
-    ).get();
+          AND (e.category_id IS NULL OR (c.deleted_at IS NULL))
+          $where ORDER BY e.starts_at ${limit == null ? '' : 'LIMIT ?'}''',
+          variables: [...variables, if (limit != null) Variable.withInt(limit)],
+        )
+        .get();
     return rows.map(_eventFromRow).toList();
   }
 
   Future<FixedEvent> addEvent(EventDraft draft) => db.transaction(() async {
+    final id = await _insertEvent(draft);
+    return (await events()).firstWhere((event) => event.id == id);
+  });
+
+  Future<String> _insertEvent(EventDraft draft) async {
     _validateEvent(draft);
     await _checkAssignment(draft.categoryId, draft.projectId);
     final id = _uuid.v4();
@@ -422,8 +450,8 @@ class LifeRepository {
         expectedRevision: draft.alarmReviewRevision,
       );
     }
-    return (await events()).firstWhere((event) => event.id == id);
-  });
+    return id;
+  }
 
   Future<void> updateEvent(
     FixedEvent previous,
@@ -473,8 +501,16 @@ class LifeRepository {
     await moveToTrash(TrashKind.event, id);
   }
 
-  Future<List<WorkSession>> sessions() async {
-    final rows = await db.customSelect('''SELECT w.* FROM work_sessions w
+  Future<List<WorkSession>> sessions() => _sessionsMatching();
+
+  Future<List<WorkSession>> _sessionsMatching({
+    String where = '',
+    List<Variable> variables = const [],
+    int? limit,
+  }) async {
+    final rows = await db
+        .customSelect(
+          '''SELECT w.* FROM work_sessions w
           JOIN tasks t ON t.id=w.task_id
           LEFT JOIN recurrence_occurrences o ON o.task_id=t.id
           LEFT JOIN recurrence_series s ON s.id=o.series_id
@@ -485,7 +521,10 @@ class LifeRepository {
             AND (s.id IS NULL OR (s.deleted_at IS NULL AND s.archived_at IS NULL))
             AND (c.id IS NULL OR c.deleted_at IS NULL)
             AND (p.id IS NULL OR p.deleted_at IS NULL)
-          ORDER BY w.starts_at''').get();
+          $where ORDER BY w.starts_at ${limit == null ? '' : 'LIMIT ?'}''',
+          variables: [...variables, if (limit != null) Variable.withInt(limit)],
+        )
+        .get();
     return rows
         .map(
           (r) => WorkSession(
@@ -505,6 +544,11 @@ class LifeRepository {
   }
 
   Future<WorkSession> addSession(SessionDraft draft) async {
+    final id = await _insertSession(draft);
+    return (await sessions()).firstWhere((session) => session.id == id);
+  }
+
+  Future<String> _insertSession(SessionDraft draft) async {
     _validateSession(draft);
     final task = await db
         .customSelect(
@@ -542,7 +586,7 @@ class LifeRepository {
         Variable.withString(now),
       ],
     );
-    return (await sessions()).firstWhere((session) => session.id == id);
+    return id;
   }
 
   Future<void> updateSession(WorkSession previous, SessionDraft draft) async {
@@ -808,6 +852,11 @@ class LifeRepository {
   }
 
   Future<LifeTask> addTask(TaskDraft draft) async {
+    final id = await _insertTask(draft);
+    return (await tasks()).firstWhere((task) => task.id == id);
+  }
+
+  Future<String> _insertTask(TaskDraft draft) async {
     _validate(draft);
     if (draft.notification != null) {
       TaskNotification.fromJson(draft.notification!.toJson());
@@ -838,7 +887,7 @@ class LifeRepository {
         );
       }
     });
-    return (await tasks()).firstWhere((task) => task.id == id);
+    return id;
   }
 
   /// Starting ordinary work changes task status only. Focus work uses the
@@ -998,10 +1047,10 @@ class LifeRepository {
     final steps = progressiveSteps is List<String>
         ? progressiveSteps
         : progressiveSteps is List
-            ? progressiveSteps.map((s) => s.toString()).toList()
-            : progressiveSteps is int
-                ? List.generate(progressiveSteps, (i) => 'Step ${i + 1}')
-                : const <String>[];
+        ? progressiveSteps.map((s) => s.toString()).toList()
+        : progressiveSteps is int
+        ? List.generate(progressiveSteps, (i) => 'Step ${i + 1}')
+        : const <String>[];
     final bool repeatEnd = repeatPlanAtEnd == true;
     return await db.transaction(() async {
       final task = await addRecurringTask(
@@ -1026,7 +1075,6 @@ class LifeRepository {
       return task;
     });
   }
-
 
   /// Materializes only the requested civil-date window. Existing occurrence
   /// rows, including skipped/deleted tombstones, are never regenerated.

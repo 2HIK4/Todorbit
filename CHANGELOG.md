@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased development
+
+- Add the internal Smart Import draft and transactional apply foundation.
+  Storage schema 30 adds device-local import receipts. Sync records stay on
+  wire schema 29. The user-facing import flow is planned.
+
 ## 1.0.19-beta.30+53
 
 - Fix Windows native Tasks & Calendar widget Light/Dark translucent contrast (`WidgetSurfaces.cs`, `WidgetText.cs` including `"taskRow"` underlay parity), hover alpha blending, and Tasks/Calendar `DateToday` & midnight scroll reset, eliminating boxy halos behind text over dark and mixed wallpapers.

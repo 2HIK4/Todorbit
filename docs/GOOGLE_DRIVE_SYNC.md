@@ -161,6 +161,12 @@ remain distinct from mocked exchange, host fixtures and widget-test rendering.
 
 ## Mixed-version compatibility
 
+The unreleased Smart Import foundation adds a local receipt in storage schema
+30 while retaining wire schema 29. The receipt has no Sync trigger, and both
+Sync modes keep the same portable records and encryption rules. Newer full
+SQLite backups require a client that supports storage schema 30. See the
+[migration decision and evidence scope](proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
 Upgrade all participating installations together before relying on new record
 fields. The schema 27 refinement introduced event-project assignment and named
 checklists. Older peers retain batches they cannot apply and require a compatible

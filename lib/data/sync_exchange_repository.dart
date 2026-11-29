@@ -104,7 +104,7 @@ SyncBatch _buildOutgoingSyncBatch(
   return SyncBatch(
     id: id,
     device: binding.device,
-    schema: AppDatabase.currentSchemaVersion,
+    schema: AppDatabase.syncRecordSchemaVersion,
     operations: operations,
   );
 }
@@ -177,7 +177,7 @@ extension SyncExchangeRepository on LifeRepository {
         key,
         workspace: binding.workspace,
         account: binding.account,
-        expectedSchema: AppDatabase.currentSchemaVersion,
+        expectedSchema: AppDatabase.syncRecordSchemaVersion,
       );
       if (!staged.operations.every(_syncPreferenceCanUpload)) {
         // The network may already have received this identity. Keep the exact

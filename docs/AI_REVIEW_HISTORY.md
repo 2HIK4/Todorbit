@@ -1,5 +1,18 @@
 # Independent AI review history
 
+## Smart Import Phase 1 (2026-11-29)
+
+An independent read-only reviewer inspected the proposed implementation
+from the Phase 0 checkpoint `32a49b9`. Findings covered unbound backup
+restore, stale Sync destinations, mapped project collisions, unreadable
+draft discard, source digest retention, elapsed sessions and changed
+exception titles. The implementation was corrected in those boundaries
+and narrowed recurring exception reads. The reviewer then identified a
+race between confirmation and restore scheduling and rechecked the final
+shared lock order. No remaining high-priority normal-path issue was
+identified in that source review. Its scope did not include physical or
+packaged execution. [Implementation and evidence scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover).
+
 ## Todorbit engineering protocol (2026-11-29)
 
 A separate reviewer independently tested the proposed governance change from
