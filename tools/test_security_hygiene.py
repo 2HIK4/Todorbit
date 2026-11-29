@@ -85,6 +85,20 @@ class SecurityHygieneTests(unittest.TestCase):
             errors = hygiene.check_source_patterns(repo)
             self.assertTrue(any("runInShell: true" in e for e in errors))
 
+    def test_rejects_main_activity_missing_biometric_session_guards(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            act_dir = repo / "android" / "app" / "src" / "main" / "kotlin" / "io" / "github" / "hik4" / "todorbit"
+            act_dir.mkdir(parents=True)
+            (act_dir / "MainActivity.kt").write_text(
+                "class MainActivity : FlutterActivity() { fun authenticate() { /* unhardened */ } }\n",
+                encoding="utf-8",
+            )
+            errors = hygiene.check_android_and_dotnet_config(repo)
+            self.assertTrue(any("signal.isCanceled" in e for e in errors))
+            self.assertTrue(any("currentAuthSessionId" in e for e in errors))
+            self.assertTrue(any("activityVisible" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()

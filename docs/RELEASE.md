@@ -154,15 +154,19 @@ build origin and are **not** Windows Authenticode signatures.
   update `github-actions` across `main` and `feature/todorbit-beta27-refinement`,
   while `pub`, `gradle`, and `nuget` target `feature/todorbit-beta27-refinement`
   only (preserving Stable/Experimental separation). Dependabot PRs never
-  auto-merge and must pass `CI Gate` (`ci-gate`) plus `CodeQL` before merge. To
-  roll back a dependency PR, revert its merge commit (`git revert -m 1 <sha>`)
-  after confirming `pubspec.lock`, `android/gradle/wrapper/`, and
-  `widget-shell-probe.csproj` restore cleanly.
+  auto-merge and must pass the aggregate `CI Gate` before merge. CodeQL
+  runs as a separate, asynchronous workflow whose findings are reviewed by
+  maintainers.
+- **Rollback procedure**:
+  - For squash-merged PRs (single parent commit): `git revert <commit-sha>`.
+  - For merge-commit PRs (two parent commits): `git revert -m 1 <merge-commit-sha>`.
+  - After revert, verify that `pubspec.lock`, `android/gradle/wrapper/`, and
+    `widget-shell-probe.csproj` restore cleanly and pass `.\dev.ps1 verify changed`.
 - **Static analysis**: `.github/workflows/codeql.yml` runs `actions`, `python`,
   and `csharp` (`build-mode: none`) plus conditional Android `java-kotlin`
-  (`build-mode: manual`), alongside `.NET 10` Roslyn analyzers and
-  `tools/check_security_hygiene.py`. Dart analysis remains covered by
-  `flutter analyze` (GitHub CodeQL has no native Dart analyzer).
+  (`build-mode: manual`), alongside `.NET 10` Roslyn analyzers,
+  `tools/check_security_hygiene.py`, and `tools/check_dependency_vulnerabilities.py`.
+  Dart analysis remains covered by `flutter analyze` (GitHub CodeQL has no native Dart analyzer).
 
 The installer is configured to use `%LOCALAPPDATA%\Programs\Life Manager`, adds a
 Start menu shortcut, and offers an optional desktop shortcut. It does not

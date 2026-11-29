@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [ main, feature/todorbit-beta27-refinement ]
+  schedule:
+    - cron: '30 4 * * 1' # Weekly Monday run at 04:30 UTC for periodic dependency vulnerability monitoring
   workflow_dispatch:
 
 permissions:
