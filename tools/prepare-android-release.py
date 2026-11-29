@@ -169,6 +169,8 @@ def main():
     parser.add_argument('--aab', type=Path)
     parser.add_argument('--apk-only', action='store_true',
                         help='Prepare GitHub APK assets without a Play AAB; APK/signing/version gates remain required')
+    parser.add_argument('--verify-only', action='store_true',
+                        help='Verify signing identity, certs, alignment, and bundle without failing on published floor')
     parser.add_argument('--version', required=True)
     parser.add_argument('--version-code', type=int, required=True)
     parser.add_argument('--certificate-sha256', required=True)
@@ -204,8 +206,10 @@ def main():
     for artifact in [args.apk, *(file for _, file, _ in splits), args.aab]:
         if artifact:
             verify_project_notices(artifact)
-    if args.version_code <= published_floor():
+    if not args.verify_only and args.version_code <= published_floor():
         raise ValueError('Android version code must exceed every published stable/pre-release code')
+    if args.verify_only and args.version_code <= published_floor():
+        print(f'Verification mode: version code {args.version_code} allowed despite published floor {published_floor()}')
     if not args.notes.read_text(encoding='utf-8').strip():
         raise ValueError('Markdown release notes must not be empty')
     args.output.mkdir(parents=True, exist_ok=True)

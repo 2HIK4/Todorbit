@@ -83,6 +83,31 @@ class VersionGateTests(unittest.TestCase):
         self.assertTrue(validate_host('https://github.com/2HIK4/Todorbit/releases/download/v1/update.json', 'github.com'))
 
 
+    def test_verify_only_allows_published_floor_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            apk, notes, output = root / 'test.apk', root / 'notes.md', root / 'output'
+            notice = Path(release.__file__).resolve().parents[1] / 'THIRD_PARTY_NOTICES.md'
+            with zipfile.ZipFile(apk, 'w') as artifact:
+                artifact.write(notice, 'assets/flutter_assets/THIRD_PARTY_NOTICES.md')
+            notes.write_text('Verification notes', encoding='utf-8')
+            argv_without_verify = ['prepare', '--apk', str(apk), '--apk-only', '--version', '1.0.19-beta.10',
+                                   '--version-code', '32', '--certificate-sha256', 'a' * 64,
+                                   '--notes', str(notes), '--output', str(output)]
+            argv_with_verify = ['prepare', '--apk', str(apk), '--apk-only', '--version', '1.0.19-beta.10',
+                                '--version-code', '32', '--certificate-sha256', 'a' * 64,
+                                '--notes', str(notes), '--output', str(output), '--verify-only']
+            with patch('sys.argv', argv_without_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                    patch.object(release, 'published_floor', return_value=32):
+                with self.assertRaisesRegex(ValueError, 'must exceed every published'):
+                    release.main()
+            with patch('sys.argv', argv_with_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                    patch.object(release, 'published_floor', return_value=32), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                release.main()
+            self.assertTrue((output / 'Todorbit-1.0.19-beta.10-android-update.json').is_file())
+
+
 class ApkVariantTests(unittest.TestCase):
     def verify(self, code=24, abis="'arm64-v8a'", signer='a' * 64):
         badging = (f"package: name='io.github.hik4.todorbit' versionCode='{code}' versionName='1.0.20-beta.1'\n"
