@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
+
 import '../../domain/models.dart';
 
-enum CalendarItemKind {
-  event,
-  session,
-  task,
-}
+enum CalendarItemOrigin { live, proposed, existing }
+
+typedef CalendarDraftRef = ({int revision, int index, String localId});
+
+enum CalendarItemKind { event, session, task }
 
 /// Unified representation of an item displayed on the calendar (event, session, or task).
 @immutable
@@ -26,6 +27,9 @@ class CalendarItem {
     this.isCancelled = false,
     this.subtitle,
     this.detailsText,
+    this.origin = CalendarItemOrigin.live,
+    this.draftRef,
+    this.hasDraftIssue = false,
   });
 
   final String id;
@@ -67,12 +71,24 @@ class CalendarItem {
 
   /// Detailed multiline or extra info string.
   final String? detailsText;
+  final CalendarItemOrigin origin;
+  final CalendarDraftRef? draftRef;
+  final bool hasDraftIssue;
+
+  bool get readOnly => origin == CalendarItemOrigin.existing;
+  String get displayTitle => switch (origin) {
+    CalendarItemOrigin.existing => 'Existing · $title',
+    CalendarItemOrigin.proposed =>
+      'Proposed · $title${hasDraftIssue ? ' · Review issue' : ''}',
+    CalendarItemOrigin.live => title,
+  };
 
   /// A timed item has explicit start and end times and is not all-day.
   bool get isTimed => startsAt != null && endsAt != null && !allDay;
 
   /// Duration for timed items, or Duration.zero if not timed.
-  Duration get duration => isTimed ? endsAt!.difference(startsAt!) : Duration.zero;
+  Duration get duration =>
+      isTimed ? endsAt!.difference(startsAt!) : Duration.zero;
 
   CalendarItem copyWithTime({
     required DateTime startsAt,
@@ -94,6 +110,9 @@ class CalendarItem {
       isCancelled: isCancelled,
       subtitle: subtitle,
       detailsText: detailsText,
+      origin: origin,
+      draftRef: draftRef,
+      hasDraftIssue: hasDraftIssue,
     );
   }
 }

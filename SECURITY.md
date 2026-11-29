@@ -8,11 +8,13 @@ reproduction details out of public issues.
 
 ## Data protection
 
-- The unreleased Smart Import foundation writes recoverable drafts in private
+- The unreleased Smart Import workspace writes recoverable drafts in private
   profile storage outside normal snapshots, settings export and Sync.
   OS-account storage protections apply. Full SQLite snapshots include only
   confirmed planner rows and the minimal local receipt used for retry
-  recovery. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+  recovery. App Lock revokes the foreground preview and its dialogs. The
+  preview checks access before publishing draft edits and while confirming
+  Apply inside the transaction. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
 
 - The local SQLite database and local recovery copies are readable by the
   operating-system account that owns them. Todorbit's optional PIN locks the

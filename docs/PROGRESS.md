@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import Phase 2 (2026-11-30)
+
+Added the internal List and Calendar workspace, draft editors, shared
+history, recovery, and reviewed create-only Apply. The next phase hands
+parsed input to the [foreground adapter entry point](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover).
+See the [verification ledger](TEST_RUN_LEDGER.md#smart-import-phase-2-2026-11-30)
+and [deferred acceptance](DEFERRED_VERIFICATION.md#smart-import-phase-2-acceptance-2026-11-30).
+
 ## Smart Import Phase 1 (2026-11-29)
 
 Implemented the internal import engine, one recoverable draft, read-only

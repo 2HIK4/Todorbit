@@ -1,5 +1,16 @@
 # Independent AI review history
 
+## Smart Import Phase 2 (2026-11-30)
+
+Independent source review traced App Lock, child navigation, persisted
+draft edits, projected existing commitments, shared gesture dispatch and
+the Apply transaction. It identified delayed checkpoint writes and discard
+after revocation. Route access now reaches the final checkpoint publication
+and destructive discard boundary as well as SQLite Apply. A separate
+implementation pass covered view state, supported actions and shared
+renderers. See the [Phase 2 handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
+for remaining acceptance scope.
+
 ## Smart Import Phase 1 (2026-11-29)
 
 An independent read-only reviewer inspected the proposed implementation

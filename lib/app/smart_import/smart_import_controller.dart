@@ -73,20 +73,22 @@ class SmartImportController {
     Input input,
   ) async => create(await adapter.read(input));
 
-  Future<ImportDraftView> create(ImportDocument document) =>
-      _store.withLock((storage) async {
-        final previous = await storage.read();
-        if (previous.draft != null) {
-          throw StateError('An import draft is already active');
-        }
-        final draft = ImportDraft(
-          id: const Uuid().v4(),
-          generation: await _backup.importReviewGeneration(),
-          content: ImportContent(document),
-        );
-        await storage.write(previous, draft);
-        return _publishEditing(draft);
-      });
+  Future<ImportDraftView> create(
+    ImportDocument document, {
+    void Function()? requireAccess,
+  }) => _store.withLock((storage) async {
+    final previous = await storage.read();
+    if (previous.draft != null) {
+      throw StateError('An import draft is already active');
+    }
+    final draft = ImportDraft(
+      id: const Uuid().v4(),
+      generation: await _backup.importReviewGeneration(),
+      content: ImportContent(document),
+    );
+    await storage.write(previous, draft, requireAccess: requireAccess);
+    return _publishEditing(draft);
+  });
 
   Future<ImportDraftView> recover() => _store.withLock((storage) async {
     final checkpoint = await storage.read();
@@ -107,42 +109,53 @@ class SmartImportController {
 
   /// Reconcile an uncommitted/uncertain checkpoint with explicit user review.
   /// A restore rebases the content as a new draft identity.
-  Future<ImportDraftView> resumeForReview({bool recoverPrevious = false}) =>
-      _store.withLock((storage) async {
-        final checkpoint = await storage.read(allowPrevious: recoverPrevious);
-        final draft = checkpoint.draft;
-        if (draft == null) {
-          return _publish(const ImportDraftView(ImportDraftStage.empty));
-        }
-        final receipt = await _matchingReceipt(draft);
-        if (receipt != null) return _publishCompleted(receipt);
-        final recovered = draft.reviewAgain(
-          await _backup.importReviewGeneration(),
-          newId: const Uuid().v4(),
-        );
-        await storage.write(checkpoint, recovered);
-        return _publishEditing(recovered);
-      });
+  Future<ImportDraftView> resumeForReview({
+    bool recoverPrevious = false,
+    void Function()? requireAccess,
+  }) => _store.withLock((storage) async {
+    final checkpoint = await storage.read(allowPrevious: recoverPrevious);
+    final draft = checkpoint.draft;
+    if (draft == null) {
+      return _publish(const ImportDraftView(ImportDraftStage.empty));
+    }
+    final receipt = await _matchingReceipt(draft);
+    if (receipt != null) return _publishCompleted(receipt);
+    final recovered = draft.reviewAgain(
+      await _backup.importReviewGeneration(),
+      newId: const Uuid().v4(),
+    );
+    await storage.write(checkpoint, recovered, requireAccess: requireAccess);
+    return _publishEditing(recovered);
+  });
 
   Future<ImportDraftView> edit(
     int expectedRevision,
-    void Function(ImportDraftEdits) change,
-  ) => _edit(expectedRevision, (draft) => draft.edit(change));
+    void Function(ImportDraftEdits) change, {
+    void Function()? requireAccess,
+  }) => _edit(expectedRevision, (draft) => draft.edit(change), requireAccess);
 
-  Future<ImportDraftView> undo(int expectedRevision) =>
-      _edit(expectedRevision, (draft) => draft.undoEdit());
+  Future<ImportDraftView> undo(
+    int expectedRevision, {
+    void Function()? requireAccess,
+  }) => _edit(expectedRevision, (draft) => draft.undoEdit(), requireAccess);
 
-  Future<ImportDraftView> redo(int expectedRevision) =>
-      _edit(expectedRevision, (draft) => draft.redoEdit());
+  Future<ImportDraftView> redo(
+    int expectedRevision, {
+    void Function()? requireAccess,
+  }) => _edit(expectedRevision, (draft) => draft.redoEdit(), requireAccess);
 
   Future<ImportDraftView> _edit(
     int expectedRevision,
     ImportDraft Function(ImportDraft) change,
+    void Function()? requireAccess,
   ) => _store.withLock((storage) async {
     final checkpoint = await storage.read();
     final draft = await _editable(checkpoint, expectedRevision);
+    requireAccess?.call();
     final updated = change(draft);
-    if (!identical(updated, draft)) await storage.write(checkpoint, updated);
+    if (!identical(updated, draft)) {
+      await storage.write(checkpoint, updated, requireAccess: requireAccess);
+    }
     return _publishEditing(updated);
   });
 
@@ -179,74 +192,83 @@ class SmartImportController {
         );
       });
 
-  Future<ImportApplyResult> confirm(ImportConfirmation confirmation) =>
-      _store.withLock((storage) async {
-        final checkpoint = await storage.read();
-        final previousReceipt = await _repository.readImportReceipt(
-          confirmation.draftId,
-        );
-        if (previousReceipt != null) {
-          if (previousReceipt.planDigest != confirmation.plan.digest) {
-            throw const ImportApplyRejected('confirm.draft_already_applied');
-          }
-          final cleanupPending =
-              checkpoint.draft?.id == confirmation.draftId &&
-              !await _cleanup(storage, checkpoint);
-          if (_current.draft?.id == confirmation.draftId) {
-            _publishCompleted(previousReceipt);
-          }
-          return ImportApplyResult(
-            previousReceipt,
-            replayed: true,
-            cleanupPending: cleanupPending,
-          );
+  Future<ImportApplyResult> confirm(
+    ImportConfirmation confirmation, {
+    void Function()? requireAccess,
+  }) => _store.withLock((storage) async {
+    requireAccess?.call();
+    final checkpoint = await storage.read();
+    final previousReceipt = await _repository.readImportReceipt(
+      confirmation.draftId,
+    );
+    if (previousReceipt != null) {
+      if (previousReceipt.planDigest != confirmation.plan.digest) {
+        throw const ImportApplyRejected('confirm.draft_already_applied');
+      }
+      final cleanupPending =
+          checkpoint.draft?.id == confirmation.draftId &&
+          !await _cleanup(storage, checkpoint);
+      if (_current.draft?.id == confirmation.draftId) {
+        _publishCompleted(previousReceipt);
+      }
+      return ImportApplyResult(
+        previousReceipt,
+        replayed: true,
+        cleanupPending: cleanupPending,
+      );
+    }
+    final draft = await _editable(checkpoint, confirmation.revision);
+    if (!confirmation.plan.canApply ||
+        confirmation.draftId != draft.id ||
+        confirmation.generation != draft.generation) {
+      throw const ImportApplyRejected('confirm.stale_or_invalid');
+    }
+    requireAccess?.call();
+    final attempted = draft.markAttempt(confirmation.plan.digest);
+    final pending = await storage.write(
+      checkpoint,
+      attempted,
+      requireAccess: requireAccess,
+    );
+    _publish(ImportDraftView(ImportDraftStage.applying, draft: attempted));
+    late final ({ImportCommitReceipt receipt, bool replayed}) committed;
+    try {
+      committed = await _backup.withRestoreFence(() async {
+        if (await _backup.importReviewGeneration() != draft.generation) {
+          throw const ImportApplyRejected('confirm.restore_changed');
         }
-        final draft = await _editable(checkpoint, confirmation.revision);
-        if (!confirmation.plan.canApply ||
-            confirmation.draftId != draft.id ||
-            confirmation.generation != draft.generation) {
-          throw const ImportApplyRejected('confirm.stale_or_invalid');
-        }
-        final attempted = draft.markAttempt(confirmation.plan.digest);
-        final pending = await storage.write(checkpoint, attempted);
-        _publish(ImportDraftView(ImportDraftStage.applying, draft: attempted));
-        late final ({ImportCommitReceipt receipt, bool replayed}) committed;
-        try {
-          committed = await _backup.withRestoreFence(() async {
-            if (await _backup.importReviewGeneration() != draft.generation) {
-              throw const ImportApplyRejected('confirm.restore_changed');
-            }
-            return _repository.commitConfirmedImport(
-              draft.id,
-              confirmation.plan.digest,
-              draft.content,
-            );
-          });
-        } catch (_) {
-          _publish(
-            ImportDraftView(ImportDraftStage.needsReview, draft: attempted),
-          );
-          rethrow;
-        }
-        final cleaned = await _cleanup(storage, pending);
-        _publishCompleted(committed.receipt);
-        var refreshPending = false;
-        if (!committed.replayed) {
-          try {
-            await _refreshAfterCommit();
-          } catch (_) {
-            refreshPending = true;
-          }
-        }
-        return ImportApplyResult(
-          committed.receipt,
-          replayed: committed.replayed,
-          refreshPending: refreshPending,
-          cleanupPending: !cleaned,
+        return _repository.commitConfirmedImport(
+          draft.id,
+          confirmation.plan.digest,
+          draft.content,
+          requireAccess: requireAccess,
         );
       });
+    } catch (_) {
+      _publish(ImportDraftView(ImportDraftStage.needsReview, draft: attempted));
+      rethrow;
+    }
+    final cleaned = await _cleanup(storage, pending);
+    _publishCompleted(committed.receipt);
+    var refreshPending = false;
+    if (!committed.replayed) {
+      try {
+        await _refreshAfterCommit();
+      } catch (_) {
+        refreshPending = true;
+      }
+    }
+    return ImportApplyResult(
+      committed.receipt,
+      replayed: committed.replayed,
+      refreshPending: refreshPending,
+      cleanupPending: !cleaned,
+    );
+  });
 
-  Future<void> discard() => _store.withLock((storage) async {
+  Future<void> discard({void Function()? requireAccess}) => _store.withLock((
+    storage,
+  ) async {
     final checkpoint = await storage.read();
     final draft = checkpoint.draft;
     final expected = _current.draft;
@@ -255,32 +277,41 @@ class SmartImportController {
         draft.id != _current.receipt?.draftId) {
       throw const ImportApplyRejected('draft.stale_or_requires_review');
     }
-    final cleared = await storage.write(checkpoint, null);
+    final cleared = await storage.write(
+      checkpoint,
+      null,
+      requireAccess: requireAccess,
+    );
     _publish(const ImportDraftView(ImportDraftStage.empty));
     await storage.pruneAfterDiscard(cleared);
   });
 
-  Future<void> discardDamaged() => _store.withLock((storage) async {
-    try {
-      await storage.read();
-    } on ImportDraftDamaged {
-      ImportCheckpoint? previous;
-      try {
-        previous = await storage.read(allowPrevious: true);
-      } on ImportDraftDamaged {
-        // Neither slot has a validated checkpoint.
-      }
-      if (previous == null) {
-        await storage.discardDamaged();
-      } else {
-        final cleared = await storage.write(previous, null);
-        await storage.pruneAfterDiscard(cleared);
-      }
-      _publish(const ImportDraftView(ImportDraftStage.empty));
-      return;
-    }
-    throw StateError('The current import draft is readable');
-  });
+  Future<void> discardDamaged({void Function()? requireAccess}) =>
+      _store.withLock((storage) async {
+        try {
+          await storage.read();
+        } on ImportDraftDamaged {
+          ImportCheckpoint? previous;
+          try {
+            previous = await storage.read(allowPrevious: true);
+          } on ImportDraftDamaged {
+            // Neither slot has a validated checkpoint.
+          }
+          if (previous == null) {
+            await storage.discardDamaged(requireAccess: requireAccess);
+          } else {
+            final cleared = await storage.write(
+              previous,
+              null,
+              requireAccess: requireAccess,
+            );
+            await storage.pruneAfterDiscard(cleared);
+          }
+          _publish(const ImportDraftView(ImportDraftStage.empty));
+          return;
+        }
+        throw StateError('The current import draft is readable');
+      });
 
   /// Retry only the usual application refresh after a confirmed database commit.
   Future<void> refreshCommitted(ImportCommitReceipt receipt) async {

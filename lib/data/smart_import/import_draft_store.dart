@@ -158,8 +158,10 @@ class ImportDraftStorage {
 
   Future<ImportCheckpoint> write(
     ImportCheckpoint previous,
-    ImportDraft? draft,
-  ) async {
+    ImportDraft? draft, {
+    void Function()? requireAccess,
+  }) async {
+    requireAccess?.call();
     final sequence = previous.sequence + 1;
     final snapshot = await Isolate.run(() {
       final body = jsonEncode(draft?.toRecord());
@@ -179,7 +181,9 @@ class ImportDraftStorage {
     });
     final staged = await _checkedFile(_root, 'draft.tmp');
     final active = await _checkedFile(_root, 'draft-${sequence % 2}.json');
+    requireAccess?.call();
     await staged.writeAsString(snapshot, flush: true);
+    requireAccess?.call();
     await staged.rename(active.path);
     return (sequence: sequence, draft: draft);
   }
@@ -195,12 +199,13 @@ class ImportDraftStorage {
   }
 
   /// Used only after an explicit decision to discard an unreadable draft.
-  Future<void> discardDamaged() async {
+  Future<void> discardDamaged({void Function()? requireAccess}) async {
     final files = [
       await _checkedFile(_root, 'draft-0.json'),
       await _checkedFile(_root, 'draft-1.json'),
       await _checkedFile(_root, 'draft.tmp'),
     ];
+    requireAccess?.call();
     for (final file in files) {
       if (await file.exists()) await file.delete();
     }

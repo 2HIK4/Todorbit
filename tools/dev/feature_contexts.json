@@ -1,4 +1,21 @@
 {
+  "smart-import": {
+    "summary": "Unreleased foreground import draft with List, Calendar, recovery and explicit create-only Apply.",
+    "primaryRequirements": [
+      "Share one draft and its history between preview panes.",
+      "Keep existing Calendar commitments read-only through rendering and command dispatch."
+    ],
+    "entryPoints": {
+      "sharedPresentation": ["lib/features/smart_import/smart_import_workspace.dart"],
+      "logicAndPersistence": ["lib/app/smart_import/smart_import_controller.dart", "lib/data/smart_import_repository.dart"]
+    },
+    "architectureBoundaries": ["Review and commit through the profile controller and LifeRepository atomically.", "Pass foreground access through draft checkpoint publication and SQLite Apply."],
+    "designSystemTokens": ["AppSpacing, AppLayout and shared title/date controls.", "Semantic muted colors and explicit origin text for existing items."],
+    "historicalInvariants": ["Keep receipt recovery and Sync compatibility coverage in the Phase 1 deferred manifest."],
+    "applicableSkills": [".agents/skills/ultimate-ui-ux/SKILL.md", ".agents/skills/todorbit-engineering-quality/SKILL.md", ".agents/skills/todorbit-regression/SKILL.md"],
+    "documentation": ["docs/proposals/SMART_IMPORT_ARCHITECTURE.md", "docs/DEFERRED_VERIFICATION.md"],
+    "fixtures": []
+  },
   "calendar": {
     "summary": "Interactive calendar with day, week, month, and agenda views, time-grid event placement, drag-and-drop rescheduling, multi-event recurrence, and safe event drafting.",
     "primaryRequirements": [

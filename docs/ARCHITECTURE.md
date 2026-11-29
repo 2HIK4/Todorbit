@@ -108,7 +108,9 @@ Todorbit enforces strict separation of concerns across four primary software lay
   - `LifeRepository.commitConfirmedImport`: revalidates the reviewed create-only
     plan under the writer transaction, writes normal planner and capture rows,
     and commits a device-local retry receipt. The [Smart Import coordinator](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover)
-    owns isolated draft edits and post-commit refresh.
+    owns isolated draft edits and post-commit refresh. The [preview route](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
+    attaches both panes to that coordinator and supplies foreground access to
+    draft checkpoint writes and the confirmed transaction.
 - `LifeRepository.db` is strictly marked `@visibleForTesting`.
 - Database closing for updater execution is encapsulated behind `LifeRepository.close()` and `AppController.closeDatabase()`.
 

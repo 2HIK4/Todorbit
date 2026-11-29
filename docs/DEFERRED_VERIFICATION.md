@@ -1,5 +1,12 @@
 # Deferred Verification Backlog
 
+## Smart Import Phase 2 acceptance (2026-11-30)
+
+The [Phase 2 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest)
+defines future workflow, accessibility, platform, privacy, large-import,
+performance and regression checks. Execute after file intake and TDAT
+scenario support land. The Phase 1 checks below also remain open.
+
 ## Smart Import deferred verification (2026-11-29)
 
 Phase 1 implements the unreleased engine, private draft, local receipt and

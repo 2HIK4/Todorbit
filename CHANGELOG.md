@@ -3,6 +3,8 @@
 ## Unreleased development
 
 - Add the internal Smart Import draft and transactional apply foundation.
+- Add debug-only Smart Import List and Calendar previews with draft editing,
+  scheduling, recovery, and create-only review and Apply.
   Storage schema 30 adds device-local import receipts. Sync records stay on
   wire schema 29. The user-facing import flow is planned.
 

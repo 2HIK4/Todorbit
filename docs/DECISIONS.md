@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-11-30 Smart Import preview and App Lock boundary
+
+Use one foreground draft workspace on both platforms. Pass typed origin and
+revision-scoped draft references into shared Calendar renderers. Share editor
+fields while keeping the draft save path separate. Revocation closes the
+route and its local navigation stack and gates checkpoint publication and the
+confirmed transaction. See the [preview decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-preview-design-decision).
+
 ## 2026-11-29 Smart Import persistence decision
 
 Use SQLite storage schema 30 and retain Sync record schema 29. Commit a local

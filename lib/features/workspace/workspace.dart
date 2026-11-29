@@ -1,3 +1,6 @@
+import '../settings/privacy_dialog.dart';
+import '../smart_import/smart_import_fixture.dart';
+import '../smart_import/smart_import_workspace.dart';
 import '../time_tracking/compact_task_timer.dart';
 import '../../domain/time_tracking.dart';
 import '../time_tracking/task_timer_intent.dart';
@@ -1027,8 +1030,31 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                   onSelected: (action) {
                                     if (action == 'templates') _showTemplates();
                                     if (action == 'sequences') _showSequences();
+                                    if (action == 'smart-import' ||
+                                        action == 'smart-import-demo') {
+                                      openSmartImportPreview(
+                                        context,
+                                        app: controller,
+                                        privacy: ref.read(
+                                          privacyManagerProvider,
+                                        ),
+                                        document: action == 'smart-import-demo'
+                                            ? smartImportFixture()
+                                            : null,
+                                      );
+                                    }
                                   },
                                   itemBuilder: (_) => const [
+                                    if (smartImportFixtureEnabled)
+                                      PopupMenuItem(
+                                        value: 'smart-import-demo',
+                                        child: Text('Smart Import sample'),
+                                      ),
+                                    if (smartImportFixtureEnabled)
+                                      PopupMenuItem(
+                                        value: 'smart-import',
+                                        child: Text('Resume import draft'),
+                                      ),
                                     PopupMenuItem(
                                       value: 'templates',
                                       child: Row(

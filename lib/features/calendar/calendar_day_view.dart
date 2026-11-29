@@ -26,6 +26,7 @@ class CalendarDayView extends StatefulWidget {
     this.alarmRules = const [],
     this.colorResolver,
     this.onInteractionFinished,
+    this.onTaskDropped,
     this.onNavigateDay,
   });
 
@@ -39,6 +40,7 @@ class CalendarDayView extends StatefulWidget {
   final List<AlarmRule> alarmRules;
   final Color Function(CalendarItem item)? colorResolver;
   final Future<void> Function()? onInteractionFinished;
+  final void Function(CalendarItem, DateTime)? onTaskDropped;
   final void Function(int direction)? onNavigateDay;
 
   @override
@@ -313,6 +315,7 @@ class _CalendarDayViewState extends State<CalendarDayView> {
                       child: Stack(
                         children: [
                           TimelineDayColumn(
+                            onTaskDropped: widget.onTaskDropped,
                             dayDate: widget.dayDate,
                             items: timedItems,
                             config: config,
@@ -429,7 +432,7 @@ class _CalendarDayViewState extends State<CalendarDayView> {
 
     return InkWell(
       borderRadius: BorderRadius.circular(6),
-      onTap: () => widget.onItemTap(item),
+      onTap: item.readOnly ? null : () => widget.onItemTap(item),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -473,7 +476,7 @@ class _CalendarDayViewState extends State<CalendarDayView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.title,
+                      item.displayTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -503,8 +506,8 @@ class _CalendarDayViewState extends State<CalendarDayView> {
                     children: [
                       TextSpan(
                         text: item.subtitle != null
-                            ? '${item.subtitle} · ${item.title}\n'
-                            : '${item.title}\n',
+                            ? '${item.subtitle} · ${item.displayTitle}\n'
+                            : '${item.displayTitle}\n',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -529,8 +532,8 @@ class _CalendarDayViewState extends State<CalendarDayView> {
               Flexible(
                 child: Text(
                   item.subtitle != null
-                      ? '${item.subtitle} · ${item.title}'
-                      : item.title,
+                      ? '${item.subtitle} · ${item.displayTitle}'
+                      : item.displayTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

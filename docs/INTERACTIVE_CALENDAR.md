@@ -4,6 +4,12 @@ This document describes the modular architecture of the redesigned Todorbit inte
 
 ---
 
+Shared Calendar renderers can display a draft projection. Existing items
+carry read-only origin through all display, gesture and drop paths. A draft
+gesture returns an interval and an item reference to its owner. The owner
+checks the draft revision and saves one command on completion. See the
+[Smart Import handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover).
+
 ## 1. Modular Architecture Overview
 
 Windows uses the interactive Month, Week and Day views through

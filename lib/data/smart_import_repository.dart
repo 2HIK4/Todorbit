@@ -554,13 +554,15 @@ extension SmartImportRepository on LifeRepository {
   Future<({ImportCommitReceipt receipt, bool replayed})> commitConfirmedImport(
     String draftId,
     String reviewedDigest,
-    ImportContent content,
-  ) {
+    ImportContent content, {
+    void Function()? requireAccess,
+  }) {
     if (!ImportValidator.idPattern.hasMatch(draftId) ||
         !RegExp(r'^[0-9a-f]{64}$').hasMatch(reviewedDigest)) {
       throw const ImportApplyRejected('confirm.invalid_identity');
     }
     return db.transaction(() async {
+      requireAccess?.call();
       final prior = await readImportReceipt(draftId);
       if (prior != null) {
         if (prior.planDigest != reviewedDigest) {
@@ -576,7 +578,9 @@ extension SmartImportRepository on LifeRepository {
       if (!plan.canApply || plan.digest != reviewedDigest) {
         throw ImportApplyRejected('confirm.stale_or_invalid', plan);
       }
+      requireAccess?.call();
       final created = await _createImportedRows(plan);
+      requireAccess?.call();
       final stamp = DateTime.now().toUtc();
       await db.customStatement(
         '''
@@ -594,6 +598,7 @@ extension SmartImportRepository on LifeRepository {
           }),
         ],
       );
+      requireAccess?.call();
       return (
         receipt: ImportCommitReceipt(
           draftId: draftId,

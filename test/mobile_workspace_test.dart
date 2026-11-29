@@ -3,11 +3,17 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:life_manager/features/shared/app_theme.dart';
+import 'package:life_manager/features/shared/editor_title_field.dart';
 import 'package:life_manager/features/shared/app_theme_tokens.dart';
 import 'package:life_manager/domain/appearance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
+import 'package:life_manager/app/privacy_manager.dart';
+import 'package:life_manager/data/backup_service.dart';
+import 'package:life_manager/data/privacy_store.dart';
+import 'package:life_manager/domain/smart_import/import_document.dart';
+import 'package:life_manager/features/smart_import/smart_import_workspace.dart';
 import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/mobile_preference_store.dart';
@@ -82,6 +88,162 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final small in [false, true]) {
+    testWidgets(
+      'Smart Import shares its draft and closes its dialogs on lock (${small ? 'compact' : 'wide'})',
+      (tester) async {
+        final fixture = (await tester.runAsync(
+          () => Directory.systemTemp.createTemp('todorbit-preview-test-'),
+        ))!;
+        final app = AppController(
+          controller.repository,
+          backupService: BackupService(File('${fixture.path}/preview.sqlite')),
+        );
+        final privacy = (await tester.runAsync(
+          () async => PrivacyManager(
+            PrivacyStore(File('${fixture.path}/privacy.json')),
+            const PrivacySettings(enabled: true, lockOnLaunch: false),
+          ),
+        ))!;
+        addTearDown(() async {
+          await privacy.shutdown();
+          privacy.dispose();
+          app.dispose();
+          await fixture.delete(recursive: true);
+        });
+        final today = DateTime.now();
+        final start = DateTime(today.year, today.month, today.day, 10);
+        final end = start.add(const Duration(hours: 1));
+        await tester.runAsync(() async {
+          await app.repository.addEvent(
+            EventDraft(title: 'Existing seminar', startsAt: start, endsAt: end),
+          );
+          await app.smartImport!.create(
+            ImportDocument(
+              title: 'Preview class',
+              rows: [
+                ImportRow(ImportKind.event, 'lesson', {
+                  'title': 'Proposed lecture',
+                  'startsAt': start.toUtc().toIso8601String(),
+                  'endsAt': end.toUtc().toIso8601String(),
+                }),
+              ],
+            ),
+          );
+        });
+        final size = small ? const Size(320, 700) : const Size(1260, 840);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(
+              small ? Brightness.dark : Brightness.light,
+              small ? ThemePalette.dark : ThemePalette.light,
+              android: small,
+            ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(small ? 1.5 : 1)),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () {
+                    openSmartImportPreview(context, app: app, privacy: privacy);
+                  },
+                  child: const Text('Open test preview'),
+                ),
+              ),
+            ),
+          ),
+        );
+        Future<void> tapAndWait(String label) async {
+          await tester.runAsync(() async {
+            await tester.tap(find.text(label));
+            for (var attempt = 0; attempt < 10; attempt++) {
+              await tester.pump(const Duration(milliseconds: 100));
+              await Future<void>.delayed(const Duration(milliseconds: 35));
+            }
+          });
+        }
+
+        await tapAndWait('Open test preview');
+        expect(find.text('Preview class'), findsOneWidget);
+        const originalTitle = 'Proposed lecture';
+        const revisedTitle = 'Revised lecture';
+        final title = small ? originalTitle : revisedTitle;
+        expect(find.text(originalTitle), findsOneWidget);
+        if (!small) {
+          await tapAndWait(originalTitle);
+          await tester.enterText(
+            find.descendant(
+              of: find.byType(EditorTitleField),
+              matching: find.byType(EditableText),
+            ),
+            revisedTitle,
+          );
+          await tapAndWait('Save to draft');
+          expect(app.smartImport!.current.plan!.rows.single.title, title);
+        }
+        await tapAndWait('Calendar');
+        if (small) {
+          final unscheduled = find.text('Unscheduled');
+          await tester.ensureVisible(unscheduled);
+          await tester.pumpAndSettle();
+          await tester.tap(unscheduled);
+          await tester.pumpAndSettle();
+          addTearDown(tester.view.resetViewInsets);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+          await tester.pumpAndSettle();
+          expect(find.text('Search unscheduled tasks'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          tester.view.resetViewInsets();
+          Navigator.of(tester.element(find.text('Search unscheduled tasks')))
+              .pop();
+          await tester.pumpAndSettle();
+        }
+        if (small) {
+          final agenda = find.byKey(const PageStorageKey('import-agenda'));
+          await tester.scrollUntilVisible(
+            find.textContaining('Existing seminar'),
+            100,
+            scrollable: find
+                .descendant(of: agenda, matching: find.byType(Scrollable))
+                .first,
+          );
+        }
+        expect(find.textContaining('Existing seminar'), findsWidgets);
+        expect(find.textContaining(title), findsWidgets);
+        await tester.tap(find.text('List'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(title));
+        await tester.pumpAndSettle();
+        expect(find.byType(EditableText), findsWidgets);
+        if (!small) {
+          await tester.tap(find.byTooltip('Remove from draft'));
+          await tester.pumpAndSettle();
+          expect(find.text('Remove items'), findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(find.text(title), findsOneWidget);
+          await tester.tap(find.text(title));
+          await tester.pumpAndSettle();
+        }
+        await tester.runAsync(privacy.lock);
+        await tester.pumpAndSettle();
+        expect(find.text('Open test preview'), findsOneWidget);
+        expect(find.text('Preview class'), findsNothing);
+        expect(find.text(title), findsNothing);
+        expect(app.smartImport!.current.plan!.rows.single.id, 'lesson');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets(

@@ -154,6 +154,78 @@ void main() {
   );
 
   test(
+    'Smart Import rolls back rows and receipt if access is revoked',
+    () async {
+      final profile = await Directory.systemTemp.createTemp(
+        'todorbit-import-lock-',
+      );
+      addTearDown(() => profile.delete(recursive: true));
+      final controller = SmartImportController(
+        repository: repository,
+        backup: BackupService(File('${profile.path}/workspace.sqlite')),
+        refreshAfterCommit: () async {},
+      );
+      addTearDown(controller.dispose);
+      final opened = await controller.create(
+        ImportDocument(
+          title: 'Draft',
+          rows: [
+            ImportRow(ImportKind.task, 'lesson', {'title': 'Lesson'}),
+          ],
+        ),
+      );
+      final draft = opened.draft!;
+      final reviewed = await controller.review(draft.revision);
+      var accessChecks = 0;
+      await expectLater(
+        repository.commitConfirmedImport(
+          draft.id,
+          reviewed.plan.digest,
+          draft.content,
+          requireAccess: () {
+            if (++accessChecks == 4) {
+              throw const ImportApplyRejected('draft.access_revoked');
+            }
+          },
+        ),
+        throwsA(isA<ImportApplyRejected>()),
+      );
+      expect(accessChecks, 4);
+      expect(await repository.tasks(), isEmpty);
+      expect(await repository.readImportReceipt(draft.id), isNull);
+    },
+  );
+
+  test('Smart Import keeps the checkpoint when discard is revoked', () async {
+    final profile = await Directory.systemTemp.createTemp(
+      'todorbit-draft-lock-',
+    );
+    addTearDown(() => profile.delete(recursive: true));
+    final controller = SmartImportController(
+      repository: repository,
+      backup: BackupService(File('${profile.path}/workspace.sqlite')),
+      refreshAfterCommit: () async {},
+    );
+    addTearDown(controller.dispose);
+    final draft = await controller.create(
+      ImportDocument(title: 'Draft', rows: []),
+    );
+    var accessChecks = 0;
+    await expectLater(
+      controller.discard(
+        requireAccess: () {
+          if (++accessChecks == 3) {
+            throw const ImportApplyRejected('draft.access_revoked');
+          }
+        },
+      ),
+      throwsA(isA<ImportApplyRejected>()),
+    );
+    expect(accessChecks, 3);
+    expect((await controller.recover()).draft?.id, draft.draft?.id);
+  });
+
+  test(
     'Smart Import detects a restored backup with a pending attempt',
     () async {
       final profile = await Directory.systemTemp.createTemp(

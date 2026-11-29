@@ -11,6 +11,10 @@ Experimental development branch may contain changes since Beta 30. The source
 and test links below are pinned to the release commit. Consult the
 [changelog](../CHANGELOG.md) before attributing later changes to a release.
 
+The isolated Smart Import development checkpoint has a debug-only preview.
+See the [developer handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
+for its availability and test scope.
+
 ## How to read the catalogue
 
 - The 53 end-user capabilities are grouped into 15 areas. Related controls,

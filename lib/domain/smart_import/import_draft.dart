@@ -123,11 +123,13 @@ class ImportDraft {
 class ImportDraftEdits {
   ImportDraftEdits(ImportContent original)
     : _original = original,
+      _document = original.document,
       _rows = original.document.rows.toList(),
       _excluded = original.excluded.toSet(),
       _destinations = Map.of(original.destinations);
 
   final ImportContent _original;
+  ImportDocument _document;
   final List<ImportRow> _rows;
   final Set<String> _excluded;
   final Map<String, String> _destinations;
@@ -236,8 +238,20 @@ class ImportDraftEdits {
     }
   }
 
+  void updateMetadata({required String title, required String? sourceUrl}) {
+    _document = ImportDocument(
+      title: title,
+      rows: _rows,
+      description: _document.description,
+      sourceName: _document.sourceName,
+      sourceId: _document.sourceId,
+      sourceUrl: sourceUrl,
+      sourceTimeZone: _document.sourceTimeZone,
+    );
+  }
+
   ImportContent finish() => ImportContent(
-    _original.document.withRows(_rows),
+    _document.withRows(_rows),
     excluded: _excluded,
     destinations: _destinations,
     sourceDigest: _original.sourceDigest,

@@ -2,10 +2,114 @@
 
 Phase 0 proposal · 29 November 2026 · For owner review
 
+## Phase 2 preview design decision
+
+Use a foreground workspace route with an import title, draft status and one
+List/Calendar switch. Keep both panes mounted after first use so scroll,
+selection, filters, expansion and calendar navigation survive mode changes.
+The controller remains the sole owner of draft rows, edits and Undo/Redo.
+Windows uses the full workspace and the existing Day, Week and Month
+renderers. A wide window can open an Unscheduled side panel. Android uses
+the production date grid and an agenda, with explicit time editing and a
+full-height scheduling sheet. At narrow widths, actions wrap and the detail
+form keeps its Save action visible above the keyboard.
+
+Group proposed rows by project/category and entity ownership. Show inclusion
+independently from bulk selection and task completion. Keep the list lazy,
+let search and diagnostics reveal hidden children, and put bulk controls
+behind selection. Removing or excluding a referenced row presents the
+affected relationships and requires the user to choose a resolution.
+Draft sequence controls preserve review order. Checklist order is the
+persisted manual order.
+
+Calendar components receive typed item origin and a read-only capability.
+Existing commitments use muted semantic surfaces and an explicit origin
+label. Their data is used for comparison, independently of visibility.
+Imported item actions accept draft row identity and revision only. Reuse
+the timeline's snapping, scroll and pointer cancellation. Write one draft
+command when a gesture finishes. A task dropped on a date or time opens the
+session form, where the user supplies a duration if the estimate is absent.
+Provide equivalent keyboard and touch actions. Keep due dates separate.
+
+Share form fields and picker components with the live editors. Draft
+forms hold only the field values being edited and submit to the draft
+command boundary. Keep recover, edit, review, explicit confirmation and
+receipt results in the same route. Show issues on demand, review counts
+before Apply, and keep error and recovery states actionable. Back or Close
+preserves saved draft commands. Confirm destructive discard and hide the
+route and any child form while the app is locked. Use standard spacing,
+theme roles, focus and semantics across both platforms.
+
+## Phase 2 implementation and adapter handover
+
+This checkpoint adds an internal foreground workspace on top of the Phase 1
+engine. The Windows Library and Android Workspace actions offer the fixture
+and draft recovery only in a debug build with
+`--dart-define=TODORBIT_SMART_IMPORT_PREVIEW=true`. The synthetic Astronomy
+course includes a project, parent tasks, lectures, checklists, scheduled and
+unscheduled work, overlapping commitments, and an unsupported field for the
+review flow. Use a disposable profile, including for fixture Apply. The
+engine currently admits up to 250 rows per document.
+
+| Capability | Phase 2 source status |
+| --- | --- |
+| Shared workspace | List and Calendar observe one `AppController.smartImport`; visited panes retain filters, selection, scroll and date. Draft commands persist with shared Undo/Redo. |
+| List | Lazy category/project/task/checklist hierarchy, search and filters, inclusion, selection and bulk edits, dependency-aware remove/exclude, draft sequence, supported task/checklist conversion, row and document issues. Checklist manual order persists. |
+| Windows Calendar | Production Day/Week/Month views, draft-only timed moves and resize, date drops, compact agenda fallback. Wide mode offers an on-demand searchable Unscheduled panel and drop-to-schedule. The session form confirms date, time and duration. |
+| Android Calendar | Production date grid and touch agenda, date/time editing and full-height Unscheduled sheet. Touch dragging and resizing use explicit editor controls as alternatives. |
+| Existing commitments | Read-only comparison of planned tasks, deadlines, events (including expanded recurrence and all-day when available) and sessions. An origin label and muted semantic colors distinguish them. Hiding them leaves conflict review active. |
+| Draft forms and safety | Shared title and date controls, separate draft form values, typed draft-only callbacks, stale revisions rejected. App Lock revokes the route and nested dialogs and gates checkpoint publication and Apply. |
+| Review and results | Explicit confirmation, counts and warnings, exact duplicate guidance, production receipt and recovery, navigation to imported content. Cleaned receipt display is scoped to the open result, with pending attempts recoverable from disk. |
+| Deferred or unsupported | Public parsing and OS delivery, comprehensive automation and platform acceptance, importing all-day and recurring events, whole-import Undo, hierarchy deeper than one subtask level, general persistent task ordering, and changes to existing content. |
+
+### Connect a parsed source
+
+The production UI handoff is
+`openSmartImportPreview(BuildContext, {required AppController app, required PrivacyManager privacy, ImportDocument? document})`
+in `lib/features/smart_import/smart_import_workspace.dart`. It returns
+`Future<ImportCommitReceipt?>`. Use the current foreground workspace context
+after unlock and profile initialization. Pass a validated, bounded
+`ImportDocument` for a new request, or omit it to reopen the profile draft.
+When a different document arrives during a draft, the workspace offers to
+keep the saved draft or explicitly discard it and start the incoming one.
+A pending or restored attempt is reviewed or reconciled through the same
+workspace. A null route result also covers ordinary exit and App Lock.
+Recover a pending attempt through the controller and receipt before inferring
+an outcome from route closure.
+
+The next phase implements `ImportSourceAdapter<Input>.read(Input)` and owns
+validation of the outer format, file access, platform launch delivery and the
+foreground/unlocked queue. Present one preview route at a time. Parse to
+`ImportDocument` and pass it to the route,
+which owns the active-draft decision. The existing controller `open(adapter,
+input)` is for direct creation where the caller already owns that decision.
+Keep format errors separate from the workspace's row diagnostics. Confirm
+with Phase 1's review token and atomic repository transaction. File intake has
+no permission to apply. No schema change was introduced in this phase.
+
+### Phase 2 deferred verification manifest
+
+| Future TDAT fixture or check | Expected outcome |
+| --- | --- |
+| One task, mixed event/session, small and large course, checklist with blank references and duplicate source | Switch List → Calendar → List after editing dates and hierarchy. Preserve view context, current row, undo history and import digest. Inspect collapsed and expanded content, filters, selection, bulk date/status tests, explicit dependent actions, conversion, order, unsupported fields and direct issue navigation. |
+| Calendar with recurring/all-day existing events, deadlines, multiple work sessions and overlaps | Exercise Windows Day, Week and Month; drag across times/dates, resize both supported edges, verify snapping, duration, cancellation, scroll navigation, month drop and Undo/Redo. Use the Android agenda and explicit scheduling controls. Toggle existing visibility and confirm warning parity, reject every edit/drag/remove/complete path for existing items and verify an unchanged SQLite snapshot. |
+| Estimates, absent estimates, multiple sessions and unscheduled-only tasks | Search and filter, inspect project, drop or schedule with the keyboard and touch form, choose duration explicitly when missing, remove one session and verify unscheduled state only after the final session is removed. Keep deadlines independent. |
+| Stale revision, changed overlaps and Sync binding, duplicate confirmation, staged or committed interrupted Apply, damaged draft | Block stale and invalid Apply. Exercise process restart at checkpoint and transaction boundaries, prior-slot recovery, replacement confirmation, App Lock with modal open and during delayed write, and authoritative receipt replay. Verify new rows are created exactly once, with no orphaned records. |
+| Wide and narrow Windows, high DPI, Android 320 dp and landscape, light/dark and custom accent, 150% text | Check keyboard focus, screen-reader origin and warning announcements, viewport and keyboard clearance, tap target sizes, system Back and rotation. Check existing items remain legible. Confirm ordinary workspace list, live editor, Calendar gestures and navigation remain compatible. |
+| Hundreds of tasks, many checklists, dense existing commitments and repeated pointer updates | Use measured comparable profile traces, including UI/raster frames and range/read/review counts. Verify the lazy visible viewport, bounded date projection and one durable edit per completed gesture. |
+
+Extend TDAT after parser integration with a persistent Smart Import scenario,
+disposable profile/fixture setup, deterministic visual journeys, independent
+runtime receipts for Windows and Android, injected checkpoint/transaction
+interruptions and an import load/performance report. Keep all
+[Phase 1 deferred cases](#phase-1-deferred-verification-manifest), including
+schema upgrade and rollback, Windows companion, restore, mixed versions and
+paired Standard/Private Sync.
+
 ## Phase 1 implementation and preview handover
 
 The unreleased foundation is implemented in the isolated development branch.
-There is no Smart Import navigation or external file entry point yet. The
+At the Phase 1 checkpoint, there was no Smart Import route or file entry point. The
 original Phase 0 audit below records the planning baseline and future scope.
 
 | Boundary | Implemented contract |

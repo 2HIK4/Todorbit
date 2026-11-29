@@ -14,6 +14,11 @@ maintenance commitment.
 | Offline exchange | The [sync codec](../lib/data/cloud/sync_batch_codec.dart) depends on causal records, workspace keys, provider errors, and a versioned persisted protocol. | Keep inside the application. External use would require compatibility vectors, version negotiation, threat modeling, and long-term security maintenance. |
 | Backup and restore | The [backup codec](../lib/data/cloud/cloud_backup_codec.dart) uses cryptographic dependencies. Valid restoration depends on SQLite validation, profile isolation, and the migration gate. | Keep the codec and restore orchestration under their current owners. Reuse would require authenticated format and recovery test vectors, review of local plaintext copies, and compatibility guarantees. |
 
+Planner and draft editors can share fields and date controls. The draft
+owns a separate save callback. Production Calendar renderers can accept a
+read-only projection and return draft-scoped gesture proposals. See the
+[preview handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover).
+
 The architecture checker (`tools/test_architecture_boundaries.py`) enforces the
 in-repo dependency direction. See [architecture](ARCHITECTURE.md) and the
 [optional feature evaluation](OPTIONAL_FEATURE_MODULARITY_EVALUATION.md) for

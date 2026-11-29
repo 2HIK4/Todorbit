@@ -122,6 +122,7 @@ class CalendarInteractionController extends ChangeNotifier {
     if (_isHistoryBusy ||
         _isCommitting ||
         resolvingChoice ||
+        item.readOnly ||
         !config.enableDragMove ||
         !item.isTimed) {
       return;
@@ -155,6 +156,7 @@ class CalendarInteractionController extends ChangeNotifier {
     if (_isHistoryBusy ||
         _isCommitting ||
         resolvingChoice ||
+        item.readOnly ||
         !config.enableResize ||
         !item.isTimed) {
       return;
@@ -183,6 +185,7 @@ class CalendarInteractionController extends ChangeNotifier {
     if (_isHistoryBusy ||
         _isCommitting ||
         resolvingChoice ||
+        item.readOnly ||
         !config.enableResize ||
         !item.isTimed) {
       return;
@@ -209,6 +212,7 @@ class CalendarInteractionController extends ChangeNotifier {
     if (_isHistoryBusy ||
         _isCommitting ||
         resolvingChoice ||
+        item.readOnly ||
         !config.enableCrossDayMove) {
       return;
     }
@@ -419,6 +423,25 @@ class CalendarInteractionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Extracts a pointer proposal for a draft command without a live controller.
+  ({CalendarDraftRef row, DateTime start, DateTime end})? takeDraftInterval() {
+    final item = activeItem;
+    final start = proposedStartsAt;
+    final end = proposedEndsAt;
+    final row = item?.draftRef;
+    final proposal =
+        hasPendingChange &&
+            item?.origin == CalendarItemOrigin.proposed &&
+            row != null &&
+            start != null &&
+            end != null &&
+            start.isBefore(end)
+        ? (row: row, start: start, end: end)
+        : null;
+    cancel();
+    return proposal;
+  }
+
   bool get hasPendingChange {
     if (gestureKind == CalendarGestureKind.none ||
         activeItem == null ||
@@ -618,6 +641,10 @@ class CalendarInteractionController extends ChangeNotifier {
       return null;
     }
     final item = activeItem!;
+    if (item.origin != CalendarItemOrigin.live) {
+      cancel();
+      return null;
+    }
     final nextStart = proposedStartsAt ?? originStartsAt;
     final nextEnd = proposedEndsAt ?? originEndsAt;
     final nextDate = proposedDayDate ?? activeDayDate;
@@ -1099,10 +1126,7 @@ class CalendarInteractionController extends ChangeNotifier {
         )
         .firstOrNull;
     if (current == null && previous.nominalDate != null) {
-      for (final start in [
-        previous.startsAt,
-        ?otherStart,
-      ]) {
+      for (final start in [previous.startsAt, ?otherStart]) {
         final date = localDate(start.toLocal());
         final occurrences = await controller.repository.eventOccurrences(
           date,

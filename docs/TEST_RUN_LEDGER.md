@@ -1,5 +1,23 @@
 # Persistent test run ledger
 
+## Smart Import Phase 2 (2026-11-30)
+
+Base `d26d97709ceb1aeb6c4d8f21cc683fcac28d16f2` on
+`codex/smart-import-phase-zero`. Verification used synthetic records and
+isolated temporary profiles on the Windows Flutter host.
+
+| Check | Observed result and scope |
+| --- | --- |
+| Bounded TDAT Quick, seven selected suites | 64 passed across repository (13), mobile workspace (28), Calendar interaction (4), mobile Calendar date following (10), event editor (4), task scheduling form (1) and task editor consistency (4). Includes a revoked discard keeping its prior checkpoint and rollback of planner rows and receipt. Flutter analyzer and Git whitespace checks passed. Receipt `.buildlog/verify/20261130-014149-2885/result.json`. |
+| Final focused Smart Import widget rerun and Dart analysis | Both real preview journeys passed after adding removal from the editor and keyboard clearance in the Unscheduled sheet. Wide/light at 1260×840 covers a List edit projected to Calendar, removal cancellation and route/draft editor closure on App Lock. Compact/dark at 320×700 and 150% text covers the date grid, agenda, existing context, a 260 dp keyboard inset and nested editor revocation. Final analysis of all 25 changed Dart files reported zero issues. |
+| Documentation, architecture and registry | Developer documentation and feature catalogue validation passed. The architecture checker passed 39 tests and the registry checker passed four. |
+
+The compact journey caught a Calendar overflow, which was corrected by
+placing the toolbar in the agenda scroll. No isolated DTD app was running for
+hot reload. Native pointer interaction, physical Android, packaged execution,
+performance, backup upgrade and paired Sync remain in the
+[deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest).
+
 ## Smart Import Phase 1 (2026-11-29)
 
 Experimental source baseline `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`,

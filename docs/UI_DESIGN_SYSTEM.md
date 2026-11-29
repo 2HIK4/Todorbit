@@ -1,5 +1,11 @@
 # Todorbit Design System
 
+**Draft previews.** Keep view context across List and Calendar. Distinguish
+proposed and existing rows with spoken and visible labels. Use standard
+editor fields with a draft-specific save command and keep existing
+commitments readable with muted semantic surfaces. See the
+[Smart Import preview decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-preview-design-decision).
+
 ## The Today workspace
 
 Todorbit uses neutral surfaces and a restrained teal accent. The date anchors
