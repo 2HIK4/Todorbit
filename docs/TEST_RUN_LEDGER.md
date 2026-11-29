@@ -1,5 +1,58 @@
 # Persistent test run ledger
 
+## Todorbit engineering protocol (2026-11-29)
+
+### Experimental integration
+
+Experimental base `9b2d643` and first adapted candidate `f64d2a8` in
+[PR #24](https://github.com/2HIK4/Todorbit/pull/24). Local TDAT Governance
+passed all three steps with 13 fixture tests. Registry validation passed at
+236 suites. Workflow shell contracts (6 tests), security hygiene, registry
+contracts (4 tests), and changed workflow actionlint passed. The installed
+Gemini memory parser expanded the integrated root instructions locally.
+Windows PowerShell 5.1 passed the focused receipt fixtures in independent
+review. Claude Code and a standalone Antigravity rule-test environment were
+unavailable for a live check.
+
+Hosted Governance passed on clean PR merge SHA `e4b9863`, and all three
+command results in the downloaded JSON were zero. Follow-up local receipt
+fixtures passed after correcting fresh-run guidance. Independent review also
+verified a passed first check followed by a failed second check leaves an
+existing checkpoint untouched. Use the [PR checks](https://github.com/2HIK4/Todorbit/pull/24/checks)
+and PR evidence summary for final-head and merge outcomes.
+[Hosted job](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/job/141418567052) ·
+[JSON artifact](https://github.com/2HIK4/Todorbit/actions/runs/46285970874/artifacts/15319248945).
+
+### Original protocol branch
+
+Governance source baseline `c5731c2af6fdfa685cac36978ed95797f335d0f0`, branch
+`codex/todorbit-engineering-protocol`. Windows 11 10.0.26200, PowerShell
+7.6.9, Python 3.14.5. At 19:30 UTC+03:00, verified the implementation in
+clean disposable commit `a7f8fa21da73cd7d830df8728988e5c22c4a7dee`,
+tree `8cecb9abbf56afaf5426c471098e935df052fd5a`. The changed-file Git blob
+manifest SHA-256 is
+`2d33af66ddbf2507da354e4843871c62606900bd0148c194236b941db45db0c4`.
+Logs, manifest and JSON are retained under
+`.buildlog/verify/tpep-clean-snapshot/`. JSON log names correspond to the
+copies in that directory. Later record edits add results and handoff context.
+
+| Invocation and purpose | Result and necessity |
+| --- | --- |
+| Baseline `python tools/dev/check-docs.py docs/DEVELOPMENT.md` in the clean checkout | **Expected failure**, exit 1 for `STORAGE_MAINTENANCE.md`. The ordinary checkout masked the missing tracked input. |
+| `python -m unittest tools.test_dev_governance -v` during implementation | **9 passed** on the initial implementation. Independent counterexamples invalidated that coverage for the missed cases. |
+| `./tools/dev/verify.ps1 -Mode Governance -Plan` | **Passed**. The plan showed two Python commands and the Git diff check, with no Flutter or packaging steps. |
+| `./tools/dev/verify.ps1 -Mode Governance` in the clean proposed snapshot | **12 tests passed** and 0 route/catalog errors. All 3 steps exited 0. The receipt was complete with `dirty=false`, and the invocation took 13.84 s locally. Broken route, catalog, fail-fast, and dirty source fixtures exercised the repaired boundaries. |
+| `python -m unittest discover -s tools -p test_dev_verify.py -v` | **11 passed** during integration and on the clean snapshot after receipt/catalog corrections. Covers unaffected Quick/Feature/Full behavior, scope selection and command failure. |
+| `python -m unittest discover -s tools -p test_ci_workflows.py -v` | **6 passed**. The actual Lightweight CI PowerShell block propagated a synthetic failure. Workflow inputs were unchanged after this run. `tpep-workflow-contracts.log`. |
+| `actionlint -shellcheck= -pyflakes= .github/workflows/ci.yml` using the previously verified 1.7.12 binary | **Passed** for the changed workflow. Bash/PowerShell behavior was covered by the separate shell-contract suite. |
+| Installed Gemini CLI 0.45.0 local memory reader on `GEMINI.md` | **Passed**. The actual client parser expanded the file to the exact `AGENTS.md` content without signing in. |
+| `python tools/dev/check-docs.py` and targeted audit/skill-reference validation, `git diff --check` | **Passed** for maintained link destinations and whitespace. Changes to developer routing warranted an isolated check in addition to ordinary link checks. |
+
+Independent reviewer evidence and remaining hosted checks are in the
+[audit](TODORBIT_ENGINEERING_PROTOCOL_AUDIT_2026_11_29.md). This patch changes
+governance and tooling. Flutter runtime, application data, physical devices,
+and package builds are outside the changed boundaries.
+
 ## Protected Android signing verification (2026-11-29)
 
 | Invocation / purpose | Source / artifact | Result | Evidence |

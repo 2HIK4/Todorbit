@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('Quick','Feature','Full')][string]$Mode = 'Quick',
+  [ValidateSet('Quick','Feature','Full','Governance')][string]$Mode = 'Quick',
   [string]$Feature,
   [string[]]$ChangedPaths = @(),
   [string[]]$Tests = @(),
@@ -21,13 +21,15 @@ $MaxRetries = [math]::Max(0, [math]::Min(1, $MaxRetries))
 Import-Module (Join-Path $PSScriptRoot 'modules\Session.psm1') -DisableNameChecking -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Diagnostics.psm1') -DisableNameChecking -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Evidence.psm1') -DisableNameChecking -Force
-$catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'features.json') -Raw | ConvertFrom-Json
 $steps = [Collections.Generic.List[object]]::new()
 function Add-Step([string]$Tool, [string[]]$Arguments) {
   $steps.Add([pscustomobject]@{ tool=$Tool; arguments=$Arguments })
 }
 function Add-ScriptStep([string]$Script, [string[]]$Arguments) {
   Add-Step (Get-Process -Id $PID).Path (@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Script) + $Arguments)
+}
+if ($Feature) {
+  $catalog = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'features.json') -Raw | ConvertFrom-Json
 }
 if ($Feature -and $Feature -notin $catalog.PSObject.Properties.Name) {
   throw "Unknown feature '$Feature'. Choose: $($catalog.PSObject.Properties.Name -join ', ')"
@@ -36,50 +38,59 @@ if ($Mode -eq 'Feature' -and !$Feature) { throw 'Feature mode requires -Feature.
 if ($Mode -eq 'Quick' -and (!$ChangedPaths.Count -or !$Tests.Count)) {
   throw 'Quick requires explicit -ChangedPaths and -Tests; tests are never guessed.'
 }
-if ($Mode -eq 'Full') {
-  $formatPaths = @('lib','test','integration_test','test_driver')
-  $analysisPaths = $formatPaths
-  $testPaths = @('test')
-} else {
-  $formatPaths = @($ChangedPaths)
-  if ($Mode -eq 'Feature') { $formatPaths += @($catalog.$Feature.paths) }
-  $testPaths = @($Tests)
-  if ($Mode -eq 'Feature') { $testPaths += @($catalog.$Feature.tests) }
-  $formatPaths = @($formatPaths | Select-Object -Unique)
-  $testPaths = @($testPaths | Select-Object -Unique)
-  $analysisPaths = @($formatPaths + $testPaths | Select-Object -Unique)
+if ($Mode -eq 'Governance' -and ($Feature -or $ChangedPaths.Count -or $Tests.Count -or $Platform -ne 'None' -or $Resume)) {
+  throw 'Governance runs a fresh repository check. Select app or platform checks separately.'
 }
-foreach ($relative in @($formatPaths + $testPaths)) {
-  $absolute = [IO.Path]::GetFullPath((Join-Path $repo $relative))
-  if (!$absolute.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $absolute)) {
-    throw "Verification path must exist inside the repository: $relative"
+if ($Mode -in @('Full','Governance')) {
+  Add-Step 'python' @('tools/dev/check-docs.py')
+  Add-Step 'python' @('-m','unittest','tools.test_dev_governance')
+}
+if ($Mode -ne 'Governance') {
+  if ($Mode -eq 'Full') {
+    $formatPaths = @('lib','test','integration_test','test_driver')
+    $analysisPaths = $formatPaths
+    $testPaths = @('test')
+  } else {
+    $formatPaths = @($ChangedPaths)
+    if ($Mode -eq 'Feature') { $formatPaths += @($catalog.$Feature.paths) }
+    $testPaths = @($Tests)
+    if ($Mode -eq 'Feature') { $testPaths += @($catalog.$Feature.tests) }
+    $formatPaths = @($formatPaths | Select-Object -Unique)
+    $testPaths = @($testPaths | Select-Object -Unique)
+    $analysisPaths = @($formatPaths + $testPaths | Select-Object -Unique)
   }
-}
-$dartFormatPaths = @($formatPaths | Where-Object {
-  $abs = Join-Path $repo $_
-  ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
-} | Select-Object -Unique)
-$dartAnalysisPaths = @($analysisPaths | Where-Object {
-  $abs = Join-Path $repo $_
-  ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
-} | Select-Object -Unique)
-$flutterTestPaths = @($testPaths | Where-Object {
-  $abs = Join-Path $repo $_
-  ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
-} | Select-Object -Unique)
+  foreach ($relative in @($formatPaths + $testPaths)) {
+    $absolute = [IO.Path]::GetFullPath((Join-Path $repo $relative))
+    if (!$absolute.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $absolute)) {
+      throw "Verification path must exist inside the repository: $relative"
+    }
+  }
+  $dartFormatPaths = @($formatPaths | Where-Object {
+    $abs = Join-Path $repo $_
+    ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
+  } | Select-Object -Unique)
+  $dartAnalysisPaths = @($analysisPaths | Where-Object {
+    $abs = Join-Path $repo $_
+    ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
+  } | Select-Object -Unique)
+  $flutterTestPaths = @($testPaths | Where-Object {
+    $abs = Join-Path $repo $_
+    ($_ -match '\.dart$') -or (Test-Path -LiteralPath $abs -PathType Container)
+  } | Select-Object -Unique)
 
-if ($dartFormatPaths.Count -gt 0) {
-  Add-Step 'dart' (@('format','--output=none','--set-exit-if-changed') + $dartFormatPaths)
-}
-# Explicit source roots avoid analyzing ignored temporary checkouts and SDKs.
-if ($dartAnalysisPaths.Count -gt 0) {
-  Add-Step 'flutter' (@('analyze','--no-pub') + $dartAnalysisPaths)
-}
-if ($flutterTestPaths.Count -gt 0) {
-  Add-Step 'flutter' (@('test','--no-pub','--concurrency=1','--reporter=expanded') + $flutterTestPaths)
-}
-foreach ($path in @($testPaths | Where-Object { $_ -match '\.py$' })) {
-  Add-Step 'python' @('-m','unittest','discover','-s',(Split-Path -Parent $path),'-p',(Split-Path -Leaf $path))
+  if ($dartFormatPaths.Count -gt 0) {
+    Add-Step 'dart' (@('format','--output=none','--set-exit-if-changed') + $dartFormatPaths)
+  }
+  # Explicit source roots avoid analyzing ignored temporary checkouts and SDKs.
+  if ($dartAnalysisPaths.Count -gt 0) {
+    Add-Step 'flutter' (@('analyze','--no-pub') + $dartAnalysisPaths)
+  }
+  if ($flutterTestPaths.Count -gt 0) {
+    Add-Step 'flutter' (@('test','--no-pub','--concurrency=1','--reporter=expanded') + $flutterTestPaths)
+  }
+  foreach ($path in @($testPaths | Where-Object { $_ -match '\.py$' })) {
+    Add-Step 'python' @('-m','unittest','discover','-s',(Split-Path -Parent $path),'-p',(Split-Path -Leaf $path))
+  }
 }
 if ($Mode -eq 'Full' -or $Feature -eq 'android-updates') {
   Add-Step 'python' @('-m','unittest','discover','-s','tools','-p','test_prepare_android_release.py')
@@ -87,7 +98,6 @@ if ($Mode -eq 'Full' -or $Feature -eq 'android-updates') {
 if ($Mode -eq 'Full') {
   Add-Step 'python' @('-m','unittest','discover','-s','tools','-p','test_dev_verify.py')
   Add-Step 'python' @('-m','unittest','discover','-s','tools','-p','test_windows_sandbox_prepare.py')
-  Add-Step 'python' @('tools/dev/check-docs.py')
 }
 if ($Platform -in @('Android','All')) {
   if (!$Device -or $Device -notmatch '^emulator-\d+$') { throw 'Android platform verification requires -Device emulator-N for an isolated disposable AVD.' }
@@ -103,7 +113,7 @@ if ($Platform -in @('Windows','All')) {
   Add-ScriptStep './tools/build-windows-release.ps1' @()
   Add-ScriptStep './tools/dev/native-self-test.ps1' @()
 }
-Add-Step 'git' @('diff','--check')
+Add-Step 'git' @('diff','--check','HEAD')
 if ($Plan) { ConvertTo-Json -InputObject @($steps.ToArray()) -Depth 5; return }
 Push-Location $repo
 try {
@@ -111,7 +121,7 @@ try {
   New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
   $results = [Collections.Generic.List[object]]::new()
   $source = (& git rev-parse HEAD).Trim()
-  $porcelain = @(& git status --porcelain)
+  $porcelain = @(& git status --porcelain --untracked-files=normal)
   $dirty = [bool]$porcelain
   $diffText = (& git diff HEAD --) -join "`n"
   $rawScope = "$source|$Mode|$Feature|$Platform|$(@($ChangedPaths) -join ',')|$(@($Tests) -join ',')|$($porcelain -join ';')|$diffText"
@@ -172,6 +182,21 @@ try {
     }
   }
 
+  $receiptPath = Join-Path $logRoot 'result.json'
+  $receipt = [ordered]@{
+    schemaVersion=1; source=$source; dirty=$dirty; mode=$Mode; feature=$Feature; platform=$Platform
+    plannedStepCount=$execUnits.Count; status='running'; startedAt=[DateTimeOffset]::UtcNow.ToString('o')
+    finishedAt=$null; powerShell=$PSVersionTable.PSVersion.ToString()
+    os=[Environment]::OSVersion.VersionString; skipped=0; steps=@(); reused=@()
+  }
+  function Write-Receipt {
+    $receipt.steps = @($results.ToArray())
+    $receipt.reused = @($reusedSuites.ToArray())
+    $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$receiptPath.tmp" -Encoding UTF8
+    Move-Item -LiteralPath "$receiptPath.tmp" -Destination $receiptPath -Force
+  }
+  Write-Receipt
+
   function Resolve-StepExecutable([string]$ToolName) {
     $resolvedTool = $ToolName
     $firstCmd = Get-Command $ToolName -ErrorAction SilentlyContinue
@@ -200,10 +225,12 @@ try {
       $cached = Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
+        $receipt.skipped++
         Write-Output "[REUSED] $($unit.suiteTarget) ($($unitFp.CompositeFingerprint.Substring(0,8)))"
         continue
       }
     } elseif ($Resume -and $completedKeys.Contains($unit.stepKey)) {
+      $receipt.skipped++
       Write-Output "[RESUMED-SKIP] $($unit.stepKey)"
       continue
     }
@@ -258,25 +285,33 @@ try {
         $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
         $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments '--no-pub --concurrency=1 --reporter=expanded' -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
       }
-      $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
-        Timestamp = (Get-Date -Format 'o')
-        Source = $source
-        ScopeSignature = $scopeSignature
-        Mode = $Mode
-        Feature = $Feature
-        Platform = $Platform
-        Completed = @($completedKeys)
-      })
+      if ($Mode -ne 'Governance') {
+        $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
+          Timestamp = (Get-Date -Format 'o')
+          Source = $source
+          ScopeSignature = $scopeSignature
+          Mode = $Mode
+          Feature = $Feature
+          Platform = $Platform
+          Completed = @($completedKeys)
+        })
+      }
     } else {
       $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo })
     }
 
-    [pscustomobject]@{ source=$source; dirty=$dirty; mode=$Mode; feature=$Feature; platform=$Platform; steps=@($results.ToArray()); reused=@($reusedSuites.ToArray()) } |
-      ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $logRoot 'result.json') -Encoding UTF8
+    Write-Receipt
     Write-Output "status=$($runRes.Status) exit=$code seconds=$($runRes.DurationSeconds) log=$log"
     Get-Content -LiteralPath $log -Tail $(if ($code) {20} else {3})
     if ($code) { $failed = $true; break }
   }
-  if (-not $failed) { Clear-VerificationCheckpoint -Name $checkpointName }
-  if ($failed) { throw "Verification failed. Evidence: $logRoot/result.json (re-run with -Resume after fixing to reuse passed checkpoints)" }
+  $receipt.status = if ($failed) { 'failed' } else { 'passed' }
+  $receipt.finishedAt = [DateTimeOffset]::UtcNow.ToString('o')
+  Write-Receipt
+  if (-not $failed -and $Mode -ne 'Governance') { Clear-VerificationCheckpoint -Name $checkpointName }
+  if ($failed) {
+    $retry = if ($Mode -eq 'Governance') { 'rerun Governance after fixing the failure' }
+      else { 're-run with -Resume after fixing to reuse passed checkpoints' }
+    throw "Verification failed. Evidence: $receiptPath ($retry)"
+  }
 } finally { Pop-Location }

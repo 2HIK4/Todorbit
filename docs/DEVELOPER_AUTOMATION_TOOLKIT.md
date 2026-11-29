@@ -1,5 +1,9 @@
 # Todorbit Developer Automation Toolkit (TDAT) & AI Engineering Harness
 
+Run `.\dev verify governance -Plan` to preview the instruction, catalogue and
+receipt checks. Run `.\dev verify governance` for a fresh local result. See
+[Testing](TESTING.md#governance-checks) for scope and hosted evidence.
+
 ## 1. Overview & Mission
 
 The **Todorbit Developer Automation Toolkit (TDAT)** and **AI Engineering Harness** provides a unified, maintainable, automation-first engineering environment for Todorbit desktop (Windows 10/11) and mobile (Android) development.

@@ -1,5 +1,7 @@
 ## Change
 
+Apply the [Definition of Done](../docs/TODORBIT_ENGINEERING_PROTOCOL.md#definition-of-done).
+
 Describe the user-visible behavior or maintenance improvement and link any
 related issue. Note which platforms (`Workspace`, `MobileWorkspace`,
 `TodorbitWidget`, Android native) and data boundaries are affected.

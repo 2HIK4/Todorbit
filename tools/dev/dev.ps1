@@ -103,6 +103,7 @@ function Show-Help {
     Write-Host "  dev verify changed                            Auto-detect changes, analyze impact & verify." -ForegroundColor Gray
     Write-Host "  dev verify feature <feature-name>             Verify all tests mapped to a feature." -ForegroundColor Gray
     Write-Host "  dev verify platform <Windows|Android|All>     Run platform-specific verification." -ForegroundColor Gray
+    Write-Host "  dev verify governance                         Check engineering governance and record a receipt." -ForegroundColor Gray
     Write-Host "  dev verify full                               Run full repository verification suite." -ForegroundColor Gray
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
     Write-Host ""
@@ -217,6 +218,7 @@ try {
             'quick' { 'Quick' }
             'feature' { 'Feature' }
             'full' { 'Full' }
+            'governance' { 'Governance' }
             'release' { 'Full' }
             'changed' { 'Quick' }
             'platform' { 'Full' }
