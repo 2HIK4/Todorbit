@@ -348,10 +348,13 @@ class MainActivity : FlutterActivity() {
                     // 2. Must be the exact active cancellation signal
                     // 3. Signal must NOT be canceled
                     // 4. Activity must still be visible/resumed
-                    val isCurrentSession = (sessionId == currentAuthSessionId) &&
-                        (biometricCancellation === signal) &&
-                        !signal.isCanceled &&
-                        activityVisible
+                    val isCurrentSession = BiometricSessionValidator.isValidSession(
+                        callbackSessionId = sessionId,
+                        currentSessionId = currentAuthSessionId,
+                        signalMatches = (biometricCancellation === signal),
+                        isCanceled = signal.isCanceled,
+                        activityVisible = activityVisible
+                    )
                     finishAuth(isCurrentSession)
                 }
 
