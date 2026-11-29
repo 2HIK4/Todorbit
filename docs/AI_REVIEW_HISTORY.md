@@ -1,5 +1,13 @@
 # Independent AI review history
 
+## Android signing follow-up (2026-11-29)
+
+A separate read-only Codex review checked the version boundaries, cleanup
+ordering, output routing and TDAT selection. It found the upload-path test
+could pass on the attestation path alone. The test now checks the upload step
+directly. A fixture with a fixed production upload path fails that assertion.
+See the [signing audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md).
+
 ## Beta 24 candidate `253bc54` follow-up (2026-11-18)
 
 Codex confirmed that startup cleanup could alter causal Sync history, independent

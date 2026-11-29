@@ -1,5 +1,26 @@
 # Progress
 
+## Protected Android signing verification (2026-11-29)
+
+- Recovered [PR #21](https://github.com/2HIK4/Todorbit/pull/21) and
+  [PR #22](https://github.com/2HIK4/Todorbit/pull/22). The owner configured
+  `android-signing` and approved the existing Experimental dispatch at
+  `9fc8870e791203df9441ae9924b5d18692178fad`. Android, emulator, Windows
+  regression and the signed candidate job passed in
+  [run 46272052758](https://github.com/2HIK4/Todorbit/actions/runs/46272052758).
+- Recorded signing, artifact checks, publication controls and owner settings
+  in the [Android signing audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md).
+  Beta 30 assets, version `1.0.19-beta.30+53`, SQLite schema 29 and Sync
+  protocol 2 were preserved. No release was published.
+- Follow-up keeps verification-only packages at or below the published version
+  floor, isolates their output, and requires credential cleanup before upload.
+  TDAT runs disposable cleanup and routing fixtures. The
+  [owner action policy](CODEX_WORKFLOW.md#owner-action-and-usage-preservation-policy)
+  preserves the checkpoint and pauses polling at manual owner gates.
+- Corrected the Experimental CodeQL count. Medium alert
+  [#4](https://github.com/2HIK4/Todorbit/security/code-scanning/4) remains open
+  under [PROP-SEC-2026-01](proposals/ANDROID_APP_LOCK_AUTHENTICATION_ARCHITECTURE.md).
+
 ## Final Security, Supply-Chain & Maintenance Hardening (2026-11-28)
 
 - **Workflow Pinning, Aggregate `CI Gate` & CodeQL**: Pinned all external actions across `android-ci.yml`, `android-release.yml`, `android-16k-runtime.yml`, `manual-verification.yml`, and `pages.yml` to full 40-hex commit SHAs with `persist-credentials: false` and explicit `permissions:`; upgraded `.github/workflows/ci.yml` with path-scoped `fast-checks`, conditional `.NET 10` analyzer + isolated `--self-test` (`dotnet-checks`), and always-running aggregate `CI Gate` (`ci-gate`); added `.github/workflows/codeql.yml` covering `actions`, `python`, `csharp` (`build-mode: none`) and conditional Android `java-kotlin` (`build-mode: manual`).

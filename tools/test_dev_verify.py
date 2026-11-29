@@ -64,9 +64,17 @@ class VerifyTest(unittest.TestCase):
         for feature, group in catalog.items():
             with self.subTest(feature=feature):
                 steps = self.plan('-Mode', 'Feature', '-Feature', feature)
-                tests = next(s['arguments'] for s in steps if s['tool'] == 'flutter' and s['arguments'][0] == 'test')
-                self.assertTrue(set(group['tests']).issubset(tests))
-                self.assertNotIn('test', tests[1:])
+                flutter = [step['arguments'] for step in steps
+                           if step['tool'] == 'flutter' and step['arguments'][0] == 'test']
+                for test in group['tests']:
+                    path = Path(test)
+                    if path.suffix == '.py':
+                        args = ['-m', 'unittest', 'discover', '-s', path.parent.as_posix(), '-p', path.name]
+                        self.assertIn({'tool': 'python', 'arguments': args}, steps)
+                    else:
+                        self.assertTrue(any(test in args for args in flutter))
+                for args in flutter:
+                    self.assertNotIn('test', args[1:])
 
     def test_full_includes_independent_suite_and_platform_gates(self):
         steps = self.plan('-Mode', 'Full', '-Platform', 'All', '-Device', 'emulator-5580')

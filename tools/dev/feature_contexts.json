@@ -495,6 +495,22 @@
       "typical"
     ]
   },
+  "android-signing": {
+    "summary": "Protected Android signing, verification artifacts, and release version gates.",
+    "primaryRequirements": [
+      "Keep verification artifacts at or below the published version floor.",
+      "Remove both temporary signing files before attestation and upload."
+    ],
+    "entryPoints": {
+      "tooling": [".github/workflows/android-release.yml", "tools/prepare-android-release.py"]
+    },
+    "architectureBoundaries": ["Signing jobs prepare unpublished artifacts."],
+    "historicalInvariants": ["Normal preparation requires an Android version code above the published floor."],
+    "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"],
+    "designSystemTokens": [],
+    "fixtures": [],
+    "documentation": ["docs/ANDROID_RELEASE.md"]
+  },
   "android-updates": {
     "summary": "Android application update checking, GitHub release APK download, signature check, and package installer intent.",
     "primaryRequirements": [

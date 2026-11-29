@@ -3,6 +3,9 @@ import importlib.util
 import contextlib
 import io
 import json
+import shutil
+import subprocess
+import textwrap
 from pathlib import Path
 import tempfile
 import unittest
@@ -97,15 +100,30 @@ class VersionGateTests(unittest.TestCase):
             argv_with_verify = ['prepare', '--apk', str(apk), '--apk-only', '--version', '1.0.19-beta.10',
                                 '--version-code', '32', '--certificate-sha256', 'a' * 64,
                                 '--notes', str(notes), '--output', str(output), '--verify-only']
-            with patch('sys.argv', argv_without_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
-                    patch.object(release, 'published_floor', return_value=32):
-                with self.assertRaisesRegex(ValueError, 'must exceed every published'):
+            for floor in (32, 33):
+                with self.subTest(floor=floor), patch('sys.argv', argv_without_verify), \
+                        patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                        patch.object(release, 'published_floor', return_value=floor):
+                    with self.assertRaisesRegex(ValueError, 'must exceed every published'):
+                        release.main()
+                    self.assertFalse(output.exists())
+            with patch('sys.argv', argv_with_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                    patch.object(release, 'published_floor', return_value=31):
+                with self.assertRaisesRegex(ValueError, 'must not exceed the published floor'):
                     release.main()
+                self.assertFalse(output.exists())
             with patch('sys.argv', argv_with_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
                     patch.object(release, 'published_floor', return_value=32), \
                     contextlib.redirect_stdout(io.StringIO()):
                 release.main()
-            self.assertTrue((output / 'Todorbit-1.0.19-beta.10-android-update.json').is_file())
+            apk_name = 'Todorbit-1.0.19-beta.10-android-verification-universal.apk'
+            sums_name = 'ANDROID-VERIFICATION-SHA256SUMS.txt'
+            self.assertEqual({path.name for path in output.iterdir()}, {apk_name, sums_name})
+            self.assertEqual((output / sums_name).read_text().split(), [release.sha256(apk), apk_name])
+            with patch('sys.argv', argv_with_verify), patch.object(release, 'verify_apk', return_value=['arm64-v8a', 'x86_64']), \
+                    patch.object(release, 'published_floor', return_value=32):
+                with self.assertRaisesRegex(ValueError, 'empty output directory'):
+                    release.main()
 
 
 class ApkVariantTests(unittest.TestCase):
@@ -269,6 +287,68 @@ class ApkOnlyPreparationTests(unittest.TestCase):
                                 '--certificate-sha256', 'a' * 64, '--notes', 'notes.md', '--output', 'output']), \
                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             release.main()
+
+
+class SigningWorkflowTests(unittest.TestCase):
+    workflow = Path(__file__).resolve().parents[1] / '.github/workflows/android-release.yml'
+
+    def test_signing_outputs_stay_in_the_selected_mode(self):
+        text = self.workflow.read_text(encoding='utf-8')
+        cleanup, publish = text.split('      - name: Remove credentials\n', 1)[1].split(
+            '      - name: Attest GitHub Android candidate provenance\n', 1)
+        attestation, upload = publish.split('      - uses: actions/upload-artifact@', 1)
+        self.assertIn('if: always()', cleanup)
+        self.assertNotIn('if: always()', publish)
+        self.assertIn("inputs.verify_only && 'release/android-verification' || 'release/android-candidate'", text)
+        self.assertIn('--output $env:CANDIDATE_OUTPUT @extra', text)
+        self.assertIn("inputs.verify_only && 'Todorbit-Android-signing-verification-only' || 'Todorbit-Android-signed-unpublished-candidate'", upload)
+        self.assertIn("inputs.verify_only && 'ANDROID-VERIFICATION-SHA256SUMS.txt' || 'ANDROID-SHA256SUMS.txt'", attestation)
+        output = '$' + '{{ env.CANDIDATE_OUTPUT }}'
+        for suffix in ('/*.apk', '/*.json'):
+            self.assertIn(output + suffix, attestation)
+        self.assertIn(f'          path: {output}/\n', upload)
+
+    def test_cleanup_runs_the_workflow_script_with_disposable_files(self):
+        pwsh = shutil.which('pwsh')
+        if not pwsh:
+            self.skipTest('PowerShell 7 is required to execute the workflow cleanup step')
+        text = self.workflow.read_text(encoding='utf-8')
+        step = text.split('      - name: Remove credentials\n', 1)[1].split('\n      - name:', 1)[0]
+        cleanup = textwrap.dedent(step.split('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = (root / 'android/key.properties', root / 'runner/todorbit-production.jks')
+            for path in paths:
+                path.parent.mkdir()
+                path.write_text('disposable fixture', encoding='utf-8')
+            script = root / 'cleanup.ps1'
+            header = "$ErrorActionPreference = 'Stop'\n$env:RUNNER_TEMP = Join-Path $PWD 'runner'\n"
+            for remaining in paths:
+                with self.subTest(remaining=remaining.name):
+                    # Force a removal failure without relying on host-specific locking.
+                    wrapper = f"""function Remove-Item {{
+    param($LiteralPath, [switch]$Force, $ErrorAction)
+    foreach ($path in $LiteralPath) {{
+        if ((Split-Path $path -Leaf) -ne '{remaining.name}') {{
+            Microsoft.PowerShell.Management\\Remove-Item -LiteralPath $path -Force
+        }}
+    }}
+}}
+"""
+                    script.write_text(header + wrapper + cleanup, encoding='utf-8')
+                    args = [pwsh, '-NoProfile', '-NonInteractive', '-File', str(script)]
+                    result = subprocess.run(args, cwd=root, capture_output=True, text=True, timeout=20)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('Temporary Android signing files remain after cleanup', result.stderr)
+                    self.assertEqual([path for path in paths if path.exists()], [remaining])
+                    for path in paths:
+                        path.write_text('disposable fixture', encoding='utf-8')
+            script.write_text(header + cleanup, encoding='utf-8')
+            for case in ('both files exist', 'both files already absent'):
+                with self.subTest(case=case):
+                    result = subprocess.run(args, cwd=root, capture_output=True, text=True, timeout=20)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertFalse(any(path.exists() for path in paths))
 
 
 if __name__ == '__main__':

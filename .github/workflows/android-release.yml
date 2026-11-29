@@ -7,7 +7,7 @@ on:
         required: true
         default: docs/ANDROID_BETA_2_RELEASE_NOTES.md
       verify_only:
-        description: Verify signing without monotonic release check
+        description: Verify signing at or below the published Android version floor
         required: false
         type: boolean
         default: false
@@ -35,6 +35,8 @@ jobs:
       attestations: write
       id-token: write
     environment: android-signing
+    env:
+      CANDIDATE_OUTPUT: ${{ inputs.verify_only && 'release/android-verification' || 'release/android-candidate' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,25 +102,29 @@ jobs:
           $version = (Select-String -Path pubspec.yaml -Pattern '^version: (.+)\+(\d+)$').Matches[0]
           $extra = @()
           if ($env:VERIFY_ONLY -eq 'true') { $extra += '--verify-only' }
-          python tools/prepare-android-release.py --apk build/app/outputs/flutter-apk/app-github-release.apk --arm64-apk build/app/outputs/flutter-apk/app-arm64-v8a-github-release.apk --x64-apk build/app/outputs/flutter-apk/app-x86_64-github-release.apk --aab build/app/outputs/bundle/playRelease/app-play-release.aab --version $version.Groups[1].Value --version-code $version.Groups[2].Value --certificate-sha256 $env:CERTIFICATE --notes $env:NOTES_PATH --output release/android-candidate @extra
+          python tools/prepare-android-release.py --apk build/app/outputs/flutter-apk/app-github-release.apk --arm64-apk build/app/outputs/flutter-apk/app-arm64-v8a-github-release.apk --x64-apk build/app/outputs/flutter-apk/app-x86_64-github-release.apk --aab build/app/outputs/bundle/playRelease/app-play-release.aab --version $version.Groups[1].Value --version-code $version.Groups[2].Value --certificate-sha256 $env:CERTIFICATE --notes $env:NOTES_PATH --output $env:CANDIDATE_OUTPUT @extra
           if ($LASTEXITCODE -ne 0) { throw 'Android candidate verification failed' }
-          python tools/generate-sbom.py --output ("release/android-candidate/Todorbit-" + $version.Groups[1].Value + "-android-sbom.spdx.json")
+          $sbomSuffix = if ($env:VERIFY_ONLY -eq 'true') { 'android-verification-sbom' } else { 'android-sbom' }
+          python tools/generate-sbom.py --output (Join-Path $env:CANDIDATE_OUTPUT ("Todorbit-" + $version.Groups[1].Value + "-$sbomSuffix.spdx.json"))
           if ($LASTEXITCODE -ne 0) { throw 'Android SBOM generation failed' }
-      - name: Attest GitHub Android candidate provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            release/android-candidate/*.apk
-            release/android-candidate/*.json
-            release/android-candidate/ANDROID-SHA256SUMS.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Todorbit-Android-signed-unpublished-candidate
-          path: release/android-candidate/
-          retention-days: 14
       - name: Remove credentials
         if: always()
         shell: pwsh
         run: |
-          Remove-Item -LiteralPath android/key.properties -Force -ErrorAction SilentlyContinue
-          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'todorbit-production.jks') -Force -ErrorAction SilentlyContinue
+          $credentialPaths = @('android/key.properties', (Join-Path $env:RUNNER_TEMP 'todorbit-production.jks'))
+          Remove-Item -LiteralPath $credentialPaths -Force -ErrorAction SilentlyContinue
+          if ($credentialPaths | Where-Object { Test-Path -LiteralPath $_ }) {
+            throw 'Temporary Android signing files remain after cleanup'
+          }
+      - name: Attest GitHub Android candidate provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ env.CANDIDATE_OUTPUT }}/*.apk
+            ${{ env.CANDIDATE_OUTPUT }}/*.json
+            ${{ env.CANDIDATE_OUTPUT }}/${{ inputs.verify_only && 'ANDROID-VERIFICATION-SHA256SUMS.txt' || 'ANDROID-SHA256SUMS.txt' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.verify_only && 'Todorbit-Android-signing-verification-only' || 'Todorbit-Android-signed-unpublished-candidate' }}
+          path: ${{ env.CANDIDATE_OUTPUT }}/
+          retention-days: 14

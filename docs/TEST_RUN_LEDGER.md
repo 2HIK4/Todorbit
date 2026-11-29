@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Protected Android signing verification (2026-11-29)
+
+| Invocation / purpose | Source / artifact | Result | Evidence |
+| --- | --- | --- | --- |
+| Existing [Android signing workflow](https://github.com/2HIK4/Todorbit/actions/runs/46272052758), attempt 1 | `9fc8870e791203df9441ae9924b5d18692178fad`, Experimental, `verify_only=true` | PASS | Reused Windows regression, Android validation and API 35 emulator results. Owner approved `android-signing`. Windows 2022, Flutter 3.47.7, JDK 21 and Build Tools 36.0.0. Candidate produced three APKs and the Play AAB. Unit tests, verifier, SBOM, attestation, upload and cleanup steps succeeded. |
+| Independent published signer and release identity | Beta 30 release 461064408 at `253f4ed560018bfbb9acc9f1e110c823c77041d1` | PASS | `apksigner verify --verbose --print-certs` found one v2 signer with the recorded certificate. Published universal APK and updater manifest hashes matched. All 11 release asset identities matched the publication receipt. |
+| Independent downloaded candidate audit | Workflow artifact 15317255167, `9fc8870` | PASS | GitHub archive SHA-256, six checksummed files, updater metadata, SPDX 2.3 inventory, TDAT 16 KiB alignment and all package signers/identity/notices. Six attestations verified against the workflow, ref, commit and invocation. |
+| Follow-up release isolation and cleanup checks | Local `codex/android-signing-verification` based on `9fc8870` | PASS | TDAT selected nine Python checks. All passed. A dummy-file PowerShell check verified both cleanup paths and rejection of a locked file. See the [scoped audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md) for the GitHub coverage limit. |
+| Final follow-up fixture suite | Integration branch based on 9fc8870 | PASS | `dev verify feature android-signing` passed 22 checks. Disposable PowerShell fixtures covered successful cleanup, missing files and residue at either path. The independent review's wrong-upload-path mutation failed the amended assertion. Registry validation passed for 235 suites. |
+
 ## Final Security, Supply-Chain & Maintenance Hardening (2026-11-28)
 
 | Invocation / purpose | Source / artifact | Result | Notes / limits |

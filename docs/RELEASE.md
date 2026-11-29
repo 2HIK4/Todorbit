@@ -106,7 +106,11 @@ these passed from compilation, self-tests or a previous release.
    from prior work or change tracked configuration without authorization; restore
    authorized temporary configuration after packaging. See [Drive readiness](GOOGLE_DRIVE_RELEASE_READINESS.md)
    and the latest publication receipt for configuration/acceptance limits.
-5. Audit executable identity/version, full portable bundle equality/ZIP integrity,
+5. For Android, require the [normal signing candidate](ANDROID_RELEASE.md)
+   prepared with `verify_only=false` and a version code above the published
+   floor. Verification-only artifacts are signing evidence and must stay out of
+   both GitHub release assets and Play submissions. Audit executable
+   identity/version, full portable bundle equality/ZIP integrity,
    installer contents and private-file exclusions. Generate checksums only after
    final packaging; compare `Get-FileHash -Algorithm SHA256 <artifact>` with both
    sidecars and the manifest. Stale packages must fail, not be reused.
