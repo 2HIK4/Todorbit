@@ -78,6 +78,9 @@ if ($dartAnalysisPaths.Count -gt 0) {
 if ($flutterTestPaths.Count -gt 0) {
   Add-Step 'flutter' (@('test','--no-pub','--concurrency=1','--reporter=expanded') + $flutterTestPaths)
 }
+foreach ($path in @($testPaths | Where-Object { $_ -match '\.py$' })) {
+  Add-Step 'python' @('-m','unittest','discover','-s',(Split-Path -Parent $path),'-p',(Split-Path -Leaf $path))
+}
 if ($Mode -eq 'Full' -or $Feature -eq 'android-updates') {
   Add-Step 'python' @('-m','unittest','discover','-s','tools','-p','test_prepare_android_release.py')
 }

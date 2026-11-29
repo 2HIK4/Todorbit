@@ -9,6 +9,11 @@
 
 ## 1. Context and Objective
 
+[CodeQL alert #4](https://github.com/2HIK4/Todorbit/security/code-scanning/4)
+is open at Medium severity on Experimental in `MainActivity.kt`, confirmed
+through GitHub and by the owner on 2026-11-29. This corrects the earlier report
+of zero open Experimental alerts. Track the finding under PROP-SEC-2026-01.
+
 Static analysis with GitHub CodeQL flags the invocation of Android's `BiometricPrompt.authenticate(...)` without a `BiometricPrompt.CryptoObject` as alert `java/android/insecure-local-authentication`.
 
 CodeQL's security rationale states:

@@ -89,6 +89,15 @@ dev self-test
 
 ---
 
+Use `dev context android-signing` and `dev verify changed` for changes to the
+signing workflow or release helper. The focused Python suite exercises both
+version modes and executes the PowerShell cleanup with disposable files.
+
+For downloaded Android signing evidence, run `dev package Android -RequireArtifacts`
+against the APKs in the isolated worktree's `build/app/outputs/flutter-apk`.
+That command checks package alignment. Follow [Android release verification](ANDROID_RELEASE.md)
+for signer, Play bundle, checksums, and source-bound provenance checks.
+
 ## 4. Toolkit Architecture & Modules
 
 The toolkit is organized into modular PowerShell and Python components under `tools/dev/`:

@@ -19,6 +19,19 @@ Record durable product decisions in `docs/DECISIONS.md` and meaningful checkpoin
 
 For change validation or a release checkpoint, invoke `$todorbit-regression` from `.agents/skills/`. The official Dart/Flutter plugin supplies the analyzer and live tooling; no separate MCP configuration is needed here.
 
+## Owner Action and Usage Preservation Policy
+
+When further progress depends on manual owner approval or intervention, stop
+polling and suspend watchers. Save a short checkpoint with the branch, commit,
+PR or run, completed checks, pending gate, and exact next action. Give the
+owner the direct PR, workflow, or settings link and the exact action to take.
+Resume only when the owner requests it. Check the existing run or PR once on
+resumption and continue from that state.
+
+For Android signing approval, link directly to the existing Actions run. Ask
+the owner to select **Review deployments**, select **android-signing**, and
+choose **Approve and deploy** after confirming the branch and source commit.
+
 ## Staged verification and AI responsibilities
 
 Todorbit organizes verification into four distinct tiers to maximize developer speed while strictly protecting data integrity and formal release gates:

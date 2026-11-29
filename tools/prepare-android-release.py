@@ -170,7 +170,7 @@ def main():
     parser.add_argument('--apk-only', action='store_true',
                         help='Prepare GitHub APK assets without a Play AAB; APK/signing/version gates remain required')
     parser.add_argument('--verify-only', action='store_true',
-                        help='Verify signing identity, certs, alignment, and bundle without failing on published floor')
+                        help='Verify signing at or below the published version floor')
     parser.add_argument('--version', required=True)
     parser.add_argument('--version-code', type=int, required=True)
     parser.add_argument('--certificate-sha256', required=True)
@@ -206,40 +206,57 @@ def main():
     for artifact in [args.apk, *(file for _, file, _ in splits), args.aab]:
         if artifact:
             verify_project_notices(artifact)
-    if not args.verify_only and args.version_code <= published_floor():
+    floor = published_floor()
+    if args.verify_only:
+        if args.version_code > floor:
+            raise ValueError('Verification-only version code must not exceed the published floor')
+        print(f'Verification mode: version code {args.version_code}, published floor {floor}')
+    elif args.version_code <= floor:
         raise ValueError('Android version code must exceed every published stable/pre-release code')
-    if args.verify_only and args.version_code <= published_floor():
-        print(f'Verification mode: version code {args.version_code} allowed despite published floor {published_floor()}')
     if not args.notes.read_text(encoding='utf-8').strip():
         raise ValueError('Markdown release notes must not be empty')
     args.output.mkdir(parents=True, exist_ok=True)
-    apk_name = f'Todorbit-{args.version}-android-universal.apk'
-    aab_name = f'Todorbit-{args.version}-android-play.aab'
-    shutil.copyfile(args.apk, args.output / apk_name)
-    if args.aab:
-        shutil.copyfile(args.aab, args.output / aab_name)
-    manifest = {'formatVersion': 1, 'packageName': 'io.github.hik4.todorbit',
-                'versionName': args.version, 'versionCode': args.version_code,
-                'minSdk': 26, 'apks': [{'name': apk_name, 'abis': abis,
-                'size': args.apk.stat().st_size, 'sha256': sha256(args.apk)}]}
+    if any(args.output.iterdir()):
+        raise ValueError('Android preparation requires an empty output directory')
+
+    package_prefix = f'Todorbit-{args.version}-android'
+    checksum_prefix = 'ANDROID'
+    if args.verify_only:
+        package_prefix += '-verification'
+        checksum_prefix += '-VERIFICATION'
+    apk_path = args.output / f'{package_prefix}-universal.apk'
+    shutil.copyfile(args.apk, apk_path)
     split_files = []
     for arch, file, apk_abis in splits:
-        name = f'Todorbit-{args.version}-android-{arch}.apk'
-        shutil.copyfile(file, args.output / name)
-        split_files.append(args.output / name)
-        manifest['apks'].insert(0, {'name': name, 'abis': apk_abis,
-                                  'size': file.stat().st_size, 'sha256': sha256(file)})
-    manifest_path = args.output / f'Todorbit-{args.version}-android-update.json'
-    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
-    shutil.copyfile(args.notes, args.output / 'ANDROID-RELEASE-NOTES.md')
-    files = [args.output / name for name in (apk_name, manifest_path.name, 'ANDROID-RELEASE-NOTES.md')] + split_files
-    (args.output / 'ANDROID-SHA256SUMS.txt').write_text(''.join(f'{sha256(f)}  {f.name}\n' for f in files), encoding='utf-8')
+        path = args.output / f'{package_prefix}-{arch}.apk'
+        shutil.copyfile(file, path)
+        split_files.append((path, apk_abis))
+    files = [apk_path]
+    if not args.verify_only:
+        manifest_apks = [
+            {'name': path.name, 'abis': apk_abis, 'size': path.stat().st_size, 'sha256': sha256(path)}
+            for path, apk_abis in [*reversed(split_files), (apk_path, abis)]
+        ]
+        manifest = {'formatVersion': 1, 'packageName': 'io.github.hik4.todorbit',
+                    'versionName': args.version, 'versionCode': args.version_code,
+                    'minSdk': 26, 'apks': manifest_apks}
+        manifest_path = args.output / f'Todorbit-{args.version}-android-update.json'
+        manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+        notes_path = args.output / 'ANDROID-RELEASE-NOTES.md'
+        shutil.copyfile(args.notes, notes_path)
+        files.extend((manifest_path, notes_path))
+    files.extend(path for path, _ in split_files)
+    (args.output / f'{checksum_prefix}-SHA256SUMS.txt').write_text(
+        ''.join(f'{sha256(f)}  {f.name}\n' for f in files), encoding='utf-8',
+    )
     if args.aab:
-        bundle_path = args.output / aab_name
-        (args.output / 'ANDROID-PLAY-SHA256SUMS.txt').write_text(
+        bundle_path = args.output / f'{package_prefix}-play.aab'
+        shutil.copyfile(args.aab, bundle_path)
+        (args.output / f'{checksum_prefix}-PLAY-SHA256SUMS.txt').write_text(
             f'{sha256(bundle_path)}  {bundle_path.name}\n', encoding='utf-8',
         )
-    print(f'Prepared verified, unpublished Android {args.version} ({args.version_code}) in {args.output}')
+    purpose = 'signing verification for' if args.verify_only else 'verified, unpublished'
+    print(f'Prepared {purpose} Android {args.version} ({args.version_code}) in {args.output}')
 
 
 if __name__ == '__main__':

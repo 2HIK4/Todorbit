@@ -54,8 +54,9 @@ on a real 16 KiB-page environment remain release acceptance gates.
 
 The **Prepare signed Android candidate (no publication)** workflow is manual,
 read-only for repository contents, and gated on Android CI/integration plus the
-existing Windows CI. Configure protected environment **android-signing**, with
-branch protection and required reviewers, then add:
+existing Windows CI. Dispatch on `feature/todorbit-beta27-refinement`.
+The default branch exposes the dispatch entry and rejects execution.
+The protected **android-signing** environment uses these settings.
 
 | Kind | Name | Value |
 | --- | --- | --- |
@@ -66,16 +67,28 @@ branch protection and required reviewers, then add:
 | Environment variable | `ANDROID_SIGNING_CERT_SHA256` | Expected production certificate fingerprint |
 
 Encode locally and paste directly into the protected secret; do not print it in
-logs or commit a file. Workflow materializes credentials under runner temp and
-ignored `android/key.properties`, then removes both even after failure. Use only
-trusted refs for the environment; repository code with signing access is trusted.
+logs or commit a file. The workflow removes its temporary keystore and
+`android/key.properties` even after a preceding failure. It checks both paths
+and fails if either remains. Attestation and upload require successful cleanup.
+Use trusted refs for the environment.
 
-Before dispatch, update `pubspec.yaml` and all existing Windows/native version
-counterparts according to [Release](RELEASE.md). Android version codes must
-increase across **all** stable and pre-release releases. Never use an ABI offset
-code for a universal APK. The preparation tool reads official published Android
-metadata and fails on non-increasing codes or unavailable validation responses.
-No Android metadata on existing Windows releases is expected before first launch.
+For a publication candidate, dispatch with `verify_only=false` (the default)
+after updating `pubspec.yaml` and the Windows/native version counterparts
+according to [Release](RELEASE.md). Android version codes must increase across
+**all** stable and pre-release releases. Keep a common code across APK ABIs.
+The preparation tool reads official published Android metadata and fails on
+non-increasing codes or unavailable validation responses.
+
+For a signing check at the existing version, dispatch on Experimental with
+`verify_only=true`. This mode requires a version code at or below the published floor and runs the
+same package, signer, notices and alignment checks. Its
+`Todorbit-Android-signing-verification-only` artifact uses `-verification-`
+package names and `ANDROID-VERIFICATION-*` checksums under
+`release/android-verification`. Publication uses its own
+`release/android-candidate` directory and requires the normal artifact's updater
+manifest and publication notes. Both modes require an empty output directory.
+Follow the [owner approval policy](CODEX_WORKFLOW.md#owner-action-and-usage-preservation-policy)
+if GitHub pauses the run.
 
 Tracked Markdown [beta 2 notes](ANDROID_BETA_2_RELEASE_NOTES.md) are used as the
 default, with an optional tracked path input. The preparation script validates
@@ -95,21 +108,45 @@ The preparation check also verifies the exact project third-party notice inside 
 
 ### Protected environment status (`android-signing`)
 
-- **Confirmed present**: `github-pages` environment; repository secret `GOOGLE_DRIVE_RELEASE_CONFIG`.
-- **Confirmed missing (owner action required before dispatching `.github/workflows/android-release.yml`)**: GitHub environment `android-signing` restricted to `feature/todorbit-beta27-refinement` (or explicit release tags), secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`, and environment variable `ANDROID_SIGNING_CERT_SHA256` = `00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`. Verify `ANDROID_SIGNING_CERT_SHA256` against the prior published APK before triggering a signed candidate run, and never print or commit secret values.
+The owner configured all four secrets and the certificate variable on
+`android-signing`. The environment accepts only
+`feature/todorbit-beta27-refinement`, requires approval from `2HIK4`, allows
+self-review and disables administrator bypass. The owner approved the
+[signing verification run](https://github.com/2HIK4/Todorbit/actions/runs/46272052758).
+Compare the public certificate fingerprint with the signer extracted from the
+previously published APK using `apksigner`.
 
 These are unpublished Actions artifacts retained 14 days; artifact access follows
 the repository's Actions permissions and is not made private by environment
 reviewers. No job creates a GitHub
-release/tag, uploads to Play or publishes packages. After separate owner approval,
-upload the complete Android APK/metadata/checksum set to the matching stable or
-pre-release GitHub tag; verify GitHub reports SHA-256 asset digests and the public
-updater sees the correct channel. The AAB belongs to Play's separate approved
-release process, not GitHub APK installation.
+release/tag, uploads to Play or publishes packages. For separate, explicitly
+approved publication, require the normal preparation receipt with
+`verify_only=false` and a code above the current published floor. Stage its
+APK, updater manifest and checksum set against the matching tag. Verify GitHub
+asset digests and updater discovery for the correct channel. The AAB follows
+Play's separate approved release process.
 For a GitHub-only local candidate, the same preparation helper accepts explicit
 `--apk-only` in place of `--aab`. All APK/signature/alignment/monotonic-version,
 metadata and checksum gates remain. Its normal default still requires a fully
 verified AAB; a supplied AAB cannot be silently skipped with `--apk-only`.
+
+## Verify downloaded signing evidence
+
+Use the [signing verification receipt](ANDROID_SIGNING_VERIFICATION_2026_11_29.md)
+for the first protected run. Download the candidate from the matching GitHub
+Actions run. Compare file SHA-256 digests with both checksum manifests and the
+update manifest when present. Run `dev package Android -RequireArtifacts` on
+the downloaded APKs in an isolated worktree and use
+`tools/prepare-android-release.py` for package identity, signer, notices, and
+Play bundle checks. Use the certificate from the verified prior published APK.
+
+Use `gh attestation verify` on the APKs, attested JSON files, and APK checksum
+manifest. Bind verification to `--repo 2HIK4/Todorbit`,
+`--signer-workflow 2HIK4/Todorbit/.github/workflows/android-release.yml`,
+`--source-ref refs/heads/feature/todorbit-beta27-refinement`, and the
+`--source-digest` of the run. Check the attestation invocation against the
+expected run and attempt. Verify the Play AAB separately with its checksum,
+JAR signature and bundle validation.
 
 ## Debug-to-production migration
 
