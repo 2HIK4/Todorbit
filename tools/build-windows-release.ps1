@@ -1,4 +1,9 @@
-param([string]$GoogleDriveConfigPath = '', [switch]$PrivateDriveTest, [switch]$SmartImport)
+param(
+  [string]$GoogleDriveConfigPath = '',
+  [switch]$PrivateDriveTest,
+  [switch]$SmartImport,
+  [switch]$AllowDisabledDrive
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -10,6 +15,9 @@ if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notma
 . (Join-Path $PSScriptRoot 'windows-crt.ps1')
 $configPath = Resolve-GoogleDriveReleaseConfigPath $GoogleDriveConfigPath $repo
 $config = Read-GoogleDriveReleaseConfig $configPath
+if (-not $PrivateDriveTest -and -not $AllowDisabledDrive -and -not $config.GOOGLE_DRIVE_ENABLED) {
+  throw 'A production build requires enabled Drive configuration. Use -AllowDisabledDrive for verification-only artifacts.'
+}
 $previousPrivateBuildEnvironment = $env:TODORBIT_PRIVATE_DRIVE_TEST_BUILD
 $env:TODORBIT_PRIVATE_DRIVE_TEST_BUILD = if ($PrivateDriveTest) { '1' } else { $null }
 Push-Location $repo
@@ -29,7 +37,7 @@ try {
     aotSha256 = (Get-FileHash -LiteralPath (Join-Path $bundle 'data\app.so') -Algorithm SHA256).Hash
     mainSha256 = (Get-FileHash -LiteralPath (Join-Path $bundle 'Todorbit.exe') -Algorithm SHA256).Hash
   } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $bundle 'data\todorbit-build.json') -Encoding UTF8
-  Assert-GoogleDriveReleaseBundle $bundle $repo $configPath
+  Assert-GoogleDriveReleaseBundle $bundle $repo $configPath -AllowDisabledDrive:$AllowDisabledDrive
 } finally {
   Pop-Location
   $env:TODORBIT_PRIVATE_DRIVE_TEST_BUILD = $previousPrivateBuildEnvironment

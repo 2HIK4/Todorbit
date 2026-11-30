@@ -15,8 +15,12 @@ import 'package:path/path.dart' as path;
 import '../tools/smart_import/fixtures.dart';
 
 void main() {
-  for (final count in [25, 100, 250, 500, 1000, 5000]) {
-    test('course benchmark $count rows', () async {
+  for (final (count, sample) in [
+    for (final count in [25, 100, 250])
+      for (var sample = 1; sample <= 3; sample++) (count, sample),
+    for (final count in [500, 1000, 5000]) (count, 1),
+  ]) {
+    test('course benchmark $count rows sample $sample', () async {
       const seed = 42;
       final fixture = courseFixture(items: count, seed: seed);
       final root = await Directory.systemTemp.createTemp(
@@ -103,6 +107,11 @@ void main() {
           'redoAndPersist',
           () => controller.redo(undone.draft!.revision),
         );
+        final recovered = await measureAsync(
+          'recoverDraft',
+          controller.recover,
+        );
+        expect(recovered.draft?.revision, redone.draft!.revision);
         final reviewed = await measureAsync(
           'databaseReview',
           () => controller.review(redone.draft!.revision),
@@ -124,6 +133,7 @@ void main() {
           'hash': sha256.convert(bytes).toString(),
           'items': count,
           'seed': seed,
+          'sample': sample,
           'fixtureBytes': bytes.length,
           'outcome': fixture.outcome,
           'microseconds': measurements,

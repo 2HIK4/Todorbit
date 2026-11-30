@@ -14,6 +14,8 @@ import 'package:life_manager/data/cloud/sync_batch_codec.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/sync_exchange_models.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/smart_import/import_document.dart';
+import 'package:life_manager/domain/smart_import/todorbit_v1.dart';
 import 'package:life_manager/domain/alarms.dart';
 import 'package:life_manager/domain/recurrence.dart';
 import 'package:life_manager/domain/task_resources.dart';
@@ -23,6 +25,7 @@ import 'package:life_manager/data/cloud/sync_engine.dart';
 import 'package:life_manager/data/cloud/google_drive_auth.dart';
 import 'package:life_manager/data/cloud/sync_pairing_service.dart';
 
+import '../tools/smart_import/fixtures.dart';
 import 'cloud/cloud_test_fakes.dart';
 import 'support/mock_sync_drive.dart';
 
@@ -160,6 +163,85 @@ void main() {
     await right.close();
     await root.delete(recursive: true);
   });
+
+  for (final standard in [true, false]) {
+    test(
+      'Smart Import travels over wire 29 (${standard ? 'Standard' : 'Private'})',
+      () async {
+        if (standard) key = SyncWorkspaceKey.standard();
+        await seed();
+        final unrelated = (await receiver.tasks()).single;
+        final content = ImportContent(
+          decodeTodorbit(courseFixture(items: 25, seed: 42).bytes),
+        );
+        const draftId = 'course-wire29';
+        final review = await sender.reviewImport(content);
+        expect(review.canApply, isTrue);
+        expect(review.capturesSync, isTrue);
+        final applied = await sender.commitConfirmedImport(
+          draftId,
+          review.digest,
+          content,
+        );
+        expect(applied.receipt.created, hasLength(25));
+        expect(
+          (await sender.commitConfirmedImport(
+            draftId,
+            review.digest,
+            content,
+          )).replayed,
+          isTrue,
+        );
+        final batches = await exchange();
+        expect(batches, isNotEmpty);
+        for (final batch in batches) {
+          final decoded = await SyncBatchCodec().decrypt(
+            batch.bytes,
+            key,
+            workspace: a.workspace,
+            account: a.account,
+            expectedSchema: 29,
+          );
+          expect(decoded.schema, 29);
+          expect(
+            decoded.operations.map((op) => op.entity),
+            isNot(contains('smart_import_receipts')),
+          );
+        }
+        final result = await apply();
+        expect(result.state, SyncApplyState.applied, reason: result.reason);
+        expect((await apply()).state, SyncApplyState.idle);
+        expect(await exchange(), isEmpty);
+
+        final tasks = await receiver.tasks();
+        final oldTask = tasks.singleWhere((task) => task.id == unrelated.id);
+        expect(oldTask.title, unrelated.title);
+        final lecture = applied.receipt.created['section_1_lesson_1']!.id;
+        expect(
+          tasks.singleWhere((task) => task.id == lecture).status,
+          TaskStatus.completed,
+        );
+        expect(
+          (await receiver.taskParents())[lecture],
+          applied.receipt.created['section_1']!.id,
+        );
+        expect(
+          (await receiver.checklistItems()).map((item) => item.id),
+          unorderedEquals(
+            (await sender.checklistItems()).map((item) => item.id),
+          ),
+        );
+        expect(
+          (await receiver.sessions()).map((session) => session.id),
+          unorderedEquals(
+            (await sender.sessions()).map((session) => session.id),
+          ),
+        );
+        expect(await receiver.readImportReceipt(draftId), isNull);
+        expect(AppDatabase.syncRecordSchemaVersion, 29);
+      },
+    );
+  }
 
   test('calendar series migration exchanges overlapping exception and alarm keys atomically', () async {
     final e = await sender.addEvent(

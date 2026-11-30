@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
 import 'package:life_manager/app/privacy_manager.dart';
@@ -64,6 +65,14 @@ void main() {
                   'startsAt': start.toUtc().toIso8601String(),
                   'endsAt': end.toUtc().toIso8601String(),
                 }),
+                if (small) ...[
+                  ImportRow(ImportKind.task, 'reading', {
+                    'title': 'Independent reading',
+                  }),
+                  ImportRow(ImportKind.task, 'practice', {
+                    'title': 'Practice exercises',
+                  }),
+                ],
               ],
             ),
           );
@@ -145,12 +154,28 @@ void main() {
           addTearDown(tester.view.resetViewInsets);
           tester.view.viewInsets = const FakeViewPadding(bottom: 260);
           await tester.pumpAndSettle();
-          expect(find.text('Search unscheduled tasks'), findsOneWidget);
+          final searchLabel = find.text('Search tasks');
+          expect(searchLabel, findsOneWidget);
+          final label = tester.renderObject<RenderParagraph>(searchLabel);
+          expect(
+            label.didExceedMaxLines,
+            isFalse,
+            reason: 'The search label must fit with the simulated keyboard and enlarged text.',
+          );
+          expect(find.text('Independent reading'), findsOneWidget);
+          expect(find.text('Practice exercises'), findsOneWidget);
           await captureReview(tester, 'smart-import-$viewport-unscheduled-ime');
+          final searchField = find.ancestor(
+            of: searchLabel,
+            matching: find.byType(TextField),
+          );
+          await tester.enterText(searchField, 'READING');
+          await tester.pumpAndSettle();
+          expect(find.text('Independent reading'), findsOneWidget);
+          expect(find.text('Practice exercises'), findsNothing);
           expect(tester.takeException(), isNull);
           tester.view.resetViewInsets();
-          Navigator.of(tester.element(find.text('Search unscheduled tasks')))
-              .pop();
+          Navigator.of(tester.element(searchLabel)).pop();
           await tester.pumpAndSettle();
         }
         if (small) {
@@ -192,7 +217,7 @@ void main() {
         expect(find.text('Open test preview'), findsOneWidget);
         expect(find.text('Preview class'), findsNothing);
         expect(find.text(title), findsNothing);
-        expect(app.smartImport!.current.plan!.rows.single.id, 'lesson');
+        expect(app.smartImport!.current.plan!.rows.first.id, 'lesson');
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

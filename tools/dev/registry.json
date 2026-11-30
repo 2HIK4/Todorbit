@@ -1,6 +1,6 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-30T14:54:45.3025925+03:00",
+    "GeneratedAt":  "2026-11-30T15:11:05.0417030+03:00",
     "TotalTests":  249,
     "Metrics":  {
                     "TotalExecutableSuites":  246,
@@ -9,7 +9,7 @@
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  22,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1362
+                    "EstimatedIndividualTestCases":  1365
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -3044,6 +3044,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/sync_apply_repository_test.dart",
                       "Tier":  "Level2_Critical",
                       "Features":  [
+                                       "smart-import-sync",
                                        "sync"
                                    ],
                       "Platforms":  [

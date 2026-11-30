@@ -68,7 +68,7 @@ class _Files extends SmartImportFiles {
 
 void main() {
   testWidgets(
-    'revoked intake stays isolated and a new external file opens a draft',
+    'revoked and malformed intake preserve authorization and draft replacement requires confirmation',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final (root, database, privacy, app) = (await tester.runAsync(() async {
@@ -154,6 +154,73 @@ void main() {
         await tester.pump();
       });
       expect(files.acknowledgements, 2);
+      final original = app.smartImport!.current.draft!;
+
+      Future<void> deliverAndWait(Uint8List input, Finder visible) async {
+        await tester.runAsync(() async {
+          files.next = input;
+          await files.deliver!(const MethodCall('available'));
+          for (var attempt = 0; attempt < 32; attempt++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            if (visible.evaluate().isNotEmpty &&
+                find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+              break;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+          }
+        });
+        expect(visible, findsOneWidget);
+      }
+
+      final malformed = Uint8List.fromList('{'.codeUnits);
+      await deliverAndWait(
+        malformed,
+        find.textContaining('The JSON is incomplete'),
+      );
+      expect(files.acknowledgements, 3);
+      final recovered = await tester.runAsync(app.smartImport!.recover);
+      expect(recovered!.draft!.id, original.id);
+      expect(recovered.draft!.revision, original.revision);
+      expect(find.text('Start new draft'), findsNothing);
+
+      final incoming = await tester.runAsync(
+        File('docs/import-protocol/examples/checklists.todorbit').readAsBytes,
+      );
+      await deliverAndWait(incoming!, find.text('Keep this draft'));
+      expect(app.smartImport!.current.draft!.id, original.id);
+      await tester.tap(find.text('Start new draft'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this draft?'), findsOneWidget);
+      expect(app.smartImport!.current.draft!.id, original.id);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.smartImport!.current.draft!.id, original.id);
+      expect(find.text('Read chapter one'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Start new draft'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Discard and start new'));
+        for (var attempt = 0; attempt < 32; attempt++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (find.text('Field notes practice').evaluate().isNotEmpty &&
+              find.byType(LinearProgressIndicator).evaluate().isEmpty) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }
+      });
+      expect(find.text('Field notes practice'), findsOneWidget);
+      final replacement = await tester.runAsync(app.smartImport!.recover);
+      expect(replacement!.draft!.id, isNot(original.id));
+      expect(replacement.draft!.content.document.title, 'Field notes practice');
+      expect(await tester.runAsync(app.repository.tasks), isEmpty);
+      expect(await tester.runAsync(app.repository.events), isEmpty);
+      expect(
+        await tester.runAsync(
+          () => app.repository.readImportReceipt(original.id),
+        ),
+        isNull,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

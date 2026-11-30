@@ -23,6 +23,7 @@ class AppDatabase extends GeneratedDatabase {
   static const compatibleSyncHistorySchemas = {26, 27, 28, 29, 30};
   bool _syncGroupingReady = false;
   final Object _syncGroupZone = Object();
+  final Object _syncSnapshotZone = Object();
 
   Future<T> _syncWrite<T>(Future<T> Function() action) async {
     if (Zone.current[_syncGroupZone] == true) return action();
@@ -73,13 +74,40 @@ class AppDatabase extends GeneratedDatabase {
   Future<T> transaction<T>(
     Future<T> Function() action, {
     bool requireNew = false,
+  }) => _writeTransaction(action, requireNew: requireNew);
+
+  /// Checks authorization after Sync bookkeeping, before handing the outer
+  /// write to Drift to commit.
+  Future<T> transactionWithCommitGuard<T>(
+    Future<T> Function() action,
+    void Function()? beforeCommit,
+  ) async {
+    if (beforeCommit == null) return transaction(action);
+    if (Zone.current[_syncGroupZone] == true ||
+        Zone.current[_syncSnapshotZone] == true) {
+      throw StateError('A commit guard requires the outer transaction.');
+    }
+    return _writeTransaction(action, beforeCommit: beforeCommit);
+  }
+
+  Future<T> _writeTransaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+    void Function()? beforeCommit,
   }) async {
     if (Zone.current[_syncGroupZone] == true) {
       return super.transaction(action, requireNew: requireNew);
     }
+    final runWithoutGroup = beforeCommit == null
+        ? action
+        : () async {
+            final result = await action();
+            beforeCommit();
+            return result;
+          };
     if (!_syncGroupingReady) await customSelect('SELECT 1').get();
     if (!_syncGroupingReady) {
-      return super.transaction(action, requireNew: requireNew);
+      return super.transaction(runWithoutGroup, requireNew: requireNew);
     }
     return super.transaction(
       () => runZoned(() async {
@@ -91,7 +119,7 @@ class AppDatabase extends GeneratedDatabase {
         final context = await customSelect(
           'SELECT capture_enabled,mutation_group FROM sync_capture_context WHERE id=1',
         ).getSingle();
-        if (context.read<int>('capture_enabled') == 0) return action();
+        if (context.read<int>('capture_enabled') == 0) return runWithoutGroup();
         if (context.readNullable<String>('mutation_group') != null) {
           throw StateError(
             'An unfinished sync mutation group needs recovery. Preserve this profile and its queue.',
@@ -110,6 +138,7 @@ class AppDatabase extends GeneratedDatabase {
         await super.customStatement(
           'UPDATE sync_capture_context SET mutation_group=NULL WHERE id=1',
         );
+        beforeCommit?.call();
         return result;
       }, zoneValues: {_syncGroupZone: true}),
       requireNew: requireNew,
@@ -119,7 +148,9 @@ class AppDatabase extends GeneratedDatabase {
   /// A consistent read without opening a captured mutation group or waking the
   /// sync file watcher with writes to its own bookkeeping.
   Future<T> readSyncSnapshot<T>(Future<T> Function() action) =>
-      super.transaction(action);
+      super.transaction(
+        () => runZoned(action, zoneValues: {_syncSnapshotZone: true}),
+      );
 
   /// Resolve the database within a selected per-user data root. This also lets
   /// disposable profile tests exercise the same path as a packaged build.

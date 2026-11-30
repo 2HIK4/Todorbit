@@ -561,7 +561,7 @@ extension SmartImportRepository on LifeRepository {
         !RegExp(r'^[0-9a-f]{64}$').hasMatch(reviewedDigest)) {
       throw const ImportApplyRejected('confirm.invalid_identity');
     }
-    return db.transaction(() async {
+    return db.transactionWithCommitGuard(() async {
       requireAccess?.call();
       final prior = await readImportReceipt(draftId);
       if (prior != null) {
@@ -598,7 +598,6 @@ extension SmartImportRepository on LifeRepository {
           }),
         ],
       );
-      requireAccess?.call();
       return (
         receipt: ImportCommitReceipt(
           draftId: draftId,
@@ -608,7 +607,7 @@ extension SmartImportRepository on LifeRepository {
         ),
         replayed: false,
       );
-    });
+    }, requireAccess);
   }
 
   Future<Map<String, ImportCreatedRecord>> _createImportedRows(

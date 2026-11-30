@@ -803,9 +803,7 @@ class _UnscheduledState extends State<_Unscheduled> {
                 ),
                 const SizedBox(height: AppSpacing.gap),
                 TextField(
-                  decoration: const InputDecoration(
-                    labelText: 'Search unscheduled tasks',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Search tasks'),
                   onChanged: (value) =>
                       setState(() => search = value.trim().toLowerCase()),
                 ),

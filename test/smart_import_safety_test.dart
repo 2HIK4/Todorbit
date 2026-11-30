@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/isolate.dart';
+import 'package:drift/native.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/smart_import/smart_import_controller.dart';
@@ -17,6 +21,28 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 import '../tools/smart_import/fixtures.dart';
 import 'support/sqlite_snapshot.dart';
 
+class _SyncFinalizationBarrier extends QueryInterceptor {
+  final reached = Completer<void>();
+  final proceed = Completer<void>();
+  bool armed = false;
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    await super.runCustom(executor, statement, args);
+    if (armed &&
+        statement ==
+            'UPDATE sync_capture_context SET mutation_group=NULL WHERE id=1') {
+      armed = false;
+      reached.complete();
+      await proceed.future;
+    }
+  }
+}
+
 void main() {
   late File file;
   late AppDatabase db;
@@ -32,7 +58,7 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     file = File(path.join(root.path, 'workspace.sqlite'));
     db = await AppDatabase.open(file);
-    addTearDown(db.close);
+    addTearDown(() => db.close());
     repository = LifeRepository(db);
     backup = BackupService(file);
     refreshes = 0;
@@ -155,6 +181,67 @@ void main() {
       },
     );
   }
+
+  test('a guarded Apply refuses a nested Sync snapshot transaction', () async {
+    final draft = (await controller.create(document)).draft!;
+    final before = snapshotDatabase(file);
+    final review = await repository.reviewImport(draft.content);
+    await expectLater(
+      db.readSyncSnapshot(
+        () => repository.commitConfirmedImport(
+          draft.id,
+          review.digest,
+          draft.content,
+          requireAccess: () {},
+        ),
+      ),
+      throwsStateError,
+    );
+    expect(snapshotDatabase(file), before);
+  });
+
+  test('revocation during Sync finalization rolls back Apply', () async {
+    await activateCapture();
+    final draft = (await controller.create(document)).draft!;
+    final barrier = _SyncFinalizationBarrier();
+    await db.close();
+    db = AppDatabase(
+      NativeDatabase.createInBackground(file).interceptWith(barrier),
+    );
+    final guardedRepo = LifeRepository(db);
+    final plan = await guardedRepo.reviewImport(draft.content);
+    expect(plan.capturesSync, isTrue);
+    final baseline = snapshotDatabase(file);
+    var allowed = true;
+    barrier.armed = true;
+    final commit = guardedRepo.commitConfirmedImport(
+      draft.id,
+      plan.digest,
+      draft.content,
+      requireAccess: () {
+        if (!allowed) throw const ImportApplyRejected('draft.access_revoked');
+      },
+    );
+    final rejected = expectLater(
+      commit,
+      throwsA(
+        isA<ImportApplyRejected>().having(
+          (error) => error.code,
+          'code',
+          'draft.access_revoked',
+        ),
+      ),
+    );
+    try {
+      await barrier.reached.future.timeout(const Duration(seconds: 10));
+      allowed = false;
+    } finally {
+      barrier.proceed.complete();
+    }
+    await rejected;
+    expect(snapshotDatabase(file), baseline);
+    expect(await guardedRepo.readImportReceipt(draft.id), isNull);
+  });
 
   test('review distinguishes imported overlaps from blockers', () async {
     final mixed = decodeTodorbit(importCorpus(42)['mixed']!.bytes);
