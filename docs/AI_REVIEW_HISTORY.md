@@ -1,5 +1,13 @@
 # Independent AI review history
 
+## Smart Import Phase 5B review status (2026-11-30)
+
+Scoped self-review covered the TDAT consent selector and process boundary,
+disposable copies for prior binary refusal and rollback, and the guest
+package hash and registry checks. The previous independent production-code
+review remains in scope for unchanged production code. Guest execution and
+the integrated release review remain open. See the [handover](SMART_IMPORT_PHASE5B.md).
+
 ## Smart Import Phase 5 (2026-11-30)
 
 Independent review found a revocation window while the transaction awaited

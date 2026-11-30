@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-11-30 Windows packaged consent evidence
+
+Bind the accessibility query to the launched process's Flutter view.
+Use the named MSAA button action and check schema and data before and
+after consent. Prove rollback with a separate restored copy, preserving
+the migrated profile for the older binary's rejection check.
+
 ## 2026-11-30 Smart Import authorization at commit handoff
 
 Keep the initial and in-transaction access checks, then recheck foreground

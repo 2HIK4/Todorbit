@@ -25,7 +25,7 @@ steps outstanding. Platform commands report blocked prerequisites separately.
 | UI | `./dev verify feature smart-import-ui` and `./dev screenshot smart-import -Json` | Offscreen Flutter preview on wide/light and 320 dp/dark/150% configurations. The capture command saves a receipt and fresh PNG/JSON pairs under `.buildlog/lab/screenshots/` with a bounded log. |
 | Windows host | `./dev verify feature smart-import-windows` | Dart ingestion, Unicode/space paths and wrong/missing extension handling. |
 | Windows native | `./dev runtime windows all -Scenario smart-import -ApplicationBinary <path-to-Todorbit.exe>` | Hash-checked enabled Release bundle staged under this worktree's `build` or `.buildlog`. Uses separate Roaming and Local paths, asserts a validated draft slot and SQLite no-Apply invariants. Use `cold` or `warm` to rerun a single case, or `restart` to verify forced exit and persisted draft state across a relaunch. |
-| Windows portable upgrade | `./dev runtime windows upgrade -Scenario smart-import -ApplicationBinary <extracted-candidate-exe> -PreviousPortable <published-zip> -PreviousSha256 <published-hash>` | Both archives staged in this checkout. Opens a fresh schema-29 profile with the previous portable, seeds representative data and launches the new portable in the same scratch location. Requires the upgrade button to be exposed to Windows UI Automation. Checks planner rows, Sync metadata, the receipt index and the Before upgrade backup. |
+| Windows portable upgrade | `./dev runtime windows upgrade -Scenario smart-import -ApplicationBinary <extracted-candidate-exe> -PreviousPortable <published-zip> -PreviousSha256 <published-hash>` | Uses a fresh schema-29 profile and targets the launched process's Flutter child window through MSAA. Confirms the exact consent button, retained planner/Sync data, receipt index, backup, older binary refusal and restored-copy startup. |
 | Android host | `./dev verify feature smart-import-android` | Android byte handoff, manifest/flag and foreground Flutter intake boundaries. |
 | Android native | `./dev runtime android all -Scenario smart-import -Device emulator-N -CandidateApk <file> -CandidateSha256 <hash> -FixtureApk <file> -FixtureSha256 <hash>` | Disposable, empty 16 KiB emulator and matching debug/test APKs. Requires SDK platform-tools and build-tools. Checks visible production preview after vendor-MIME cold/warm delivery and generic Share. Use `cold-view`, `warm-view` or `generic-share` to rerun one case. |
 | Performance | `./dev verify feature smart-import-performance` | JSON timing rows in the Flutter step log. Host measurement with safe rejection at 500, 1,000 and 5,000 rows. |
@@ -85,7 +85,7 @@ test bypass for 250-row drafts.
 | Draft isolation and recovery | Disposable profiles, full SQLite snapshots, existing controller and draft store | **Automatically supported** for the covered draft edits, recovery, corruption, discard and checkpoint authorization. **Partial** for backup/process termination sequencing and OS notifications/widgets. |
 | Atomic Apply and App Lock | Existing repository transaction, SQL trigger failures and access callbacks | **Automatically supported** for staged rollback and concurrent repository confirmation. Existing controller tests cover discard and restore uncertainty. **Partial** for foreground concurrent dialogs, delayed profile replacement and process kills at specific transaction stages. |
 | List and Calendar | Production widget tree and existing TDAT screenshot harness | **Partial** for shared draft edits, compact touch layout, wide Calendar, lock and editor. Full hierarchy, bulk edit, checklist reorder, date drops, snapping, pointer drag/resize/cancel and focus traversal need additional evidence. |
-| Windows file ingestion | New bounded launcher, existing Release build and installer tooling | **Environment-dependent** cold/warm argv and portable bundle profile route. **Owner-dependent** Explorer, registry, uninstall, file picker, upgrade and physical pointer cases in a disposable Windows environment. |
+| Windows file ingestion | Bounded launcher, portable migration and Sandbox packaging | **Runtime** for cold/warm argv, portable upgrade and rollback. **Guest** for installer association, Explorer and uninstall. Native Calendar pointer checks can use the isolated portable on the host. |
 | Android file ingestion | Test-APK-only fixture sender and provider, existing SDK and emulator | **Environment-dependent** vendor MIME cold/warm and generic Share with real content URI grants. **Partial** for provider revocation, process recreation, picker and OS lease recovery. **Owner-dependent** OEM/provider interoperability. |
 | Visual and accessibility | Existing Flutter capture helper, semantics queries and PNG/JSON lab evidence | **Partial** for List, Calendar, editor and keyboard insets. Mode-specific Day/Week/Month, custom palettes, keyboard focus, native assistive technology and visual acceptance remain open. |
 | Scalability | Exact generator boundaries and serial host benchmark | **Automatically supported** for host timing and rejection. **Pending automation** for isolated UI and raster traces, native responsiveness and per-fixture memory. |
@@ -106,6 +106,14 @@ filters two proposed tasks with the simulated keyboard visible. Native IME
 and TalkBack acceptance remain separate.
 
 ## Preparation and sequence for the verification phase
+
+See the [Phase 5B handover](SMART_IMPORT_PHASE5B.md) for the staged artifacts,
+current receipts, and exact Windows, Android and pairing resume procedures.
+Windows UI Automation returned only the Flutter child. When verifying a
+packaged dialog, bind the MSAA query to the exact launched HWND and PID
+before invoking the named button. Validate saved state separately from the
+accessibility action. Measure actual Android page size and start with an
+empty disposable target before installing either test APK.
 
 1. Run `./dev doctor`, check the branch/commit and run the Quick plan.
    Execute Quick, schema, data safety, migration and Sync. Review failed

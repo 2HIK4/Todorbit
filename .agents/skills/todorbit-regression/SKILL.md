@@ -12,6 +12,13 @@ inputs, assert rendered text fits and exercise the action with enlarged text
 and a keyboard inset. For a guarded write, pause the last asynchronous
 bookkeeping step and check every affected table after revocation.
 
+If a packaged Flutter window exposes only its child window in UI Automation,
+use TDAT's PID/HWND-scoped MSAA selector. Check schema and seeded data before
+consent, then prove the backup by reopening a restored copy with the prior
+binary. Capture native pointer effects in the durable draft alongside the
+no-Apply check. A single-stroke drag and a rejected drop provide different
+evidence from a held segmented move and active pointer cancellation.
+
 Identify changed boundaries with `git diff` and a targeted `rg` search. Reuse nearby tests and the installed Dart/Flutter MCP analyzer, LSP, DTD, and runtime diagnostics when applicable. Run the smallest relevant test set while editing, then widen only for shared behavior or an unresolved failure. Do not claim a test covers a physical Windows interaction it did not perform.
 
 For redesigns, apply the [design system rollout checks](../../../docs/UI_DESIGN_SYSTEM.md#rollout-and-checks). When a pane adapts to a resize, exercise a live edit draft across the breakpoint at regular and enlarged text. Verify the active field and save action remain reachable in the narrow layout. When a palette or preference changes, check applicable contrast, existing data compatibility and a save/reopen round trip.

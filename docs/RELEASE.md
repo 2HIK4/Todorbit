@@ -135,6 +135,8 @@ these passed from compilation, self-tests or a previous release.
 ## Build and install
 
 An opt-in Smart Import candidate adds the [native delivery and package gates](SMART_IMPORT_VERIFICATION.md#preparation-and-sequence-for-the-verification-phase).
+The [current Smart Import handover](SMART_IMPORT_PHASE5B.md) records the staged
+portable upgrade and the required guest, Android and Drive evidence.
 Keep the enabled and disabled artifact identities separate in the release ledger.
 Use `-AllowDisabledDrive` with an explicit disabled OAuth config only for local
 verification artifacts. Production bundle acceptance uses approved OAuth

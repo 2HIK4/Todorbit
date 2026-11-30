@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import Phase 5B (2026-11-30)
+
+Verified the staged Windows portable's native consent, migration, prior
+main and companion binary protection and restored-copy rollback. Recorded Week resize, Month
+date drop and Undo/Redo through native Windows input. Prepared an offline
+Sandbox payload and recorded Android, Drive and native runtime prerequisites
+in the [Phase 5B handover](SMART_IMPORT_PHASE5B.md).
+
 ## Smart Import Phase 5 (2026-11-30)
 
 Reproduced and corrected the compact search label and late App Lock window.

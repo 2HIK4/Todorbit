@@ -1,8 +1,9 @@
 
 # Smart Import Phase 5 release-readiness assessment
 
-**Release readiness: not ready.** Mandatory packaged upgrade, rollback,
-native interaction and live paired Sync evidence remains open. Verification
+**BLOCKED ON OWNER ACTION.** Phase 5B passed portable upgrade and rollback.
+The [Phase 5B handover](SMART_IMPORT_PHASE5B.md) tracks remaining release
+gates and exact resume procedures. Verification
 used the isolated Smart Import worktree and synthetic fixtures only. Local
 Experimental tracking and a direct remote reference check both identified
 `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` as the Experimental head. It
@@ -21,7 +22,7 @@ Sync wire schema 29 and the default-off feature gate were preserved.
 | Windows file delivery | PASS, host and portable cold/warm | The enabled Release portable handled a Unicode/space path and warm single-instance routing. Both produced a durable draft and empty planner/receipt state. Native runner cleanup passed. Explorer picker/drop, registry, uninstall and native pointer remain open. |
 | Android delivery and lifecycle | PASS, host and debug artifact inspection. Runtime BLOCKED | Both enabled debug and matching test APKs are staged, aligned and manifest-checked. ADB reported no connected device. URI delivery, App Lock timing, grant revocation, activity/process recreation and OEM provider behavior still need native evidence. |
 | Interruption | PASS, Windows portable restart and synthetic host | Forced exit preserved the editing checkpoint and zero planner writes. A newly visible portable window accepted routed activation and preserved the same draft identity. Full reopened-UI editing, kill-before-commit and kill-after-commit remain open. |
-| SQLite migration and rollback | PASS, host. Portable upgrade BLOCKED; installer and Android upgrades NOT RUN | Synthetic schema-29 to 30 data, receipt table/index, migration gate and first post-upgrade Apply/replay passed. The published portable created the actual schema-29 scratch profile. The new app requires consent, and the host automation did not expose its approval button. Packaged migration, companion schema protection and rollback remain mandatory. |
+| SQLite migration and rollback | PASS, host and staged portable. Installer and Android upgrades NOT RUN | Native consent, schema-29 backup, retained data, restored-copy rollback and older main and companion binary refusal passed in Phase 5B. Installer and Android signed upgrade remain open. |
 | Standard and Private Sync | PASS, synthetic; real pairing owner-dependent | Production codecs exchanged imported data between two local SQLite profiles. Checked wire schema 29, complete incoming group application, parent/checklist/session preservation, no replay duplication and local-only receipt. Real OAuth, existing remote protection and mixed-version packaged peers remain open. |
 | Feature gating | PASS, source, host and Windows enabled portable | The default-off compile and release configurations passed host checks. The enabled Windows Release portable exercised argv delivery. Disabled packaged behavior and installed associations remain open. |
 | Performance | PASS, host. Native Profile traces NOT RUN | Three disposable profiles per valid fixture. One rejection probe per oversized fixture. Measurements below. |
@@ -100,20 +101,21 @@ for the enabled configuration and remains uninstalled.
   and the rerun verified complete cleanup. Earlier test workers were
   stopped by their verified checkout path and parent PID. The first failed
   run's synthetic scratch at `.buildlog/smart-import-kx72chio/` was retained
-  after automated review blocked the combined stop and delete command.
+  after automated review blocked the combined stop and delete command. Phase
+  5B verified and removed that exact synthetic directory.
 - Windows forced restart receipt
   `.buildlog/verify/smart-import-windows-1c91da5830cb489692db42f6812a2f5a/result.json`.
   Run `./dev runtime windows restart -Scenario smart-import -ApplicationBinary <portable-exe>`.
   The matching Release bundle companion self-test passed in
-  `.buildlog/phase5/windows-companion.log`. Real schema-30 upgrade and
-  unsupported companion schema handling require separate evidence.
+  `.buildlog/phase5/windows-companion.log`. Phase 5B separately verified
+  companion schema protection with published and candidate portable builds.
 - Windows portable upgrade receipt
   `.buildlog/verify/smart-import-windows-2ffe0752339f4985998f6b8ad9af1600/result.json`.
   The runner verified the published ZIP digest, created the old profile,
   seeded planner rows, copied and rehashed the candidate, then blocked at
-  the migration approval button. `./dev runtime windows upgrade` is the
-  repeatable automated procedure. If the approval button remains
-  unavailable to UI Automation, use the manual isolated procedure below.
+  the migration approval button. Phase 5B resolved this via the Flutter
+  child window's MSAA tree. `./dev runtime windows upgrade` runs the
+  verified automated procedure.
   Both published Windows archives and their hash records are staged in
   `.buildlog/phase5/previous-v1.0.19-beta.30/`. The prior package is from the [published Beta 30 release](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30).
 

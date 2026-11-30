@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## Smart Import Phase 5B (2026-11-30)
+
+| Scope | Result and evidence |
+| --- | --- |
+| Published to candidate portable | PASS. Actual consent, schema 29→30, retained graph and Sync metadata, receipt index, compatible snapshot, prior binary refusal and restored-copy startup. The companion command also proved positive writes on supported schemas and byte preservation on refusal. Receipt `.buildlog/verify/smart-import-windows-9b109b0caee347deb425aaa7d3fed318/result.json`. |
+| Windows native pointer | PARTIAL. Staged enabled Release portable, Week end resize, Month date drop and Undo/Redo through SendInput. Verified durable draft checksums and zero pre-Apply writes. Timed move inconclusive, active cancellation and frame timing open. Receipt `.buildlog/phase5b-calendar-skashlkp/result.json`. |
+| TDAT and governance | PASS. Runtime self (14 tests), `.buildlog/verify/20261130-200823-1733/result.json`. Governance (13 tests and documentation checks), `.buildlog/verify/20261130-200647-8654/result.json`. Registry validated at 249 registered tests. |
+| Package preparation | PASS, offline Sandbox stage and both debug APK SHA-256 checks. Guest and Android runtime remain blocked. The [handover](SMART_IMPORT_PHASE5B.md) owns the staged paths, owner procedures and open release gates. |
+
 ## Smart Import Phase 5 (2026-11-30)
 
 Started from `080c6ff` in the isolated Smart Import worktree. Windows host

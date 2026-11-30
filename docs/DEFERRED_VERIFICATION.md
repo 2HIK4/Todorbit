@@ -1,12 +1,13 @@
 # Deferred Verification Backlog
 
-## Smart Import Phase 5 release gates (2026-11-30)
+## Smart Import Phase 5B release gates (2026-11-30)
 
-The [Phase 5 assessment](SMART_IMPORT_PHASE5.md) tracks exact host and
-artifact evidence, the corrected compact search label and the late App Lock
-transaction guard. Packaged previous-version migration and rollback, real
-paired Standard and Private Sync, and the native interaction and interruption
-cases listed there remain open before publication.
+The [Phase 5B handover](SMART_IMPORT_PHASE5B.md) closes staged Windows portable
+consent, upgrade, restored-copy rollback and prior main binary protection.
+Installed upgrade, Explorer and uninstall, Android 16 KiB and signed
+upgrade, paired Standard/Private Sync, the remaining native gesture and
+interruption cases, and native frame traces remain pre-publication gates.
+Regenerate affected evidence against the integrated candidate.
 
 ## Smart Import Phase 4 handover (2026-11-30)
 

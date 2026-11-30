@@ -233,51 +233,101 @@ def seed_previous_profile(file):
         """)
 
 
-def approve_migration(process):
-    # Find the migration button in this child's accessibility tree. UI
-    # Automation invokes the button without sending input to the foreground app.
+def observe_window(process, *labels, invoke=None):
+    window = wait_for(process, lambda: visible_window(process.pid), "the candidate window")
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     command = r"""
 $ErrorActionPreference='Stop'
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-$root=[System.Windows.Automation.AutomationElement]::RootElement
-$pidCondition=[System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
-    [int]$env:TDAT_MIGRATION_PID
-)
-$nameCondition=[System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::NameProperty,
-    'Back up and upgrade database'
-)
-$buttonCondition=[System.Windows.Automation.PropertyCondition]::new(
-    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-    [System.Windows.Automation.ControlType]::Button
-)
-$condition=[System.Windows.Automation.AndCondition]::new($nameCondition,$buttonCondition)
-$deadline=[DateTime]::UtcNow.AddSeconds(14)
+Add-Type -Path $env:TDAT_ACCESSIBILITY_SOURCE -ReferencedAssemblies Accessibility
+$hwnd=[IntPtr][long]$env:TDAT_MIGRATION_HWND
+$pidValue=[uint32]$env:TDAT_MIGRATION_PID
+$labels=ConvertFrom-Json $env:TDAT_ACCESSIBILITY_LABELS
+$deadline=[DateTime]::UtcNow.AddSeconds(10)
 while ([DateTime]::UtcNow -lt $deadline) {
-    $window=$root.FindFirst([System.Windows.Automation.TreeScope]::Children,$pidCondition)
-    if ($window) {
-        $button=$window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
-        if ($button -and $button.Current.IsEnabled) {
-            $invoke=$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $invoke.Invoke()
-            exit 0
-        }
-    }
+    $missing=@($labels | Where-Object {
+        -not [SmartImportWindowsAccessibility]::HasLabel($hwnd,$pidValue,$_)
+    })
+    if (!$missing.Count -and (!$env:TDAT_ACCESSIBILITY_BUTTON -or
+        [SmartImportWindowsAccessibility]::InvokeButton(
+            $hwnd,$pidValue,$env:TDAT_ACCESSIBILITY_BUTTON))) { exit 0 }
     Start-Sleep -Milliseconds 200
 }
+[SmartImportWindowsAccessibility]::Describe($hwnd,$pidValue)
 exit 2
 """
     result = subprocess.run(
         [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
-        env=dict(os.environ, TDAT_MIGRATION_PID=str(process.pid)),
-        stdin=subprocess.DEVNULL, capture_output=True, timeout=22, shell=False,
+        env=dict(os.environ, TDAT_MIGRATION_PID=str(process.pid), TDAT_MIGRATION_HWND=str(window),
+                 TDAT_ACCESSIBILITY_SOURCE=str(Path(__file__).with_name("WindowsAccessibility.cs")),
+                 TDAT_ACCESSIBILITY_LABELS=json.dumps(labels), TDAT_ACCESSIBILITY_BUTTON=invoke or ""),
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=18, shell=False,
+        text=True, errors="replace",
     )
     if result.returncode == 2:
-        raise Blocked("The migration approval button was unavailable to native accessibility automation.")
+        expected = ", ".join((*labels, *((invoke,) if invoke else ())))
+        found = " | ".join(result.stdout.strip().splitlines())[:850]
+        raise Blocked(f"Candidate controls unavailable: {expected}. Visible labels: {found or 'none'}.")
     if result.returncode:
-        raise RuntimeError("Windows accessibility automation failed while approving the test migration.")
+        evidence = " ".join(result.stderr.split())[:400]
+        raise RuntimeError(f"Candidate accessibility automation failed: {evidence}")
+
+
+def copy_database(source, destination):
+    destination.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as original:
+        with closing(sqlite3.connect(destination)) as restored:
+            original.backup(restored)
+            if restored.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                raise RuntimeError("The isolated database copy failed its integrity check.")
+
+
+def stored_theme(database):
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        return db.execute(
+            "SELECT value_json FROM portable_preferences WHERE key='theme'"
+        ).fetchone()
+
+
+def check_companion_schema(binary, env, database, accepted):
+    original_theme = stored_theme(database)
+    before = hash_file(database)
+    requested = "light" if original_theme == ('"dark"',) else "dark"
+    companion = binary.with_name("TodorbitWidget.exe")
+    result = subprocess.run(
+        [str(companion), "--widget-command", f"theme-{requested}"],
+        cwd=companion.parent, env=env, stdin=subprocess.DEVNULL,
+        capture_output=True, timeout=15, shell=False,
+    )
+    if result.returncode != (0 if accepted else 2):
+        raise RuntimeError(f"Companion returned unexpected exit code {result.returncode}.")
+    theme = stored_theme(database)
+    if accepted and theme != (json.dumps(requested),):
+        raise RuntimeError("The compatible companion did not persist the test theme.")
+    if not accepted:
+        if theme != original_theme:
+            raise RuntimeError("The prior companion persisted a theme in the rejected future schema.")
+        if hash_file(database) != before:
+            raise RuntimeError("The prior companion changed the rejected future database bytes.")
+
+
+def check_previous_binary(binary, root, upgraded, backup, before):
+    for label, source, expected in (("future", upgraded, 30), ("restored", backup, 29)):
+        roaming, local = root / label / "roaming", root / label / "local"
+        local.mkdir(parents=True)
+        restored = profile_path(binary, roaming) / "life_manager.sqlite"
+        copy_database(source, restored)
+        original_hash = hash_file(restored)
+        env = dict(os.environ, APPDATA=str(roaming), LOCALAPPDATA=str(local))
+        with launch(binary, env, []) as process:
+            if label == "future":
+                observe_window(process, "Retry opening Todorbit")
+            else:
+                observe_window(process, "New task")
+        if schema(restored) != expected or snapshot(restored) != before:
+            raise RuntimeError(f"The previous binary changed the {label} database.")
+        if label == "future" and hash_file(restored) != original_hash:
+            raise RuntimeError("The previous binary wrote to the rejected future schema.")
+        check_companion_schema(binary, env, restored, accepted=label == "restored")
 
 
 def portable_upgrade(binary, root, previous, expected_hashes):
@@ -312,7 +362,10 @@ def portable_upgrade(binary, root, previous, expected_hashes):
     if candidate(running)[1] != expected_hashes:
         raise ValueError("The copied candidate bundle does not match the staged input hashes.")
     with launch(running, env, []) as process:
-        approve_migration(process)
+        observe_window(process, "Database upgrade required", "Back up and upgrade database")
+        if schema(db_path) != 29 or snapshot(db_path) != before:
+            raise RuntimeError("The candidate touched the database before migration consent.")
+        observe_window(process, "Database upgrade required", invoke="Back up and upgrade database")
         wait_for(process, lambda: schema(db_path) == 30 or None, "schema-30 portable upgrade")
         if snapshot(db_path) != before:
             raise RuntimeError("The portable upgrade changed existing planner or Sync data.")
@@ -327,6 +380,17 @@ def portable_upgrade(binary, root, previous, expected_hashes):
             raise RuntimeError("The Before upgrade backup does not preserve the schema-29 profile.")
         if process.poll() is not None:
             raise RuntimeError("The upgraded app exited during validation.")
+    roaming, local = root / "current/roaming", root / "current/local"
+    local.mkdir(parents=True)
+    current_copy = profile_path(running, roaming) / "life_manager.sqlite"
+    copy_database(db_path, current_copy)
+    check_companion_schema(
+        running, dict(os.environ, APPDATA=str(roaming), LOCALAPPDATA=str(local)),
+        current_copy, accepted=True,
+    )
+    install.rename(root / "candidate-install")
+    (root / "previous-install").rename(install)
+    check_previous_binary(running, root, db_path, backups[0], before)
 
 
 def main():
