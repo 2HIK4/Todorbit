@@ -129,6 +129,9 @@ Todorbit retains its own schedule, timer and navigation contracts.
   actions menu when the compact Calendar header needs the space. Keep
   filtered state named and clearable, with 48 dp action targets.
   Verify the final agenda row and all actions above the navigation bar.
+- In a titled compact sheet, let the title name the scope and keep the
+  search field label short. Verify label fit and search behavior at 320 dp,
+  150% text and with a keyboard inset.
 - Use the shared modal shell, date/time buttons, disclosure sections and
   action bar for events. Keep editable titles wrapped with a single-line
   value. Keep Close and Save reachable with an IME. The Windows side panel

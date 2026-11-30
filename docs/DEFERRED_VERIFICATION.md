@@ -1,13 +1,20 @@
 # Deferred Verification Backlog
 
+## Smart Import Phase 5 release gates (2026-11-30)
+
+The [Phase 5 assessment](SMART_IMPORT_PHASE5.md) tracks exact host and
+artifact evidence, the corrected compact search label and the late App Lock
+transaction guard. Packaged previous-version migration and rollback, real
+paired Standard and Private Sync, and the native interaction and interruption
+cases listed there remain open before publication.
+
 ## Smart Import Phase 4 handover (2026-11-30)
 
 The [coverage matrix](SMART_IMPORT_VERIFICATION.md#reuse-and-coverage-matrix)
 tracks the automated scopes and remaining harness work. Native argv/provider
 execution, physical interactions, installer and signed candidate upgrade,
-Profile UI traces and real paired Sync remain outstanding. The compact
-Unscheduled search label is visibly truncated in the 320 dp / 150% offscreen
-capture. Include it when reviewing narrow layouts on actual devices.
+Profile UI traces and real paired Sync remained outstanding at Phase 4. Its
+compact capture recorded the search-label defect corrected in Phase 5.
 
 ## Smart Import Phase 3 acceptance (2026-11-30)
 

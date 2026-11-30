@@ -3,7 +3,8 @@
 
 Phase 4 adds reusable automation for the unreleased opt-in importer. Phase 4
 establishes the harnesses. The [Phase 1–3 manifests](proposals/SMART_IMPORT_ARCHITECTURE.md)
-remain the acceptance inventory for the next verification phase.
+remain the acceptance inventory. See the [Phase 5 assessment](SMART_IMPORT_PHASE5.md)
+for tested scenarios and outstanding release gates.
 
 ## Commands and evidence
 
@@ -23,7 +24,8 @@ steps outstanding. Platform commands report blocked prerequisites separately.
 | Data safety | `./dev verify feature smart-import-data-safety` | Full-table snapshots of disposable SQLite profiles, staged authorization loss, draft recovery, input revocation, transactional injection, receipt and replay checks. |
 | UI | `./dev verify feature smart-import-ui` and `./dev screenshot smart-import -Json` | Offscreen Flutter preview on wide/light and 320 dp/dark/150% configurations. The capture command saves a receipt and fresh PNG/JSON pairs under `.buildlog/lab/screenshots/` with a bounded log. |
 | Windows host | `./dev verify feature smart-import-windows` | Dart ingestion, Unicode/space paths and wrong/missing extension handling. |
-| Windows native | `./dev runtime windows all -Scenario smart-import -ApplicationBinary <path-to-Todorbit.exe>` | Hash-checked enabled Release bundle staged under this worktree's `build` or `.buildlog`. Uses separate Roaming and Local paths, asserts a validated draft slot and SQLite no-Apply invariants. Use `cold` or `warm` to rerun a single case. |
+| Windows native | `./dev runtime windows all -Scenario smart-import -ApplicationBinary <path-to-Todorbit.exe>` | Hash-checked enabled Release bundle staged under this worktree's `build` or `.buildlog`. Uses separate Roaming and Local paths, asserts a validated draft slot and SQLite no-Apply invariants. Use `cold` or `warm` to rerun a single case, or `restart` to verify forced exit and persisted draft state across a relaunch. |
+| Windows portable upgrade | `./dev runtime windows upgrade -Scenario smart-import -ApplicationBinary <extracted-candidate-exe> -PreviousPortable <published-zip> -PreviousSha256 <published-hash>` | Both archives staged in this checkout. Opens a fresh schema-29 profile with the previous portable, seeds representative data and launches the new portable in the same scratch location. Requires the upgrade button to be exposed to Windows UI Automation. Checks planner rows, Sync metadata, the receipt index and the Before upgrade backup. |
 | Android host | `./dev verify feature smart-import-android` | Android byte handoff, manifest/flag and foreground Flutter intake boundaries. |
 | Android native | `./dev runtime android all -Scenario smart-import -Device emulator-N -CandidateApk <file> -CandidateSha256 <hash> -FixtureApk <file> -FixtureSha256 <hash>` | Disposable, empty 16 KiB emulator and matching debug/test APKs. Requires SDK platform-tools and build-tools. Checks visible production preview after vendor-MIME cold/warm delivery and generic Share. Use `cold-view`, `warm-view` or `generic-share` to rerun one case. |
 | Performance | `./dev verify feature smart-import-performance` | JSON timing rows in the Flutter step log. Host measurement with safe rejection at 500, 1,000 and 5,000 rows. |
@@ -63,7 +65,9 @@ explicit offsets with fixed future dates. Mixed fixtures include conflicts.
 
 The host benchmark covers file reads, synchronous production decode and
 normalization, domain validation, combined draft creation/persistence,
-Undo/Redo durability, repository review and Apply transaction. It records
+Undo/Redo durability, draft recovery, repository review and Apply transaction.
+It uses three disposable profiles for each valid size and one rejection
+probe per oversized fixture. It records
 cumulative process peak RSS across serial cases. Parse timings exclude the
 production streaming adapter and worker-isolate startup. A host measurement
 is descriptive. UI and raster frame times, scroll, drag/resize, Calendar
@@ -96,12 +100,10 @@ proposal. The compact/dark set includes the same surfaces and a 260 dp
 simulated keyboard over the Unscheduled sheet. The widget tests check that
 the existing event stays intact and App Lock removes the preview and editor.
 
-One P3 visual issue is visible in `smart-import-compact-dark-unscheduled-ime.png`.
-At 320 dp and 150% text, open the Unscheduled sheet and simulate the keyboard
-inset. The search field should show its full label. It renders
-“Search unscheduled t…” while the sheet title and field remain visible.
-Recheck this on physical devices with TalkBack before changing the UI.
-No critical feature defect was observed during the Phase 4 smoke checks.
+Phase 5 shortened the field label to “Search tasks” within the titled
+Unscheduled sheet. The compact regression checks rendered text overflow and
+filters two proposed tasks with the simulated keyboard visible. Native IME
+and TalkBack acceptance remain separate.
 
 ## Preparation and sequence for the verification phase
 
@@ -116,7 +118,9 @@ No critical feature defect was observed during the Phase 4 smoke checks.
 3. Use one approved enabled Windows Release bundle. Build with
    `tools/build-windows-release.ps1 -SmartImport` under the existing release
    configuration, or stage an already-built bundle with its companion,
-   receipt and libraries. Run argv checks with the normal Release bundle and
+   receipt and libraries. For a local verification-only bundle, pass
+   `-GoogleDriveConfigPath config/google-drive.json -AllowDisabledDrive`
+   explicitly and use an ignored verification-only package output directory. Run argv checks with the normal Release bundle and
    an extracted portable ZIP. Use [Windows Sandbox and release acceptance](RELEASE.md)
    for installed mode. In the guest, snapshot
    `HKCU\Software\Classes\.todorbit\OpenWithProgids` and

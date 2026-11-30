@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-11-30 Smart Import authorization at commit handoff
+
+Keep the initial and in-transaction access checks, then recheck foreground
+access after the outer transaction's Sync bookkeeping and before handing the
+write to Drift to commit. Revocation before that boundary rolls back planner
+rows, journal entries and the local receipt. A guarded Apply requires the
+outer transaction. See the [Phase 5 assessment](SMART_IMPORT_PHASE5.md).
+
 ## 2026-11-30 Smart Import verification evidence
 
 Reuse TDAT's registry, bounded processes and receipts. Use independent parser

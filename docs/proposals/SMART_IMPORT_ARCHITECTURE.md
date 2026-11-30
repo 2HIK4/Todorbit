@@ -2,6 +2,13 @@
 
 Phase 0 proposal · 29 November 2026 · For owner review
 
+## Phase 5 verification and stabilization
+
+The [Phase 5 assessment](../SMART_IMPORT_PHASE5.md) records tested boundaries,
+release blockers and corrections. Guarded Apply rechecks authorization after
+Sync group finalization at the SQLite commit handoff. The schema and v1 wire
+contract stayed unchanged.
+
 ## Phase 4 TDAT implementation handover
 
 The [Smart Import TDAT guide](../SMART_IMPORT_VERIFICATION.md) owns the current

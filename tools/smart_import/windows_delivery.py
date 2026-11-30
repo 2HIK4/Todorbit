@@ -2,15 +2,19 @@
 """Verify an explicit Windows Release bundle with synthetic, disposable argv delivery."""
 
 import argparse
-from contextlib import contextmanager
+import ctypes
+from ctypes import wintypes
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path
 import sqlite3
+import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILDLOG = ROOT / ".buildlog"
@@ -114,11 +118,22 @@ def launch(binary, env, args):
             yield process
         finally:
             if process.poll() is None:
-                process.terminate()
+                # The GUI owns a native companion that also opens the profile.
+                # Terminate this launched PID's tree while its root still exists.
+                taskkill = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
+                stopped = subprocess.run(
+                    [str(taskkill), "/PID", str(process.pid), "/T", "/F"],
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
+                    shell=False,
+                )
+                if stopped.returncode and process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=10)
+                    raise RuntimeError("Could not stop the isolated candidate process tree.")
                 process.wait(timeout=10)
 
 
-def delivery(binary, root, fixture, title, cold):
+def delivery(binary, root, fixture, title, cold, restart=False):
     roaming, local = root / "roaming", root / "local"
     roaming.mkdir(parents=True)
     local.mkdir()
@@ -131,17 +146,195 @@ def delivery(binary, root, fixture, title, cold):
             with launch(binary, env, arguments) as second:
                 if second.wait(timeout=12) != 0:
                     raise RuntimeError("The secondary instance rejected activation.")
-        wait_for(first, lambda: read_draft(profile, title), "a durable delivered draft")
+        draft = wait_for(first, lambda: read_draft(profile, title), "a durable delivered draft")
         no_apply(profile)
         # The original process must remain alive after the warm launch exited.
         if first.poll() is not None:
             raise RuntimeError("The original instance exited during delivery.")
+    if restart:
+        if read_draft(profile, title) != draft or no_apply(profile) != 30:
+            raise RuntimeError("Forced process exit did not preserve the draft and planner.")
+        with launch(binary, env, arguments) as second:
+            wait_for(second, lambda: visible_window(second.pid), "the restarted portable window")
+            with launch(binary, env, arguments) as duplicate:
+                if duplicate.wait(timeout=12) != 0:
+                    raise RuntimeError("The restarted portable did not accept routed activation.")
+            if second.poll() is not None or read_draft(profile, title) != draft or no_apply(profile) != 30:
+                raise RuntimeError("The restarted portable lost or applied the existing draft.")
+
+
+def visible_window(pid):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    found = None
+
+    @callback_type
+    def find(window, _):
+        nonlocal found
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(window):
+            found = window
+            return False
+        return True
+
+    user32.EnumWindows(find, 0)
+    return found
+
+
+_PLANNER_TABLES = (
+    "categories", "projects", "tasks", "task_parent_links",
+    "task_dependencies", "task_checklist_groups", "task_checklist",
+    "fixed_events", "work_sessions", "sync_journal", "sync_capture_context",
+)
+
+
+def schema(file):
+    if not file.is_file():
+        return None
+    with closing(sqlite3.connect(file.as_uri() + "?mode=ro", uri=True, timeout=0.5)) as db:
+        return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def snapshot(file):
+    with closing(sqlite3.connect(file.as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("BEGIN")
+        return {table: sorted(db.execute(f"SELECT * FROM {table}").fetchall(), key=repr)
+                for table in _PLANNER_TABLES}
+
+
+def seed_previous_profile(file):
+    with closing(sqlite3.connect(file)) as db, db:
+        db.executescript("""
+            PRAGMA foreign_keys=ON;
+            BEGIN;
+            INSERT INTO categories (id,name,created_at,updated_at)
+                VALUES ('category','Synthetic course','2099-01-01','2099-01-01');
+            INSERT INTO projects (id,category_id,name,created_at,updated_at)
+                VALUES ('project','category','Field work','2099-01-01','2099-01-01');
+            INSERT INTO tasks (id,title,status,category_id,project_id,created_at,updated_at)
+                VALUES ('section','Section','notStarted','category','project','2099-01-01','2099-01-01'),
+                       ('lecture','Lecture','notStarted','category','project','2099-01-01','2099-01-01');
+            INSERT INTO task_parent_links (child_id,parent_id) VALUES ('lecture','section');
+            INSERT INTO task_dependencies (task_id,prerequisite_id,created_at)
+                VALUES ('lecture','section','2099-01-01');
+            INSERT INTO task_checklist_groups (id,task_id,title,position,created_at,updated_at)
+                VALUES ('group','lecture','Exercises',0,'2099-01-01','2099-01-01');
+            INSERT INTO task_checklist (id,task_id,title,position,group_id,created_at,updated_at)
+                VALUES ('activity','lecture','Record notes',0,'group','2099-01-01','2099-01-01');
+            INSERT INTO fixed_events (id,title,starts_at,ends_at,created_at,updated_at)
+                VALUES ('event','Seminar','2099-03-01T08:00:00Z','2099-03-01T09:00:00Z','2099-01-01','2099-01-01');
+            INSERT INTO work_sessions (id,task_id,starts_at,ends_at,outcome,created_at,updated_at)
+                VALUES ('session','lecture','2099-03-01T09:00:00Z','2099-03-01T10:00:00Z','upcoming','2099-01-01','2099-01-01');
+            COMMIT;
+        """)
+
+
+def approve_migration(process):
+    # Find the migration button in this child's accessibility tree. UI
+    # Automation invokes the button without sending input to the foreground app.
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    command = r"""
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$root=[System.Windows.Automation.AutomationElement]::RootElement
+$pidCondition=[System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
+    [int]$env:TDAT_MIGRATION_PID
+)
+$nameCondition=[System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::NameProperty,
+    'Back up and upgrade database'
+)
+$buttonCondition=[System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Button
+)
+$condition=[System.Windows.Automation.AndCondition]::new($nameCondition,$buttonCondition)
+$deadline=[DateTime]::UtcNow.AddSeconds(14)
+while ([DateTime]::UtcNow -lt $deadline) {
+    $window=$root.FindFirst([System.Windows.Automation.TreeScope]::Children,$pidCondition)
+    if ($window) {
+        $button=$window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
+        if ($button -and $button.Current.IsEnabled) {
+            $invoke=$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+            $invoke.Invoke()
+            exit 0
+        }
+    }
+    Start-Sleep -Milliseconds 200
+}
+exit 2
+"""
+    result = subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
+        env=dict(os.environ, TDAT_MIGRATION_PID=str(process.pid)),
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=22, shell=False,
+    )
+    if result.returncode == 2:
+        raise Blocked("The migration approval button was unavailable to native accessibility automation.")
+    if result.returncode:
+        raise RuntimeError("Windows accessibility automation failed while approving the test migration.")
+
+
+def portable_upgrade(binary, root, previous, expected_hashes):
+    if not (binary.parent / "PORTABLE-MODE").is_file():
+        raise ValueError("The upgrade scenario requires an extracted candidate portable package.")
+    roaming, local = root / "roaming", root / "local"
+    roaming.mkdir(parents=True)
+    local.mkdir()
+    env = dict(os.environ, APPDATA=str(roaming), LOCALAPPDATA=str(local))
+    root = root.resolve(strict=True)
+    if not root.is_relative_to(BUILDLOG) or root.is_relative_to(binary.parent):
+        raise ValueError('The upgrade scratch root must stay outside the candidate package.')
+    old_install = root / 'previous'
+    with zipfile.ZipFile(previous) as archive:
+        for entry in archive.infolist():
+            parts = entry.filename.rstrip('/').split('/')
+            if parts[0] != 'Todorbit' or any(part in {'', '.', '..'} or ':' in part or chr(92) in part for part in parts):
+                raise ValueError('Previous archive contains paths outside the portable package.')
+        archive.extractall(old_install)
+    install = root / 'Todorbit'
+    (old_install / 'Todorbit').rename(install)
+    running = install / "Todorbit.exe"
+    if not (install / "PORTABLE-MODE").is_file():
+        raise ValueError("The previous archive must be a Todorbit portable package.")
+    db_path = profile_path(running, roaming) / "life_manager.sqlite"
+    with launch(running, env, []) as process:
+        wait_for(process, lambda: schema(db_path) == 29 or None, "schema-29 profile startup")
+    seed_previous_profile(db_path)
+    before = snapshot(db_path)
+    install.rename(root / "previous-install")
+    shutil.copytree(binary.parent, install)
+    if candidate(running)[1] != expected_hashes:
+        raise ValueError("The copied candidate bundle does not match the staged input hashes.")
+    with launch(running, env, []) as process:
+        approve_migration(process)
+        wait_for(process, lambda: schema(db_path) == 30 or None, "schema-30 portable upgrade")
+        if snapshot(db_path) != before:
+            raise RuntimeError("The portable upgrade changed existing planner or Sync data.")
+        with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)) as db:
+            if db.execute("SELECT COUNT(*) FROM smart_import_receipts").fetchone() != (0,):
+                raise RuntimeError("The migrated profile has unexpected import receipts.")
+            index = db.execute("PRAGMA index_info(smart_import_receipts_source)").fetchall()
+            if [row[2] for row in index] != ["source_digest"]:
+                raise RuntimeError("The migrated profile lacks the Smart Import source index.")
+        backups = list((db_path.parent / "backups").glob("before-upgrade-*.sqlite"))
+        if len(backups) != 1 or schema(backups[0]) != 29 or snapshot(backups[0]) != before:
+            raise RuntimeError("The Before upgrade backup does not preserve the schema-29 profile.")
+        if process.poll() is not None:
+            raise RuntimeError("The upgraded app exited during validation.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path)
-    parser.add_argument("sequence", choices=["cold", "warm", "all"], default="all", nargs="?")
+    parser.add_argument("--previous-portable", type=Path)
+    parser.add_argument("--previous-sha256")
+    parser.add_argument("sequence", choices=["cold", "warm", "restart", "upgrade", "all"], default="all", nargs="?")
     args = parser.parse_args()
     checks = ["cold", "warm"] if args.sequence == "all" else [args.sequence]
     result = {"Status": "FAIL", "Platform": "Windows", "Protocol": 1, "Checks": {},
@@ -151,7 +344,15 @@ def main():
         if os.name != "nt" or not args.binary or not args.binary.is_file():
             raise Blocked("Stage an enabled Windows Release bundle in build or .buildlog and supply -ApplicationBinary.")
         binary, hashes = candidate(args.binary)
-        result["ArtifactSha256"] = hashes
+        result["ArtifactSha256"] = dict(hashes)
+        previous = None
+        if args.sequence == "upgrade":
+            if not args.previous_portable or not args.previous_sha256:
+                raise Blocked("Supply the previous published portable ZIP and its verified SHA-256.")
+            previous = args.previous_portable.resolve(strict=True)
+            if not previous.is_relative_to(ROOT) or hash_file(previous) != args.previous_sha256.lower():
+                raise ValueError("The previous ZIP must be staged in this checkout and match its SHA-256.")
+            result["ArtifactSha256"]["previousPortableZip"] = args.previous_sha256.lower()
         result["Portable"] = (binary.parent / "PORTABLE-MODE").is_file()
         result["FixtureSha256"] = hash_file(FIXTURE)
         fixture_document = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -166,14 +367,24 @@ def main():
             fixture.write_bytes(FIXTURE.read_bytes())
             for check in checks:
                 result["Checks"][check] = "FAIL"
-                delivery(binary, root / check, fixture, fixture_document["title"], check == "cold")
+                if previous is None:
+                    delivery(
+                        binary, root / check, fixture, fixture_document["title"],
+                        cold=check in {"cold", "restart"}, restart=check == "restart",
+                    )
+                else:
+                    portable_upgrade(binary, root / check, previous, hashes)
                 result["Checks"][check] = "PASS"
         result["Cleanup"] = "PASS"
         result["Status"] = "PASS"
     except Blocked as error:
         result["Status"] = "BLOCKED"
         result["Reason"] = str(error)
-    except (ValueError, KeyError, RuntimeError, OSError, sqlite3.Error, subprocess.TimeoutExpired) as error:
+        if result["Cleanup"] == "PENDING":
+            result["Cleanup"] = "FAIL" if Path(temporary).exists() else "PASS"
+        if args.sequence == "upgrade":
+            result["Checks"]["upgrade"] = "BLOCKED"
+    except (ValueError, KeyError, RuntimeError, OSError, sqlite3.Error, subprocess.TimeoutExpired, zipfile.BadZipFile) as error:
         result["Reason"] = str(error)
         if result["Cleanup"] == "PENDING":
             result["Cleanup"] = "FAIL" if Path(temporary).exists() else "PASS"

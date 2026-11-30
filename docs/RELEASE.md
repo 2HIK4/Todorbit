@@ -136,6 +136,9 @@ these passed from compilation, self-tests or a previous release.
 
 An opt-in Smart Import candidate adds the [native delivery and package gates](SMART_IMPORT_VERIFICATION.md#preparation-and-sequence-for-the-verification-phase).
 Keep the enabled and disabled artifact identities separate in the release ledger.
+Use `-AllowDisabledDrive` with an explicit disabled OAuth config only for local
+verification artifacts. Production bundle acceptance uses approved OAuth
+configuration and the exact integrated source.
 
 For in-app update package naming, verification, installed/portable recovery,
 and publishing requirements, see [Software updates](SOFTWARE_UPDATES.md).

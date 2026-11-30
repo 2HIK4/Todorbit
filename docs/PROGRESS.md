@@ -1,5 +1,12 @@
 # Progress
 
+## Smart Import Phase 5 (2026-11-30)
+
+Reproduced and corrected the compact search label and late App Lock window.
+Verified local wire-29 Smart Import exchange in Standard and Private modes.
+The [readiness assessment](SMART_IMPORT_PHASE5.md) records artifact evidence,
+remaining owner actions and exact-candidate acceptance gates.
+
 ## Smart Import Phase 4 (2026-11-30)
 
 Extended TDAT with deterministic protocol fixtures, host and database safety

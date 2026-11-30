@@ -1,5 +1,15 @@
 # Independent AI review history
 
+## Smart Import Phase 5 (2026-11-30)
+
+Independent review found a revocation window while the transaction awaited
+Sync finalization. A controlled Drift barrier reproduced the commit after
+revocation. The correction checks access after finalization, and a focused
+re-review flagged nested snapshot callers. Guarded writes now reject that
+nesting and the safety suite checks both cases. The reviewer also inspected
+the compact label and input replacement tests. Native hardware and package
+evidence are tracked in the [Phase 5 assessment](SMART_IMPORT_PHASE5.md).
+
 ## Smart Import Phase 4 (2026-11-30)
 
 A separate read-only reviewer checked fixture admission, SQLite isolation,

@@ -7,7 +7,10 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 For Smart Import, select a [TDAT scope](../../../docs/SMART_IMPORT_VERIFICATION.md)
 according to the affected boundary. Preserve distinct host, native, package
-and owner-dependent evidence and keep profile data synthetic.
+and owner-dependent evidence and keep profile data synthetic. For responsive
+inputs, assert rendered text fits and exercise the action with enlarged text
+and a keyboard inset. For a guarded write, pause the last asynchronous
+bookkeeping step and check every affected table after revocation.
 
 Identify changed boundaries with `git diff` and a targeted `rg` search. Reuse nearby tests and the installed Dart/Flutter MCP analyzer, LSP, DTD, and runtime diagnostics when applicable. Run the smallest relevant test set while editing, then widen only for shared behavior or an unresolved failure. Do not claim a test covers a physical Windows interaction it did not perform.
 

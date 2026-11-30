@@ -14,7 +14,8 @@ reproduction details out of public issues.
   confirmed planner rows and the minimal local receipt used for retry
   recovery. App Lock revokes the foreground preview and its dialogs. The
   preview checks access before publishing draft edits and while confirming
-  Apply inside the transaction. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+  Apply inside the transaction and again at the outer commit handoff after
+  Sync bookkeeping. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
 
 - The .todorbit adapter treats external files as untrusted UTF-8 JSON.
   Bounded reads, duplicate-key checks and exact version dispatch precede

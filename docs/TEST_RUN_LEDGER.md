@@ -1,5 +1,28 @@
 # Persistent test run ledger
 
+## Smart Import Phase 5 (2026-11-30)
+
+Started from `080c6ff` in the isolated Smart Import worktree. Windows host
+used Flutter 3.47.7 and Dart 3.13.5. The artifact source checkpoint is
+`b28e2c67c0e9b5368a3658ae590e9a657fe80cae`. All profiles and imports
+were synthetic.
+
+| Scope | Result and evidence |
+| --- | --- |
+| Protocol and resource caps | Production decoder (5) and corpus (52) passed in `.buildlog/verify/20261130-150457-7569/`. The overall run stopped later at the intake harness, whose corrected result is recorded separately. |
+| Public schema | Three independent schema checks passed. Receipt `.buildlog/verify/20261130-150516-8603/result.json`. |
+| Intake and source gate | Malformed bytes preserve the saved draft, replacement requires confirmation and the five platform-policy checks passed. Receipt `.buildlog/verify/20261130-150820-9957/result.json`. |
+| Access, safety, migration and Sync | The negative control `.buildlog/phase5/pre-fix-revocation.log` recorded Apply committing after revocation during Sync finalization. The corrected receipt `.buildlog/verify/20261130-151121-6729/result.json` passed 10 safety, 10 journal, 1 Smart Import migration, 13 repository and 34 Sync apply tests. The two new local transfer cases cover wire schema 29 in Standard and Private modes. |
+| Compact and wide preview | Captures and geometry/filter assertions passed plus shared draft and lock closure. Receipt `.buildlog/lab/screenshots/smart-import-fa964ccabaa549619508365086a67071/result.json`. |
+| Host performance | Twelve samples passed, including three runs at each valid size and oversized rejections. Raw measurements are in the benchmark step log under `.buildlog/verify/20261130-150457-7569/`. |
+| Windows verification-only artifacts | Release portable ZIP and installer built. TDAT PE/CRT/package checks passed. Portable cold/warm and forced restart passed with process tree cleanup. Upgrade from the published schema-29 portable was BLOCKED at the migration UI Automation step. See `.buildlog/phase5/windows-*.log`. |
+| Android verification-only artifacts | The app and test APKs built. Compiled alias, test-only provider placement and native alignment passed. Execution BLOCKED because no disposable 16 KiB emulator was connected. Receipt `.buildlog/verify/smart-import-android-79770f4af6ef4033b04dbac2229d5e31/result.json`. |
+| Final host checks | Database initialization (23) and migration gate (2) passed in `.buildlog/verify/20261130-193441-0556/`. Its later preview step exposed the test runner’s fallback font. The capture and ordinary widget options now use the same fonts. The two preview tests and the intake test passed in `.buildlog/verify/20261130-193843-4720/result.json`. |
+| Final toolkit checks | Native reader self-tests, registry validation and Governance passed. Receipts `.buildlog/verify/20261130-193412-1181/result.json` and `.buildlog/verify/20261130-193417-7290/result.json`. |
+
+The [Phase 5 assessment](SMART_IMPORT_PHASE5.md) owns the platform artifact
+results, remaining gates and release readiness judgment.
+
 ## Smart Import Phase 4 (2026-11-30)
 
 Base `db66ce1500e159c7a39abdd5274547968a44ee81` on

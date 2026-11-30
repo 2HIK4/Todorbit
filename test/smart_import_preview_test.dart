@@ -45,8 +45,8 @@ void main() {
           app.dispose();
           await fixture.delete(recursive: true);
         });
-        final capture = Platform.environment['UIUX_CAPTURE_DIR'] != null;
-        if (capture) await tester.runAsync(loadReviewFonts);
+        // Measure label width with the same fonts used in the preview captures.
+        await tester.runAsync(loadReviewFonts);
         final viewport = small ? 'compact-dark' : 'wide-light';
 
         final today = DateTime.now();

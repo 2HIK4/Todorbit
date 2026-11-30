@@ -127,8 +127,10 @@ def main():
     installed = []
     started = time.monotonic()
     try:
-        if not all((args.adb, args.aapt, args.device, args.app, args.app_hash, args.fixture_apk, args.fixture_hash)):
-            raise Blocked("Supply a disposable emulator and SHA-256 values for both opt-in debug and test APKs.")
+        if not args.device:
+            raise Blocked('Pass -Device with the serial of an authorized disposable 16 KiB emulator.')
+        if not all((args.adb, args.aapt, args.app, args.app_hash, args.fixture_apk, args.fixture_hash)):
+            raise Blocked('The Android SDK tools, debug APK, test APK and both SHA-256 values are required.')
         app, app_hash = check_input(args.app, args.app_hash, args.aapt, APP)
         helper, helper_hash = check_input(args.fixture_apk, args.fixture_hash, args.aapt, FIXTURES)
         if app == helper:

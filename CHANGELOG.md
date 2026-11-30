@@ -12,6 +12,10 @@
 - Add TDAT fixtures, protocol and data-safety checks, preview captures,
   host benchmarks, and isolated native delivery harnesses for Smart Import.
 
+- Fix the compact Smart Import Unscheduled search label at enlarged text sizes.
+- Recheck App Lock at the Smart Import transaction's final commit handoff after
+  Sync bookkeeping. Verify wire schema 29 in synthetic Standard and Private exchanges.
+
 ## 1.0.19-beta.30+53
 
 - Fix Windows native Tasks & Calendar widget Light/Dark translucent contrast (`WidgetSurfaces.cs`, `WidgetText.cs` including `"taskRow"` underlay parity), hover alpha blending, and Tasks/Calendar `DateToday` & midnight scroll reset, eliminating boxy halos behind text over dark and mixed wallpapers.

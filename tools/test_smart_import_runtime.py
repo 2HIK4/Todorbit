@@ -9,11 +9,28 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zipfile
 
 from tools.smart_import import android_delivery, windows_delivery
 
 
 class WindowsEvidenceTest(unittest.TestCase):
+    def test_upgrade_rejects_escaped_archive_members_before_launch(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            scratch = root / 'scratch'
+            bundle = root / 'bundle'
+            bundle.mkdir()
+            (bundle / 'PORTABLE-MODE').touch()
+            old = root / 'previous.zip'
+            with zipfile.ZipFile(old, 'w') as archive:
+                archive.writestr('Todorbit/../../outside.txt', 'synthetic')
+            with patch.object(windows_delivery, 'BUILDLOG', root), patch.object(windows_delivery, 'launch') as launch:
+                with self.assertRaisesRegex(ValueError, 'outside the portable package'):
+                    windows_delivery.portable_upgrade(bundle / 'Todorbit.exe', scratch, old, {})
+                launch.assert_not_called()
+            self.assertFalse((root / 'outside.txt').exists())
+
     def test_draft_requires_integrity_and_the_expected_document(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

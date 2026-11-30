@@ -31,6 +31,8 @@ param(
     [switch]$ConfigOnly,
     [switch]$RequireArtifacts,
     [string]$ApplicationBinary,
+    [string]$PreviousPortable,
+    [string]$PreviousSha256,
     [string]$Device,
     [string]$CandidateApk,
     [string]$CandidateSha256,
@@ -119,7 +121,8 @@ function Show-Help {
     Write-Host "  dev fixture <name>                     Generate a synthetic workspace." -ForegroundColor Gray
     Write-Host "  dev fixture smart-import <case>        Generate a .todorbit fixture. Optional -Seed and -Items (course)." -ForegroundColor Gray
     Write-Host "  dev screenshot <scenario>              Capture offscreen UI layout / theme render." -ForegroundColor Gray
-    Write-Host "  dev runtime windows [cold|warm|all] -Scenario smart-import -ApplicationBinary <path>" -ForegroundColor Gray
+    Write-Host "  dev runtime windows [cold|warm|restart|all] -Scenario smart-import -ApplicationBinary <path>" -ForegroundColor Gray
+    Write-Host "  dev runtime windows upgrade -Scenario smart-import -ApplicationBinary <path> -PreviousPortable <zip> -PreviousSha256 <hash>" -ForegroundColor Gray
     Write-Host "  dev runtime android -Scenario smart-import -Device emulator-N -CandidateApk ... -CandidateSha256 ... -FixtureApk ... -FixtureSha256 ..." -ForegroundColor Gray
     Write-Host "  dev runtime <windows|android>          Execute isolated runtime verification." -ForegroundColor Gray
     Write-Host "  dev diagnose last                      Extract diagnostics and logs for last test failure." -ForegroundColor Gray
@@ -514,7 +517,10 @@ try {
             if ($LiveApp -or $BuildLiveApp) { throw 'Smart Import runtime requires prebuilt artifacts.' }
             $delivery = if ($Target) { $Target } else { 'all' }
             switch ($targetPlatform) {
-                'windows' { Invoke-SmartImportWindowsDelivery -ApplicationBinary $ApplicationBinary -Delivery $delivery -Json:$Json }
+                'windows' {
+                    Invoke-SmartImportWindowsDelivery -ApplicationBinary $ApplicationBinary -Delivery $delivery `
+                        -PreviousPortable $PreviousPortable -PreviousSha256 $PreviousSha256 -Json:$Json
+                }
                 'android' {
                     Invoke-SmartImportAndroidDelivery -Delivery $delivery -Device $Device `
                         -CandidateApk $CandidateApk -CandidateSha256 $CandidateSha256 `

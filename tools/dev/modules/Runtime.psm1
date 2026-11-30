@@ -10,11 +10,15 @@ function Get-RepoRoot {
 function Invoke-SmartImportWindowsDelivery {
     param(
         [string]$ApplicationBinary,
-        [ValidateSet('cold', 'warm', 'all')][string]$Delivery = 'all',
+        [ValidateSet('cold', 'warm', 'restart', 'upgrade', 'all')][string]$Delivery = 'all',
+        [string]$PreviousPortable,
+        [string]$PreviousSha256,
         [switch]$Json
     )
     $arguments = @('tools/smart_import/windows_delivery.py', $Delivery)
     if ($ApplicationBinary) { $arguments += @('--binary', $ApplicationBinary) }
+    if ($PreviousPortable) { $arguments += @('--previous-portable', $PreviousPortable) }
+    if ($PreviousSha256) { $arguments += @('--previous-sha256', $PreviousSha256) }
     $requested = if ($Delivery -eq 'all') { @('cold', 'warm') } else { @($Delivery) }
     Invoke-SmartImportDeliveryRun -Platform Windows -Arguments $arguments -Requested $requested -TimeoutSeconds 160 -Json:$Json
 }
