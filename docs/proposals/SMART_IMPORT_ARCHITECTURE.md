@@ -2,6 +2,104 @@
 
 Phase 0 proposal · 29 November 2026 · For owner review
 
+## Phase 3 protocol and intake decision
+
+Give published v1 its own closed envelope and grouped collections. Use the
+existing field names and local reference model, with flat checklist groups and
+items. The Dart adapter owns bounded UTF-8/JSON admission and reuses the
+domain field inventory. The public Draft 2020-12 schema describes valid
+documents. Repairable row validation stays in the draft, including graph,
+interval and required-field diagnostics. Unknown properties and shapes
+without a safe representation stop before a draft is opened.
+
+Use the Windows Library and Android Workspace actions for open, resume and
+offline guidance. Feed platform deliveries through a foreground coordinator
+attached to the initialized profile. Retain at most one pending external
+delivery per platform. Pass only normalized documents to the existing
+preview. An in-flight read is invalidated by App Lock or profile disposal.
+Keep Android grants transient and use a separate bounded byte read from the
+existing backup picker. Reuse the Windows single-instance and drop target
+and Android's document picker and Shared Inbox share receiver. Keep public
+availability behind an explicit Experimental build opt-in. File activation
+never applies a draft.
+
+## Phase 3 implementation and TDAT handover
+
+The unreleased opt-in build reads the [official v1 format](../import-protocol/SPECIFICATION.md).
+The Phase 0 protocol below is historical. Use the v1 schema and examples
+for external generators. The format adapter lives in
+`lib/domain/smart_import/todorbit_v1.dart`. It reads a capped stream, rejects
+ambiguous JSON, identifies the exact format version, and uses the domain's
+supported-field inventory before constructing `ImportDocument`. Run
+`dart run tools/validate_todorbit.dart FILE.todorbit` for offline source
+validation. The parser test locks schema fields and statuses to the app.
+
+`SmartImportHost` owns file intake for one mounted profile and serializes
+open, resume, guidance and external delivery. It waits until its foreground
+home route can present a preview. Lock and disposal invalidate delayed
+payloads. The only handoff is the existing `openSmartImportPreview`.
+External duplicates are coalesced during a short in-process delivery
+window or resume an identical recovered draft. A distinct incoming
+document is parsed before the existing-draft decision. The user confirms
+the authoritative create-only plan in the existing transaction. No
+SQLite, draft serialization, or Sync version change was needed.
+
+Windows extends the runner's COM file picker, Explorer drop target, and
+per-profile single-instance channel. The installed per-user ProgID
+advertises Open with and does not change another application's default.
+The portable build can use its picker, drag and drop or
+`Todorbit.exe --import-file "C:\path\file.todorbit"`. Native queues keep one
+pending delivery per running profile, and report overflow. Drive paths
+and the existing filesystem rules apply. Literal UNC, device paths and ADS
+are rejected. Mapped drives and ancestor junctions remain OS-managed.
+
+Android uses SAF for selection and content URIs for external files. The
+opt-in external Open intent matches the vendor MIME and a content URI.
+Generic provider MIME values can use the existing **Share to Todorbit**
+route or in-app selection. Grant verification and bounded byte reads
+happen in `SmartImportDelivery.kt`. One queued grant and one lease are
+allowed while the preview is open. Recreation restores the lease first
+from saved Activity state and does not replay stale launch intents. A
+picker result delivered after recreation enters the same queue.
+No URI grant is persisted via the ContentResolver and no raw payload is
+written to cache. Stale or revoked grants may require reselection. See
+[Android's document selection guidance](https://developer.android.com/training/data-storage/shared/documents-files),
+[Android's sharing guidance](https://developer.android.com/develop/ui/compose/sharing/receive),
+and [Windows file association guidance](https://learn.microsoft.com/en-us/windows/win32/shell/fa-file-types).
+
+Dart opt-in uses `TODORBIT_SMART_IMPORT_ENABLED=true`. The prerelease build
+scripts offer `-SmartImport` and the Windows installer reads the option
+from a hash-verified build receipt. Android derives its manifest alias and
+native gate from the same Dart define. Unflagged and Stable builds leave
+the feature off. The old sample requires its separate debug-only flag.
+
+### Phase 3 deferred verification manifest
+
+Build the comprehensive TDAT extension for all three implementation
+phases. Start with `dev context smart-import`, `dev verify feature
+smart-import -Plan`, the fixture and screenshot harnesses, and isolated
+`dev runtime windows -LiveApp` and `dev runtime android`. Keep platform
+runners, process guards and independent receipts. Proposed new entry
+points are an import fixture, an import journey for each platform, and
+an import profile trace and failure-injection mode.
+
+| Group and actual entry point | Reuse and missing automation | Fixtures and assertions |
+| --- | --- | --- |
+| Protocol, `TodorbitV1Adapter` and public resources | Extend `todorbit_protocol_test.dart` and the validator with offline Draft 2020-12 verification and source/schema version consistency. Integrate a stable, machine-readable fixture result. | Eight examples and negative Unicode, escaped duplicate keys, wrong version, unknown field, size/token/depth overflow, invalid date, interval, hierarchy and reference cases. Confirm diagnostic code and presence of repairable rows. |
+| Draft, profile and persistence, `SmartImportHost`, controller, draft store and repository | Extend widget, repository and isolated runtime fixtures. Add deterministic read, checkpoint, restore and Apply interruption injection plus generation switches. | Invalid input leaves the prior draft intact. Distinct imports require replacement approval. Lock, stale profile, restore, changed Sync binding and concurrent Apply block unauthorized writes. Capture SQLite, Sync journal and other side-effect counts before/after, and verify durable receipt replay and Undo/Redo. |
+| Windows, runner capture and installer | Extend an isolated `-LiveApp` journey and the Windows installer acceptance harness with two-process activation, Unicode and drop delivery. Capture typed method-channel outcomes and installer registry diffs. | Cold/warm Open with, spaces, Unicode and supported long paths, rejected path forms, unavailable file, picker cancel, repeated and multiple launch, drag/drop, portable EXE, per-user upgrade and uninstall. Disabled builds retain normal activation and do not create a new association. |
+| Android, `SmartImportDelivery`, alias and Shared Inbox | Extend authorized isolated emulator runtime with a synthetic content provider serving vendor and generic MIME, invalid/large streams, and URI revocation. Exercise Activity/process recreation and resume. | Custom-MIME Open, generic-MIME Share and picker, cold/warm routing, single pending lease, held grant on lock, delayed callback, duplicate normalized input, unavailable grant, provider timeout, and Stable alias disabled. Sample actual file managers and share apps on-device. |
+| Cross-view UI and performance | Reuse `dev screenshot` and the widget harness, add full import fixture scenarios and native input. Collect Profile UI and raster frame times separately, parse/checkpoint timing and peak memory. | Light/dark/custom accent, compact and wide Windows, Android 320 dp and landscape, 150% text, keyboard, Voice Access/TalkBack, agenda, list hierarchy and bulk editing, hidden live context, physically drag/resize/date drop, 50/250 rows and 1 MiB caps. Include normal Calendar and task editor baselines. |
+| Release, migration and Sync | Preserve the [Phase 1 cases](#phase-1-deferred-verification-manifest) and [Phase 2 cases](#phase-2-deferred-verification-manifest). Link candidate/package hashes, signer, installer mode and Sync peer details. | Windows/Android schema 29→30, old binary guard/rollback, companion compatibility, backup restore, paired Standard/Private and mixed wire schema 29. Verify enabled Experimental and disabled Stable packages separately. |
+
+Receipt fields should include source, test, dependency/toolchain and
+environment fingerprints, app channel, candidate/package hash, fixture
+ID, profile isolation proof, platform/provider, action or failure stage,
+expected and actual result and any owner-only observation. Do not store
+raw file contents, titles, paths or URI values in receipts. Physical
+pointer, provider/share interoperability, accessibility, packaged upgrades
+and real authorized paired Sync need their own evidence.
+
 ## Phase 2 preview design decision
 
 Use a foreground workspace route with an import title, draft status and one

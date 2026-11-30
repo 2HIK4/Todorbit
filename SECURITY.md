@@ -16,6 +16,13 @@ reproduction details out of public issues.
   preview checks access before publishing draft edits and while confirming
   Apply inside the transaction. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
 
+- The .todorbit adapter treats external files as untrusted UTF-8 JSON.
+  Bounded reads, duplicate-key checks and exact version dispatch precede
+  preview admission. Delivery waits for the active foreground profile.
+  App Lock invalidates delayed results and Android uses temporary read
+  grants. File opening cannot confirm a transaction.
+  See [protocol limits](docs/import-protocol/SPECIFICATION.md#validation-and-limits).
+
 - The local SQLite database and local recovery copies are readable by the
   operating-system account that owns them. Todorbit's optional PIN locks the
   interface using PBKDF2-HMAC-SHA256 verification and wrong-attempt backoff;

@@ -110,7 +110,9 @@ Todorbit enforces strict separation of concerns across four primary software lay
     and commits a device-local retry receipt. The [Smart Import coordinator](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover)
     owns isolated draft edits and post-commit refresh. The [preview route](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
     attaches both panes to that coordinator and supplies foreground access to
-    draft checkpoint writes and the confirmed transaction.
+    draft checkpoint writes and the confirmed transaction. The [v1 intake boundary](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover)
+    normalizes bounded files offline and binds delivery to the active,
+    unlocked profile before opening the preview.
 - `LifeRepository.db` is strictly marked `@visibleForTesting`.
 - Database closing for updater execution is encapsulated behind `LifeRepository.close()` and `AppController.closeDatabase()`.
 

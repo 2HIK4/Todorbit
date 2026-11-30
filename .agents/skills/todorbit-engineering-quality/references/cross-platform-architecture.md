@@ -1,5 +1,11 @@
 # Cross-Platform Architecture: Windows & Android
 
+External file intake must cap the stream before parsing, bind delayed
+results to the same profile and unlock session, and route accepted
+documents through the feature's existing preview and transaction.
+Keep grants transient and test cold and warm delivery separately.
+See the [Smart Import delivery decision](../../../../docs/proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
 Todorbit is a unified local-first Flutter application targeting Windows 10/11 and Android (API 26+). This reference defines subsystem boundaries, platform-specific adapters, and the desktop vs mobile navigation architecture.
 
 ---

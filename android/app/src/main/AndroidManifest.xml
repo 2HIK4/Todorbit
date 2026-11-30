@@ -44,6 +44,17 @@
                 <data android:scheme="todorbit" />
             </intent-filter>
         </activity>
+        <activity-alias
+            android:name=".SmartImportOpen"
+            android:targetActivity=".MainActivity"
+            android:enabled="${smartImportEnabled}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/vnd.todorbit.import+json" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".WidgetConfigurationActivity" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>

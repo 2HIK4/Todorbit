@@ -135,6 +135,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // The helper owns this mutex while replacing the bundle. A normal launch
   // during that interval exits promptly so it cannot lock the executable.
   // The helper starts the updated app after installation.
+  std::string import_path;
+  if (command_line_arguments.size() == 2 &&
+      command_line_arguments[0] == "--import-file") {
+    import_path = std::move(command_line_arguments[1]);
+    command_line_arguments.clear();
+  } else if (command_line_arguments.size() == 1 &&
+             IsTodorbitPath(command_line_arguments.front())) {
+    import_path = std::move(command_line_arguments.front());
+    command_line_arguments.clear();
+  }
+  if (import_path.size() > kSmartImportPathBytes) import_path.clear();
+
   const bool update_restart =
       std::find(command_line_arguments.begin(), command_line_arguments.end(),
                 "--update-restart") != command_line_arguments.end();
@@ -201,14 +213,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       return EXIT_SUCCESS;
     }
     if (!owns_instance) {
-      const std::string command = ActivationCommand(command_line_arguments);
+      const std::string command = import_path.empty()
+          ? ActivationCommand(command_line_arguments) : import_path;
       for (int attempt = 0; attempt < 150; ++attempt) {
         if (const HWND existing = FindProfileWindow(profile_key)) {
           DWORD existing_process = 0;
           ::GetWindowThreadProcessId(existing, &existing_process);
           if (existing_process != 0) ::AllowSetForegroundWindow(existing_process);
           COPYDATASTRUCT packet{};
-          packet.dwData = 0x54444F52;
+          packet.dwData = import_path.empty() ? 0x54444F52 : kSmartImportActivation;
           packet.cbData = static_cast<DWORD>(command.size());
           packet.lpData = const_cast<char*>(command.data());
           DWORD_PTR delivered = 0;
@@ -241,7 +254,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
-  FlutterWindow window(project, sync_background);
+  FlutterWindow window(project, sync_background, std::move(import_path));
   Win32Window::Point origin(10, 10);
   Win32Window::Size size = legacy_widget_mode
                                ? Win32Window::Size(360, 480)

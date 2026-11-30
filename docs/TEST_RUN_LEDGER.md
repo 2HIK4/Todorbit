@@ -1,5 +1,30 @@
 # Persistent test run ledger
 
+## Smart Import Phase 3 (2026-11-30)
+
+Base `2a7124fc7de803f8a485ac522d07f9d7bdedac42` on
+`codex/smart-import-phase-zero`. The audited Experimental head was still
+`4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. Checks used synthetic files,
+disposable profiles, and Flutter 3.47.7 / Dart 3.13.5 on Windows.
+
+| Check | Observed result |
+| --- | --- |
+| TDAT Quick | Formatting and analysis passed. Five protocol, one foreground intake and 13 repository tests passed. The intake journey covers App Lock while reading, fresh file routing to the actual preview, and zero planner writes before Apply. Receipt `.buildlog/verify/20261130-081147-7821/result.json`. |
+| Phase 2 preview regression | The two targeted wide/light and compact/dark Smart Import widget journeys passed on the final Dart source. |
+| Public resources | All eight files passed the production offline CLI. Independent Draft 2020-12 meta-schema and format-enabled example checks also passed. The parser suite checks schema field and status agreement, caps, encoding, escaped duplicate keys and reparable domain errors. |
+| Windows runner and installer | MSVC `/Zs /W4 /WX` passed for the three changed runner translation units against the Flutter headers. Inno Setup compiled enabled and disabled registry variants with disposable synthetic files. These checks did not install or run the application. |
+| Android bridge | Kotlin compiled `SmartImportDelivery.kt` against Android SDK 36, JVM target 17 and the Flutter embedding with a stub build flag. The manifest parsed and its alias matches the native opt-in and vendor MIME. This did not build, launch or sign an APK. |
+| Documentation and governance | Documentation links and feature catalogue passed, along with 39 architecture, four registry, six public-readiness and six security-hygiene tests. |
+
+The first intake harness run stalled while the fake test zone held a
+fixture dependency. The final test initializes the disposable profile
+with real asynchronous I/O and verifies a valid delivery after the
+revoked one. There was no isolated DTD target for hot reload. Local
+Windows Developer Mode was disabled, and the host had limited free RAM.
+Actual Explorer association, Android content providers and recreation,
+packaged upgrade/rollback, physical interactions, performance and paired
+Sync acceptance remain in the [deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+
 ## Smart Import Phase 2 (2026-11-30)
 
 Base `d26d97709ceb1aeb6c4d8f21cc683fcac28d16f2` on

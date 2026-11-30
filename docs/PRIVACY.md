@@ -14,6 +14,16 @@ encrypt local files. Todorbit does not add telemetry or a Todorbit account.
 The optional software updater contacts GitHub for release information and
 downloads; this is separate from Google backup.
 
+## Smart Import development checkpoint
+
+In an enabled build, Todorbit reads selected .todorbit files locally. The
+adapter makes no network requests and executes no imported content. An
+Android file provider can retrieve its own file. Drafts are local until
+Apply. Created records then follow the profile's existing backup and
+Sync settings. Todorbit bundles AI instructions you can copy. Any data
+you send to an external service is subject to that service's policy.
+[Protocol and AI guide](import-protocol/README.md).
+
 ## Optional Google Drive backup
 
 Only after you connect your Google account and request a backup does Todorbit

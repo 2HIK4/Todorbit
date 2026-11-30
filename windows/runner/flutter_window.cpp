@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <string_view>
+#include <utility>
+
 #include <algorithm>
 #include <cwctype>
 #include <functional>
@@ -155,7 +158,8 @@ class ExplorerFileDropTarget final : public IDropTarget {
 void ShowFileDialog(
     HWND owner, bool save, bool any_file, bool folder,
     bool settings_json,
-    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result,
+    bool smart_import = false) {
   Microsoft::WRL::ComPtr<IFileDialog> dialog;
   HRESULT status = ::CoCreateInstance(
       save ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
@@ -164,7 +168,9 @@ void ShowFileDialog(
     result->Error("dialog_failed", "Could not open the Windows file dialog");
     return;
   }
-  COMDLG_FILTERSPEC filter = settings_json
+  COMDLG_FILTERSPEC filter = smart_import
+      ? COMDLG_FILTERSPEC{L"Todorbit import (*.todorbit)", L"*.todorbit"}
+      : settings_json
       ? COMDLG_FILTERSPEC{L"Todorbit settings (*.json)", L"*.json"}
       : COMDLG_FILTERSPEC{L"SQLite database (*.sqlite)", L"*.sqlite"};
   if ((!any_file && !folder) || settings_json) status = dialog->SetFileTypes(1, &filter);
@@ -187,8 +193,9 @@ void ShowFileDialog(
     return;
   }
   if (FAILED(status)) {
-    result->Error("dialog_failed", settings_json
-        ? "Windows could not select a settings file"
+    result->Error("dialog_failed", smart_import
+        ? "Windows could not select an import file"
+        : settings_json ? "Windows could not select a settings file"
         : "Windows could not select a database file");
     return;
   }
@@ -304,8 +311,10 @@ bool DecodeColor(const std::string& text, COLORREF* color) {
 
 }  // namespace
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project, bool background)
-    : project_(project), background_(background) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             bool background, std::string import_path)
+    : project_(project), background_(background),
+      pending_import_(std::move(import_path)) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -315,6 +324,27 @@ void FlutterWindow::DeliverActivation() {
   activation_channel_->InvokeMethod(
       "activate", std::make_unique<flutter::EncodableValue>(pending_activation_));
   pending_activation_.clear();
+}
+
+void FlutterWindow::QueueSmartImport(std::string path) {
+  if (path.empty() || path == pending_import_) return;
+  if (pending_import_.empty()) {
+    pending_import_ = std::move(path);
+  } else {
+    import_overflow_ = true;
+  }
+  NotifySmartImport();
+}
+
+void FlutterWindow::NotifySmartImport() {
+  if (!smart_import_ready_ || !smart_import_channel_) return;
+  if (import_overflow_) {
+    smart_import_channel_->InvokeMethod("overflow", nullptr);
+    import_overflow_ = false;
+  }
+  if (!pending_import_.empty()) {
+    smart_import_channel_->InvokeMethod("available", nullptr);
+  }
 }
 
 bool FlutterWindow::OnCreate() {
@@ -429,6 +459,33 @@ bool FlutterWindow::OnCreate() {
           result->NotImplemented();
         }
       });
+  smart_import_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "todorbit/smart_import",
+          &flutter::StandardMethodCodec::GetInstance());
+  smart_import_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() == "ready" && !background_) {
+          if (smart_import_ready_) {
+            pending_import_.clear();
+            import_overflow_ = false;
+          }
+          smart_import_ready_ = true;
+          result->Success();
+          NotifySmartImport();
+        } else if (call.method_name() == "take" && smart_import_ready_) {
+          if (pending_import_.empty()) result->Success();
+          else {
+            auto path = std::exchange(pending_import_, {});
+            result->Success(flutter::EncodableValue(std::move(path)));
+          }
+        } else if (call.method_name() == "acknowledge" && smart_import_ready_) {
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
+      });
   file_dialog_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(),
@@ -444,6 +501,8 @@ bool FlutterWindow::OnCreate() {
           ShowFileDialog(GetHandle(), false, false, false, true, std::move(result));
         } else if (call.method_name() == "saveSettings") {
           ShowFileDialog(GetHandle(), true, false, false, true, std::move(result));
+        } else if (call.method_name() == "openSmartImport" && smart_import_ready_) {
+          ShowFileDialog(GetHandle(), false, false, false, false, std::move(result), true);
         } else if (call.method_name() == "openFile") {
           ShowFileDialog(GetHandle(), false, true, false, false, std::move(result));
         } else if (call.method_name() == "openFolder") {
@@ -512,6 +571,17 @@ bool FlutterWindow::OnCreate() {
   file_drop_target_ = new ExplorerFileDropTarget(
       [this](const char* event, POINT position,
              const std::vector<std::string>& paths) {
+        if (smart_import_ready_ && std::string_view(event) == "drop") {
+          const auto candidate = std::find_if(paths.begin(), paths.end(), IsTodorbitPath);
+          if (candidate != paths.end()) {
+            if (std::find_if(candidate + 1, paths.end(), IsTodorbitPath) != paths.end()) {
+              import_overflow_ = true;
+            }
+            QueueSmartImport(*candidate);
+            NotifySmartImport();
+            return;
+          }
+        }
         if (!file_drop_channel_) return;
         flutter::EncodableMap details;
         if (std::string(event) != "leave") {
@@ -552,6 +622,7 @@ void FlutterWindow::OnDestroy() {
   }
   file_drop_available_ = false;
   if (flutter_controller_) {
+    smart_import_channel_.reset();
     file_dialog_channel_.reset();
     window_theme_channel_.reset();
     activation_channel_.reset();
@@ -571,11 +642,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   if (message == WM_COPYDATA) {
     const auto* packet = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
-    if (packet == nullptr || packet->dwData != 0x54444F52 ||
-        packet->cbData == 0 || packet->cbData > 4096 ||
-        packet->lpData == nullptr) return FALSE;
+    if (packet == nullptr || packet->lpData == nullptr || packet->cbData == 0) {
+      return FALSE;
+    }
     const auto* bytes = static_cast<const char*>(packet->lpData);
-    pending_activation_.assign(bytes, bytes + packet->cbData);
+    if (packet->dwData == kSmartImportActivation &&
+        packet->cbData <= kSmartImportPathBytes && !background_) {
+      QueueSmartImport(std::string(bytes, packet->cbData));
+    } else if (packet->dwData == 0x54444F52 && packet->cbData <= 4096) {
+      pending_activation_.assign(bytes, bytes + packet->cbData);
+    } else {
+      return FALSE;
+    }
     if (::IsIconic(hwnd)) ::ShowWindow(hwnd, SW_RESTORE);
     else ::ShowWindow(hwnd, SW_SHOW);
     ::SetForegroundWindow(hwnd);

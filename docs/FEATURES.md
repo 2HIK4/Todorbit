@@ -11,9 +11,9 @@ Experimental development branch may contain changes since Beta 30. The source
 and test links below are pinned to the release commit. Consult the
 [changelog](../CHANGELOG.md) before attributing later changes to a release.
 
-The isolated Smart Import development checkpoint has a debug-only preview.
-See the [developer handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
-for its availability and test scope.
+An unpublished development checkpoint implements experimental .todorbit v1
+intake and preview behind a build opt-in. See the [format resources](import-protocol/README.md)
+and [verification scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover).
 
 ## How to read the catalogue
 

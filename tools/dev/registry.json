@@ -1,14 +1,14 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-29T19:46:17.9046971+03:00",
-    "TotalTests":  236,
+    "GeneratedAt":  "2026-11-30T08:13:22.1725575+03:00",
+    "TotalTests":  238,
     "Metrics":  {
-                    "TotalExecutableSuites":  236,
-                    "DartUnitAndWidgetSuites":  213,
+                    "TotalExecutableSuites":  238,
+                    "DartUnitAndWidgetSuites":  215,
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  20,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1325
+                    "EstimatedIndividualTestCases":  1339
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -1580,6 +1580,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/mobile_workspace_test.dart",
                       "Tier":  "Level3_DeferredRegression",
                       "Features":  [
+                                       "smart-import",
                                        "task-lists",
                                        "mobile"
                                    ],
@@ -2262,6 +2263,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/repository_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "smart-import",
                                        "tasks",
                                        "database"
                                    ],
@@ -2695,6 +2697,26 @@
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: shared_inbox_task_integration_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_intake_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_intake_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_intake_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_intake_test",
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "pub_get"
@@ -3520,6 +3542,26 @@
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: today_workspace_redesign_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:todorbit_protocol_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/todorbit_protocol_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/todorbit_protocol_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: todorbit_protocol_test",
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "pub_get"

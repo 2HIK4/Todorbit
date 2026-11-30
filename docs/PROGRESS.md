@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import Phase 3 (2026-11-30)
+
+Implemented the v1 adapter, schema and examples, Experimental build opt-in,
+offline AI guidance, and Windows and Android foreground file delivery.
+The next checkpoint is the permanent [Smart Import TDAT extension](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+See the [ledger](TEST_RUN_LEDGER.md#smart-import-phase-3-2026-11-30) and the
+[independent review](AI_REVIEW_HISTORY.md#smart-import-phase-3-2026-11-30).
+
 ## Smart Import Phase 2 (2026-11-30)
 
 Added the internal List and Calendar workspace, draft editors, shared

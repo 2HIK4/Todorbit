@@ -1,5 +1,14 @@
 # Deferred Verification Backlog
 
+## Smart Import Phase 3 acceptance (2026-11-30)
+
+The [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest)
+defines the permanent TDAT extension for protocol, draft safety, Windows
+and Android delivery, UX, performance and packaged compatibility. Retain
+Phase 1 and Phase 2 coverage below. Physical devices, native input,
+installed association, migration and paired Sync require separate
+acceptance before publication.
+
 ## Smart Import Phase 2 acceptance (2026-11-30)
 
 The [Phase 2 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest)

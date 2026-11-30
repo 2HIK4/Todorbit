@@ -1,5 +1,21 @@
 # Independent AI review history
 
+## Smart Import Phase 3 (2026-11-30)
+
+Independent source review traced parsing, Android provider delivery,
+Windows activation and packaging, and the App Lock/Apply boundary.
+It identified a lost in-flight Android grant on recreation, stale launch
+replay, a no-name provider MIME fallback gap, Gradle comparison syntax
+and Inno option ordering. The correction added a bounded lease with
+acknowledgment, restored delivery state without replaying a prior launch,
+retained the vendor MIME hint, and corrected build option handling.
+The follow-up confirmed the external recreation fixes and found that a
+SAF picker result could outlive its Flutter callback. The delivery queue
+now accepts that result. Windows path guidance documents mapped-drive
+and junction behavior.
+The reviewer found no automatic Apply path. Platform acceptance remains
+in the [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+
 ## Smart Import Phase 2 (2026-11-30)
 
 Independent source review traced App Lock, child navigation, persisted

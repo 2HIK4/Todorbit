@@ -53,6 +53,7 @@ class ShareReceiverActivity : Activity() {
         var saved = 0
         var duplicates = 0
         var failed = 0
+        val imports = mutableListOf<Uri>()
         for (uri in uris) {
             try {
                 if (!canRead(uri)) {
@@ -61,6 +62,11 @@ class ShareReceiverActivity : Activity() {
                 }
                 val name = displayName(uri)
                 val suppliedMime = contentResolver.getType(uri) ?: intent.type
+                if (BuildConfig.SMART_IMPORT_ENABLED &&
+                    (isSmartImportName(name) || suppliedMime == SMART_IMPORT_MIME)) {
+                    imports.add(uri)
+                    continue
+                }
                 val mime = if (suppliedMime.isNullOrBlank() ||
                     suppliedMime == "*/*" || suppliedMime == "application/octet-stream"
                 ) {
@@ -85,8 +91,23 @@ class ShareReceiverActivity : Activity() {
                 if (duplicates > 0) add("$duplicates already present")
                 if (failed > 0) add("$failed could not be saved")
             }.joinToString(". ")
-            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+            if (message.isNotEmpty()) {
+                Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+            }
             if (saved > 0) MainActivity.notifySharedInboxUpdated()
+            if (imports.size == 1) {
+                try {
+                    startActivity(Intent(this, MainActivity::class.java)
+                        .setAction(Intent.ACTION_VIEW)
+                        .setDataAndType(imports.single(), SMART_IMPORT_MIME)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Open the file in Smart Import to renew access", Toast.LENGTH_SHORT).show()
+                }
+            } else if (imports.size > 1) {
+                Toast.makeText(this, "Share one .todorbit file at a time", Toast.LENGTH_SHORT).show()
+            }
             finish()
         }
     }

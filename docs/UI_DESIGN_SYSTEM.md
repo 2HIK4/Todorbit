@@ -1,5 +1,10 @@
 # Todorbit Design System
 
+External file intake belongs in the existing workspace actions. Offer
+draft recovery and actionable errors without exposing source paths or
+payloads. Keep instructions available offline.
+[Smart Import intake](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
 **Draft previews.** Keep view context across List and Calendar. Distinguish
 proposed and existing rows with spoken and visible labels. Use standard
 editor fields with a draft-specific save command and keep existing

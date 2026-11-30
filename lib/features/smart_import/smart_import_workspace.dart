@@ -28,6 +28,7 @@ Future<ImportCommitReceipt?> openSmartImportPreview(
   required AppController app,
   required PrivacyManager privacy,
   ImportDocument? document,
+  bool resumeIdenticalDraft = false,
 }) async {
   final controller = app.smartImport;
   if (privacy.locked || controller == null) return null;
@@ -76,6 +77,7 @@ Future<ImportCommitReceipt?> openSmartImportPreview(
                       app: app,
                       controller: controller,
                       incoming: document,
+                      resumeIdenticalDraft: resumeIdenticalDraft,
                       busy: busy,
                       requireAccess: requireAccess,
                       close: ([receipt]) {
@@ -115,6 +117,7 @@ class _SmartImportWorkspace extends StatefulWidget {
     required this.app,
     required this.controller,
     required this.incoming,
+    required this.resumeIdenticalDraft,
     required this.busy,
     required this.requireAccess,
     required this.close,
@@ -122,6 +125,7 @@ class _SmartImportWorkspace extends StatefulWidget {
   final AppController app;
   final SmartImportController controller;
   final ImportDocument? incoming;
+  final bool resumeIdenticalDraft;
   final ValueNotifier<bool> busy;
   final VoidCallback requireAccess;
   final void Function([ImportCommitReceipt?]) close;
@@ -224,6 +228,13 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
     final recovered = await widget.controller.recover();
     if (!_allowed) return;
     damaged = false;
+    final source = incoming;
+    if (widget.resumeIdenticalDraft &&
+        source != null &&
+        recovered.draft?.content.sourceDigest ==
+            importDigest(source.toRecord())) {
+      setState(() => incoming = null);
+    }
     if (recovered.stage == ImportDraftStage.empty && incoming != null) {
       await _startIncoming();
     } else if (recovered.stage == ImportDraftStage.editing) {

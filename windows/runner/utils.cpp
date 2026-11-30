@@ -67,3 +67,15 @@ std::string Utf8FromUtf16(const wchar_t* utf16_string) {
   }
   return utf8_string;
 }
+
+bool IsTodorbitPath(const std::string& path) {
+  constexpr char suffix[] = ".todorbit";
+  constexpr size_t length = sizeof(suffix) - 1;
+  if (path.size() <= length || path.size() > kSmartImportPathBytes) return false;
+  for (size_t index = 0; index < length; ++index) {
+    char value = path[path.size() - length + index];
+    if (value >= 'A' && value <= 'Z') value = static_cast<char>(value + ('a' - 'A'));
+    if (value != suffix[index]) return false;
+  }
+  return true;
+}

@@ -33,3 +33,8 @@ Static checks cover page structure, image attributes, local links, selected them
 ## Deployment
 
 `.github/workflows/pages.yml` runs `python website/verify.py`, deploys `website/dist/` via `actions/deploy-pages`, only on explicit workflow_dispatch with publish_approved=true from main. Once GitHub Pages reports the new deployment, run python website/verify_live.py from the deployed commit.
+
+When an enabled Smart Import build is published, link the protocol
+resources from that release tag. The [v1 source resources](../docs/import-protocol/README.md)
+describe an unreleased checkpoint and should stay separate from current
+download and feature claims.

@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-11-30 Smart Import v1 protocol and delivery
+
+Use closed Draft 2020-12 shapes and local IDs, with runtime admission before
+draft replacement. Keep graph and interval diagnostics in the preview.
+Bind delivery to one foreground profile and distinguish OS replay from
+intentional selection. Windows uses per-user Open with and Android uses
+grant-bound content reads. Both use a prerelease build opt-in.
+See the [protocol and intake decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
 ## 2026-11-30 Smart Import preview and App Lock boundary
 
 Use one foreground draft workspace on both platforms. Pass typed origin and

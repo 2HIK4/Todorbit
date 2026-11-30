@@ -1,4 +1,6 @@
 import '../settings/privacy_dialog.dart';
+import '../../platform/smart_import_files.dart';
+import '../smart_import/smart_import_host.dart';
 import '../smart_import/smart_import_fixture.dart';
 import '../smart_import/smart_import_workspace.dart';
 import '../time_tracking/compact_task_timer.dart';
@@ -538,6 +540,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
           ),
           onSelected: (value) {
             if (value == 'new-task') task();
+            handleSmartImportMenu(context, value);
             if (value == 'smart-import' || value == 'smart-import-demo') {
               openSmartImportPreview(
                 context,
@@ -569,12 +572,13 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
             }
           },
           itemBuilder: (_) => [
+            if (smartImportEnabled) ...smartImportMenuItems(),
             if (smartImportFixtureEnabled)
               const PopupMenuItem(
                 value: 'smart-import-demo',
                 child: Text('Smart Import sample'),
               ),
-            if (smartImportFixtureEnabled)
+            if (smartImportFixtureEnabled && !smartImportEnabled)
               const PopupMenuItem(
                 value: 'smart-import',
                 child: Text('Resume import draft'),

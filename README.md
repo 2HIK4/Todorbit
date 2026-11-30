@@ -46,6 +46,10 @@ The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities acros
 
 ---
 
+The [.todorbit v1 specification and examples](docs/import-protocol/README.md)
+document the unreleased Smart Import checkpoint for developers and AI file
+generation. The published Beta 30 feature list describes the current release.
+
 ## Architecture & Engineering Principles
 
 Todorbit enforces a strict 4-tier architecture validated automatically on CI by `python tools/test_architecture_boundaries.py`:

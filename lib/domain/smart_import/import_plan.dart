@@ -161,6 +161,16 @@ abstract final class ImportValidator {
     ImportKind.session: {'taskId', 'startsAt', 'endsAt', 'sourceId'},
   };
 
+  static const requiredFields = {
+    ImportKind.category: {'title'},
+    ImportKind.project: {'title', 'categoryId'},
+    ImportKind.task: {'title'},
+    ImportKind.checklist: {'title', 'taskId'},
+    ImportKind.checklistItem: {'title', 'taskId'},
+    ImportKind.event: {'title', 'startsAt', 'endsAt'},
+    ImportKind.session: {'taskId', 'startsAt', 'endsAt'},
+  };
+
   static const _references = {
     'categoryId': ImportKind.category,
     'projectId': ImportKind.project,
@@ -238,15 +248,7 @@ abstract final class ImportValidator {
         normalized[field] = normalizedValue;
       }
 
-      final requiredFields = switch (source.kind) {
-        ImportKind.session => const ['taskId', 'startsAt', 'endsAt'],
-        ImportKind.event => const ['title', 'startsAt', 'endsAt'],
-        ImportKind.project => const ['title', 'categoryId'],
-        ImportKind.checklistItem => const ['title', 'taskId'],
-        ImportKind.checklist => const ['title', 'taskId'],
-        _ => const ['title'],
-      };
-      for (final field in requiredFields) {
+      for (final field in requiredFields[source.kind]!) {
         if (!source.fields.containsKey(field)) {
           issues.add(('field.required', field));
         }
