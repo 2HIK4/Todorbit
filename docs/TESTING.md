@@ -33,6 +33,13 @@ release reason, not an ordinary UI edit. Record unexecuted Level 3 and Level 4 g
 [Deferred verification](DEFERRED_VERIFICATION.md). Diagnose a failed environment before
 retrying it; change one relevant condition or collect new diagnostic evidence.
 
+### Smart Import verification
+
+Use the [Smart Import scope and evidence matrix](SMART_IMPORT_VERIFICATION.md)
+for protocol, data integrity, preview, performance, compatibility and platform
+checks. Keep native receipts separate from host passes and supplement package
+validation with release acceptance against the exact candidate.
+
 ### Signed Android update and preference verification
 
 The official API 36 16 KiB artifact gate uses the signed x64 candidate and

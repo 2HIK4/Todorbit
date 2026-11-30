@@ -91,6 +91,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Validate Smart Import's public schema and examples
+        run: |
+          python -m pip install -r tools/smart_import/requirements.txt
+          python -m unittest tools.test_smart_import_schema
+
       - name: Validate developer helper, workflows, TDAT safety, SBOM, and security hygiene
         run: |
           python -m unittest discover -s tools -p test_dev_verify.py
@@ -146,6 +151,8 @@ jobs:
         run: |
           flutter analyze --no-pub --no-fatal-infos \
             lib \
+            test/todorbit_protocol_test.dart \
+            test/smart_import_corpus_test.dart \
             test/database_initialization_test.dart \
             test/migration_gate_test.dart \
             test/repository_test.dart \
@@ -162,6 +169,8 @@ jobs:
       - name: Run fast critical regression tests (Level 1 & Critical Level 2)
         run: |
           flutter test --no-pub --concurrency=1 \
+            test/todorbit_protocol_test.dart \
+            test/smart_import_corpus_test.dart \
             test/database_initialization_test.dart \
             test/migration_gate_test.dart \
             test/repository_test.dart \

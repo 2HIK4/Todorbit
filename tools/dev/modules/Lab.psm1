@@ -24,29 +24,37 @@ function Invoke-ScreenshotCapture {
     if (-not $OutputDir) {
         $OutputDir = Join-Path $repoRoot '.buildlog\lab\screenshots'
     }
+    $isSmartImport = $Scenario -eq 'smart-import'
+    if ($isSmartImport) {
+        $OutputDir = Join-Path $OutputDir ("smart-import-" + [guid]::NewGuid().ToString('N'))
+    }
     if (-not (Test-Path -LiteralPath $OutputDir)) {
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
     }
 
     $flutterBat = Resolve-TodorbitTool -Tool 'flutter'
-    $testScript = Join-Path $repoRoot 'test\lab_render_test.dart'
-
-    # Set UIUX_CAPTURE_DIR environment variable for test process
-    $env:UIUX_CAPTURE_DIR = $OutputDir
-
-    $filterArg = if ($Scenario -and $Scenario -ne 'all') { @('--plain-name', $Scenario) } else { @() }
-    $testArgs = @('test', $testScript, '--no-pub') + $filterArg
-
-    $startTime = Get-Date
-    $output = & $flutterBat @testArgs 2>&1
-    $exitCode = $LASTEXITCODE
-    $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)
+    $testScript = Join-Path $repoRoot $(if ($isSmartImport) { 'test/smart_import_preview_test.dart' } else { 'test/lab_render_test.dart' })
+    $filterArg = if (-not $isSmartImport -and $Scenario -and $Scenario -ne 'all') { @('--plain-name', $Scenario) } else { @() }
+    $testArgs = @('test', $testScript, '--no-pub', '--concurrency=1') + $filterArg
+    $run = Invoke-BoundedProcess -FilePath $flutterBat -Arguments $testArgs `
+        -WorkingDirectory $repoRoot -RepoRoot $repoRoot `
+        -Environment @{UIUX_CAPTURE_DIR = $OutputDir}
+    $exitCode = $run.ExitCode
+    $durationMs = $run.DurationSeconds * 1000
 
     $capturedFiles = @(Get-ChildItem -Path $OutputDir -Filter '*.png' -ErrorAction SilentlyContinue)
 
+    $completeCapture = $true
+    if ($isSmartImport) {
+        $completeCapture = ($capturedFiles.Count -eq 7) -and -not @(
+            $capturedFiles | Where-Object { -not (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($_.FullName, '.json'))) }
+        ).Count
+    }
+
     $result = [pscustomobject]@{
         Scenario = $Scenario
-        Success = ($exitCode -eq 0)
+        Success = ($exitCode -eq 0 -and $completeCapture)
+        LogFile = $run.LogFile
         ExitCode = $exitCode
         DurationMs = $durationMs
         ScreenshotsCaptured = $capturedFiles.Count
@@ -54,8 +62,20 @@ function Invoke-ScreenshotCapture {
         Screenshots = @($capturedFiles | Select-Object -ExpandProperty Name)
     }
 
+    if ($isSmartImport) {
+        $result | Add-Member -NotePropertyName 'Status' -NotePropertyValue $(if ($result.Success) { 'PASS' } else { 'FAIL' })
+        $result | Add-Member -NotePropertyName 'Source' -NotePropertyValue (git -C $repoRoot rev-parse HEAD)
+        $result | Add-Member -NotePropertyName 'Dirty' -NotePropertyValue ([bool]@(git -C $repoRoot status --porcelain))
+        $result | Add-Member -NotePropertyName 'ToolkitVersion' -NotePropertyValue (Get-TestRegistry).Version
+        $result | Add-Member -NotePropertyName 'EvidenceType' -NotePropertyValue 'Flutter offscreen widget capture'
+        $result | Add-Member -NotePropertyName 'ReceiptPath' -NotePropertyValue (Join-Path $OutputDir 'result.json')
+        [IO.File]::WriteAllText($result.ReceiptPath, ($result | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+    }
+
     if ($Json) {
-        return ($result | ConvertTo-Json -Depth 4)
+        $result | ConvertTo-Json -Depth 4
+        if (-not $result.Success) { throw "Capture failed. Log: $($run.LogFile)" }
+        return
     }
 
     $statusColor = if ($result.Success) { 'Green' } else { 'Red' }
@@ -76,7 +96,7 @@ function Invoke-ScreenshotCapture {
 
     if (-not $result.Success) {
         Write-Host "Render error output:" -ForegroundColor Red
-        $output | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+        Get-Content -LiteralPath $run.LogFile -Tail 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
         throw "UI render check failed for scenario: $Scenario"
     }
 }

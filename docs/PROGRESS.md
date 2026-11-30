@@ -1,5 +1,12 @@
 # Progress
 
+## Smart Import Phase 4 (2026-11-30)
+
+Extended TDAT with deterministic protocol fixtures, host and database safety
+suites, screenshot and performance capture, and native delivery harnesses.
+See the [handover](SMART_IMPORT_VERIFICATION.md), [test ledger](TEST_RUN_LEDGER.md#smart-import-phase-4-2026-11-30)
+and [review](AI_REVIEW_HISTORY.md#smart-import-phase-4-2026-11-30).
+
 ## Smart Import Phase 3 (2026-11-30)
 
 Implemented the v1 adapter, schema and examples, Experimental build opt-in,

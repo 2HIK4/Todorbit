@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-11-30 Smart Import verification evidence
+
+Reuse TDAT's registry, bounded processes and receipts. Use independent parser
+outcomes and full disposable SQLite comparisons for transaction assertions.
+Keep test injection in synthetic SQLite and the Android provider in the test
+APK. Require fresh native evidence for the identified artifact and isolated
+profile. See the [verification guide](SMART_IMPORT_VERIFICATION.md).
+
 ## 2026-11-30 Smart Import v1 protocol and delivery
 
 Use closed Draft 2020-12 shapes and local IDs, with runtime admission before

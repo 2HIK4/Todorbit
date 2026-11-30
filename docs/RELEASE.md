@@ -134,6 +134,9 @@ these passed from compilation, self-tests or a previous release.
 
 ## Build and install
 
+An opt-in Smart Import candidate adds the [native delivery and package gates](SMART_IMPORT_VERIFICATION.md#preparation-and-sequence-for-the-verification-phase).
+Keep the enabled and disabled artifact identities separate in the release ledger.
+
 For in-app update package naming, verification, installed/portable recovery,
 and publishing requirements, see [Software updates](SOFTWARE_UPDATES.md).
 

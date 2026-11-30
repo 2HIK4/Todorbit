@@ -1,5 +1,14 @@
 # Independent AI review history
 
+## Smart Import Phase 4 (2026-11-30)
+
+A separate read-only reviewer checked fixture admission, SQLite isolation,
+migration and benchmark assertions. Corrections require authorization at the
+publication boundary, prove Undo and Redo independently, exercise receipt
+index/use after migration, and isolate the aggregate reference cap with a
+direct reference. Benchmark metadata labels process peak RSS as cumulative.
+Actual native platform acceptance is tracked in the deferred backlog.
+
 ## Smart Import Phase 3 (2026-11-30)
 
 Independent source review traced parsing, Android provider delivery,

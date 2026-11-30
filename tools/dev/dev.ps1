@@ -30,12 +30,20 @@ param(
     [switch]$Resume,
     [switch]$ConfigOnly,
     [switch]$RequireArtifacts,
+    [string]$ApplicationBinary,
+    [string]$Device,
+    [string]$CandidateApk,
+    [string]$CandidateSha256,
+    [string]$FixtureApk,
+    [string]$FixtureSha256,
     [string]$Feature,
     [string[]]$ChangedPaths = @(),
     [string[]]$Tests = @(),
     [string]$Platform = 'None',
     [string]$Scenario,
     [string]$Fixture,
+    [int]$Seed = 42,
+    [Nullable[int]]$Items,
     [string]$FailureId,
     [Alias('baseline-ref')][string]$BaselineRef,
     [switch]$Shadow,
@@ -108,8 +116,11 @@ function Show-Help {
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
     Write-Host ""
     Write-Host "Laboratory & Diagnostics:" -ForegroundColor Yellow
-    Write-Host "  dev fixture <name>                     Generate synthetic workspace (empty, small, typical, large)." -ForegroundColor Gray
+    Write-Host "  dev fixture <name>                     Generate a synthetic workspace." -ForegroundColor Gray
+    Write-Host "  dev fixture smart-import <case>        Generate a .todorbit fixture. Optional -Seed and -Items (course)." -ForegroundColor Gray
     Write-Host "  dev screenshot <scenario>              Capture offscreen UI layout / theme render." -ForegroundColor Gray
+    Write-Host "  dev runtime windows [cold|warm|all] -Scenario smart-import -ApplicationBinary <path>" -ForegroundColor Gray
+    Write-Host "  dev runtime android -Scenario smart-import -Device emulator-N -CandidateApk ... -CandidateSha256 ... -FixtureApk ... -FixtureSha256 ..." -ForegroundColor Gray
     Write-Host "  dev runtime <windows|android>          Execute isolated runtime verification." -ForegroundColor Gray
     Write-Host "  dev diagnose last                      Extract diagnostics and logs for last test failure." -ForegroundColor Gray
     Write-Host "  dev reproduce <failure-id>             Generate self-contained reproduction script." -ForegroundColor Gray
@@ -469,8 +480,13 @@ try {
     }
     'fixture' {
         $targetFixture = if ($Fixture) { $Fixture } else { $Subcommand }
-        if (Get-Command 'Invoke-GenerateFixture' -ErrorAction SilentlyContinue) {
-            Invoke-GenerateFixture -Name $targetFixture -Json:$Json
+        if ($targetFixture -eq 'smart-import') {
+            Ensure-TodorbitEnvironment
+            $case = if ($Target) { $Target } else { 'minimal' }
+            Invoke-SmartImportFixture -Case $case -Seed $Seed -Items $Items -Json:$Json
+        } elseif (Get-Command 'Invoke-GenerateFixture' -ErrorAction SilentlyContinue) {
+            if ($null -ne $Items) { throw '-Items requires the smart-import course case.' }
+            Invoke-GenerateFixture -Name $targetFixture -Seed $Seed -Json:$Json
         } else {
             throw "Fixtures module not loaded."
         }
@@ -494,7 +510,19 @@ try {
     'runtime' {
         Ensure-TodorbitEnvironment
         $targetPlatform = if ($Platform -and $Platform -ne 'None') { $Platform } elseif ($Subcommand) { $Subcommand } else { 'windows' }
-        if ($targetPlatform.ToLowerInvariant() -match 'android') {
+        if ($Scenario -eq 'smart-import') {
+            if ($LiveApp -or $BuildLiveApp) { throw 'Smart Import runtime requires prebuilt artifacts.' }
+            $delivery = if ($Target) { $Target } else { 'all' }
+            switch ($targetPlatform) {
+                'windows' { Invoke-SmartImportWindowsDelivery -ApplicationBinary $ApplicationBinary -Delivery $delivery -Json:$Json }
+                'android' {
+                    Invoke-SmartImportAndroidDelivery -Delivery $delivery -Device $Device `
+                        -CandidateApk $CandidateApk -CandidateSha256 $CandidateSha256 `
+                        -FixtureApk $FixtureApk -FixtureSha256 $FixtureSha256 -Json:$Json
+                }
+                default { throw 'Smart Import runtime platform must be Windows or Android.' }
+            }
+        } elseif ($targetPlatform.ToLowerInvariant() -match 'android') {
             if (Get-Command 'Invoke-AndroidRuntimeAutomation' -ErrorAction SilentlyContinue) {
                 if ($Json) { Invoke-AndroidRuntimeAutomation -Json }
                 else { $null = Invoke-AndroidRuntimeAutomation }
@@ -540,6 +568,7 @@ try {
         $selfTestScript = Join-Path $PSScriptRoot 'test_toolkit_self.ps1'
         if (Test-Path -LiteralPath $selfTestScript) {
             & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $selfTestScript
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         } else {
             # Run inline core self-tests
             $docResult = Invoke-TodorbitDoctor -Json

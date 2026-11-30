@@ -1,0 +1,16 @@
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="io.github.hik4.todorbit" />
+    </queries>
+    <application>
+        <activity
+            android:name="io.github.hik4.todorbit.SmartImportFixtureActivity"
+            android:exported="true" />
+        <provider
+            android:name="io.github.hik4.todorbit.SmartImportFixtureProvider"
+            android:authorities="io.tdat.fixtures.todorbit"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

@@ -34,6 +34,9 @@ with Dart. On Windows, resolve the Dart executable explicitly.
 dart run tools/validate_todorbit.dart docs/import-protocol/examples/minimal.todorbit
 ```
 
+Run the [TDAT protocol and schema scopes](../SMART_IMPORT_VERIFICATION.md#commands-and-evidence)
+for the official examples, independent schema checks and exact parser boundary fixtures.
+
 The command performs offline draft validation. Existing planner conflicts,
 profile bindings, receipts and Apply are checked by Todorbit. A separate
 JSON Schema validator can check the structural contract with format

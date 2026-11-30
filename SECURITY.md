@@ -22,6 +22,10 @@ reproduction details out of public issues.
   App Lock invalidates delayed results and Android uses temporary read
   grants. File opening cannot confirm a transaction.
   See [protocol limits](docs/import-protocol/SPECIFICATION.md#validation-and-limits).
+  TDAT fault injection uses disposable SQLite profiles, and the synthetic
+  Android provider ships in the test APK. Native delivery acceptance uses
+  explicit isolated artifacts and excludes owner profiles and credentials.
+  See [verification and evidence](docs/SMART_IMPORT_VERIFICATION.md).
 
 - The local SQLite database and local recovery copies are readable by the
   operating-system account that owns them. Todorbit's optional PIN locks the

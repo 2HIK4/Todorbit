@@ -1,5 +1,31 @@
 # Persistent test run ledger
 
+## Smart Import Phase 4 (2026-11-30)
+
+Base `db66ce1500e159c7a39abdd5274547968a44ee81` on
+`codex/smart-import-phase-zero`. Used synthetic data and disposable SQLite
+profiles on Windows 11 with Flutter 3.47.7 and Dart 3.13.5.
+
+| Check | Observed evidence |
+| --- | --- |
+| TDAT Quick | 57 parser and corpus checks passed, including an intentionally wrong expectation caught by the harness. Formatting and analysis passed. Receipt `.buildlog/verify/20261130-144158-6421/result.json`. |
+| SQLite data safety and host benchmark | Eight safety checks and six course-size probes passed. The three SQL trigger injections reached their named stages and SQLite/journal comparisons passed. Corrupt and incompatible drafts required explicit recovery. Receipt `.buildlog/verify/20261130-145050-4509/result.json`. |
+| Host migration and platform policy | Migration and five platform contract tests passed in `.buildlog/verify/20261130-144337-2284/`. The preview step in that earlier run failed in the new harness and has a later standalone capture pass. |
+| JSON Schema and runtime negative controls | Three independent schema checks and four native reader/isolation negative controls passed. No native delivery occurred during these tests. |
+| Preview | Wide/light and 320 dp/dark/150% offscreen journeys passed. Seven capture pairs cover List, Calendar, editor and compact Unscheduled with a simulated keyboard. Receipt `.buildlog/lab/screenshots/smart-import-d57c8c0b20374f82aebe2a29b526ba27/result.json`. |
+| Native preflight | Windows and Android missing-artifact invocations returned BLOCKED and wrote receipts under `.buildlog/verify/smart-import-*/`. Kotlin test fixtures compiled against Android SDK 36 with JVM target 17. No Android runtime or packaged Windows process ran. |
+| Toolkit self-test | 21 passed, including fixture hash/reproduction and fail-closed native reader checks. Log `.buildlog/verify/smart-import-phase4-self-test.log`. Registry validation passed with 249 entries. |
+| Governance | Developer instruction routes, links, catalog and governance checks passed. Receipt `.buildlog/verify/20261130-145326-9543/result.json`. |
+
+The single host benchmark series is descriptive. At 250 items it recorded
+about 15 ms for synchronous parse/normalization, 21 ms for draft creation
+with persistence, and 482 ms for the Apply transaction. Cumulative peak RSS
+was 235 MB. The same runtime rejected 500, 1,000 and 5,000 items. This does
+not establish UI responsiveness or support a production cap change.
+Comprehensive acceptance, installed packages, physical device interaction,
+and paired Standard/Private Sync are outstanding. See the
+[verification handover](SMART_IMPORT_VERIFICATION.md).
+
 ## Smart Import Phase 3 (2026-11-30)
 
 Base `2a7124fc7de803f8a485ac522d07f9d7bdedac42` on

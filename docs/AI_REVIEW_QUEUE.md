@@ -1,5 +1,13 @@
 # AI Review Queue
 
+## Smart Import Phase 4 native harness review (2026-11-30)
+
+Fixture, SQLite safety, migration and benchmark assertions received a scoped
+independent review. Have the next native acceptance reviewer examine the
+Windows argv and Android test-APK runners against the actual staged artifacts,
+including process ownership, package cleanup and evidence scope. See the
+[handover](SMART_IMPORT_VERIFICATION.md).
+
 ## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 
 - **Scope & Changes (`security/hardening-supply-chain-and-notices`)**: Enabled `.NET 10` Roslyn analyzers (`widget-shell-probe.csproj`), added `tools/generate-sbom.py` + `tools/test_sbom.py` (SPDX 2.3), added `tools/check_security_hygiene.py` + `tools/test_security_hygiene.py`, pinned all external actions across Android/Pages/verification workflows, added `.github/workflows/codeql.yml` (`actions`, `python`, `csharp`, conditional `java-kotlin`) and `.github/workflows/ci.yml` `dotnet-checks` + aggregate `CI Gate` (`ci-gate`), added non-PR `actions/attest-build-provenance` + SPDX SBOM emission in `windows-ci.yml` and `android-release.yml` (GitHub artifacts only), updated `THIRD_PARTY_NOTICES.md` & `tools/test_prepare_android_release.py` (CRLF + split-APK notices/checksums), and wired TDAT `Impact.psm1` + `registry.json` (`233` tests).

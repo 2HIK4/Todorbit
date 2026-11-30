@@ -2,6 +2,13 @@
 
 Phase 0 proposal · 29 November 2026 · For owner review
 
+## Phase 4 TDAT implementation handover
+
+The [Smart Import TDAT guide](../SMART_IMPORT_VERIFICATION.md) owns the current
+commands, fixtures, evidence scopes and owner handoff. The manifests below
+specify the remaining acceptance journeys. Phase 4 adds no production paths or
+schema changes.
+
 ## Phase 3 protocol and intake decision
 
 Give published v1 its own closed envelope and grouped collections. Use the

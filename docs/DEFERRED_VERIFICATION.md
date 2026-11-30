@@ -1,5 +1,14 @@
 # Deferred Verification Backlog
 
+## Smart Import Phase 4 handover (2026-11-30)
+
+The [coverage matrix](SMART_IMPORT_VERIFICATION.md#reuse-and-coverage-matrix)
+tracks the automated scopes and remaining harness work. Native argv/provider
+execution, physical interactions, installer and signed candidate upgrade,
+Profile UI traces and real paired Sync remain outstanding. The compact
+Unscheduled search label is visibly truncated in the 320 dp / 150% offscreen
+capture. Include it when reviewing narrow layouts on actual devices.
+
 ## Smart Import Phase 3 acceptance (2026-11-30)
 
 The [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest)

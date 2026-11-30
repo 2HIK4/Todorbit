@@ -85,6 +85,9 @@ assertions, dependencies/configuration and environment before reusing evidence.
 - Never launch concurrent Flutter test processes, Gradle builds, or Android emulators simultaneously.
 - Avoid repetitive full-suite executions; use focused tests during active development.
 
+For Smart Import, use the [TDAT verification handover](SMART_IMPORT_VERIFICATION.md)
+to select host suites, capture preview evidence and stage isolated native inputs.
+
 ## Review and verification tracking
 
 The implementer records scope, tests and source evidence in the

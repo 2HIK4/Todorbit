@@ -133,6 +133,24 @@ Assert-Test "Synthetic fixture generator (empty workspace)" {
     ($fix.Fixture -eq 'empty') -and ($fix.TaskCount -eq 0) -and (Test-Path -LiteralPath $fix.DatabasePath)
 }
 
+Assert-Test "Smart Import fixture bytes and hashes are deterministic" {
+    $first = Invoke-SmartImportFixture -Case course -Seed 432 -Items 25 -Json | ConvertFrom-Json
+    $second = Invoke-SmartImportFixture -Case course -Seed 432 -Items 25 -Json | ConvertFrom-Json
+    $invalid = Invoke-SmartImportFixture -Case references-1001 -Seed 432 -Json | ConvertFrom-Json
+    $hash = (Get-FileHash -LiteralPath $first.Path -Algorithm SHA256).Hash
+    ($first.Path -ne $second.Path) -and ($first.Sha256 -eq $second.Sha256) -and
+        ($first.Sha256 -eq $hash) -and ($first.Measures.items -eq 25) -and
+        ($invalid.ExpectedOutcome -eq 'rejected') -and ($invalid.ExpectedDiagnostic -eq 'limit')
+}
+
+Assert-Test "Smart Import runtime safety negative controls" {
+    $python = Resolve-TodorbitTool 'python'
+    $run = Invoke-BoundedProcess -FilePath $python -Arguments @('-m', 'unittest', 'tools.test_smart_import_runtime') `
+        -WorkingDirectory $repoRoot -RepoRoot $repoRoot -TimeoutSeconds 30
+    if ($run.ExitCode -ne 0) { throw "Runtime self-test failed. Log: $($run.LogFile)" }
+    $true
+}
+
 # 9. Release Package and Architecture Verification (never passes when 0 artifacts exist)
 Assert-Test "Package verification separates config validation from missing artifacts" {
     $pkg = Invoke-PackageVerification -Platform Windows -Json | ConvertFrom-Json

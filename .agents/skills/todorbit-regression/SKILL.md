@@ -5,6 +5,10 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
+For Smart Import, select a [TDAT scope](../../../docs/SMART_IMPORT_VERIFICATION.md)
+according to the affected boundary. Preserve distinct host, native, package
+and owner-dependent evidence and keep profile data synthetic.
+
 Identify changed boundaries with `git diff` and a targeted `rg` search. Reuse nearby tests and the installed Dart/Flutter MCP analyzer, LSP, DTD, and runtime diagnostics when applicable. Run the smallest relevant test set while editing, then widen only for shared behavior or an unresolved failure. Do not claim a test covers a physical Windows interaction it did not perform.
 
 For redesigns, apply the [design system rollout checks](../../../docs/UI_DESIGN_SYSTEM.md#rollout-and-checks). When a pane adapts to a resize, exercise a live edit draft across the breakpoint at regular and enlarged text. Verify the active field and save action remain reachable in the narrow layout. When a palette or preference changes, check applicable contrast, existing data compatibility and a save/reopen round trip.

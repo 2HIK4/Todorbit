@@ -8,7 +8,9 @@
 - Add the experimental .todorbit v1 protocol, offline AI instructions and
   examples, with opt-in Windows and Android file intake.
   Storage schema 30 adds device-local import receipts. Sync records stay on
-  wire schema 29. The user-facing import flow is planned.
+  wire schema 29. Smart Import is available only in opt-in prerelease builds.
+- Add TDAT fixtures, protocol and data-safety checks, preview captures,
+  host benchmarks, and isolated native delivery harnesses for Smart Import.
 
 ## 1.0.19-beta.30+53
 

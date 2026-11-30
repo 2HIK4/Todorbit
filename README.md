@@ -132,6 +132,7 @@ powershell -ExecutionPolicy Bypass -File tools/dev/prepare-windows-plugins.ps1
 # 4. Run architecture boundary checks and documentation verification
 python tools/test_architecture_boundaries.py
 python tools/dev/check-docs.py
+python -m pip install -r tools/smart_import/requirements.txt
 python -m unittest discover -s tools -p "test_*.py"
 
 # 5. Build and run native Windows widget companion self-tests & benchmark
@@ -146,7 +147,7 @@ dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release
 .\dev runtime windows -LiveApp -BuildLiveApp
 ```
 
-Explore [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md), [Testing](docs/TESTING.md), and [Development](docs/DEVELOPMENT.md).
+Explore [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md), [Testing](docs/TESTING.md), [Smart Import verification](docs/SMART_IMPORT_VERIFICATION.md), and [Development](docs/DEVELOPMENT.md).
 
 ---
 

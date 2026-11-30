@@ -1,0 +1,88 @@
+
+"""Negative controls for native evidence readers, without launching apps."""
+
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from tools.smart_import import android_delivery, windows_delivery
+
+
+class WindowsEvidenceTest(unittest.TestCase):
+    def test_draft_requires_integrity_and_the_expected_document(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / "smart_import"
+            directory.mkdir()
+            file = directory / "draft-1.json"
+            self.assertIsNone(windows_delivery.read_draft(root, "Reading"))
+            doc = {"title": "Reading", "rows": [{"id": "read"}]}
+            payload = json.dumps({"id": "synthetic", "content": {"document": doc}})
+            record = {
+                "version": 1, "sequence": 1, "payload": payload,
+                "digest": hashlib.sha256(f"1:1:{payload}".encode()).hexdigest(),
+            }
+            file.write_text(json.dumps(record), encoding="utf-8")
+            self.assertEqual(windows_delivery.read_draft(root, "Reading"), "synthetic")
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                windows_delivery.read_draft(root, "Another title")
+            file.write_text(json.dumps({**record, "digest": "0" * 64}), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "integrity"):
+                windows_delivery.read_draft(root, "Reading")
+
+    def test_preapply_evidence_fails_if_receipt_exists(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            connection = sqlite3.connect(root / "life_manager.sqlite")
+            try:
+                with connection:
+                    connection.execute("PRAGMA user_version=30")
+                    for table in ("tasks", "fixed_events", "sync_journal", "smart_import_receipts"):
+                        connection.execute(f"CREATE TABLE {table} (id TEXT)")
+                self.assertEqual(windows_delivery.no_apply(root), 30)
+                with connection:
+                    connection.execute("INSERT INTO smart_import_receipts VALUES ('unexpected')")
+                with self.assertRaisesRegex(RuntimeError, "smart_import_receipts"):
+                    windows_delivery.no_apply(root)
+            finally:
+                connection.close()
+
+
+class AndroidEvidenceTest(unittest.TestCase):
+    def test_requires_explicit_emulator_and_refuses_existing_installation(self):
+        with self.assertRaises(android_delivery.Blocked):
+            android_delivery.Emulator("adb", "physical-device")
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        responses = ["1", "16384", f"package:{android_delivery.APP}"]
+        with patch.object(emulator, "run", side_effect=responses) as adb:
+            with self.assertRaisesRegex(android_delivery.Blocked, "already has"):
+                emulator.check_target()
+            self.assertEqual(adb.call_count, 3)
+            self.assertTrue(all(call.args[0] == "shell" for call in adb.call_args_list))
+
+    def test_verifies_artifact_hash_and_application_id_before_adb(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            apk = root / "synthetic.apk"
+            apk.write_bytes(b"synthetic")
+            digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+            with patch.object(android_delivery, "ROOT", root), patch.object(
+                android_delivery.subprocess, "run", return_value=SimpleNamespace(
+                    stdout="package: name='unrelated.package' versionCode='1'",
+                ),
+            ) as reader:
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    android_delivery.check_input(apk, "0" * 64, "aapt2", android_delivery.APP)
+                reader.assert_not_called()
+                with self.assertRaisesRegex(ValueError, "wrong application ID"):
+                    android_delivery.check_input(apk, digest, "aapt2", android_delivery.APP)
+                reader.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

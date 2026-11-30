@@ -222,7 +222,7 @@ try {
     if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$') {
       $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
       $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments '--no-pub --concurrency=1 --reporter=expanded'
-      $cached = Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint
+      $cached = if (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
         $receipt.skipped++

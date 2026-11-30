@@ -13,7 +13,8 @@ CONTEXTS_PATH = ROOT / "tools" / "dev" / "feature_contexts.json"
 INELIGIBLE_DART_PATTERN = re.compile(
     r"(runtime_workflow_journey_test\.dart|startup_recovery_journeys_test\.dart|"
     r"resource_journeys_test\.dart|native_widget_launch_integration_test\.dart|"
-    r"performance_benchmark_test\.dart|lab_render_test\.dart|published_update_discovery_test\.dart)$"
+    r"performance_benchmark_test\.dart|smart_import_(?:preview|platform)_test\.dart|"
+    r"todorbit_protocol_test\.dart|lab_render_test\.dart|published_update_discovery_test\.dart)$"
 )
 
 
@@ -46,7 +47,7 @@ class RegistrySyncTest(unittest.TestCase):
         for entry in self.entries:
             path = entry["Path"]
             must_be_ineligible = (
-                entry.get("Type") in ("integration_test", "python_test", "python_script")
+                entry.get("Type") in ("integration_test", "python_test", "python_script", "developer_tool")
                 or bool(INELIGIBLE_DART_PATTERN.search(path))
             )
             if must_be_ineligible and entry.get("EvidenceReuse") != "Ineligible":
