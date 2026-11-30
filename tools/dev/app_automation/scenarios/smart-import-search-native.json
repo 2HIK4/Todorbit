@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "platform": "windows",
+  "smartImport": true,
+  "fixture": "tools/dev/app_automation/scenarios/calendar.todorbit",
+  "steps": [
+    {"id":"draft-before","op":"assert-draft","title":"TDAT native Calendar","row":"pointer-event","expect":{"revision":0,"row":{"id":"pointer-event"}}},
+    {"id":"open-calendar","op":"invoke","selector":{"label":"Calendar","role":43},"optionalUIA":true},
+    {"id":"open-unscheduled","op":"invoke","selector":{"label":"Unscheduled","role":43}},
+    {"id":"task-visible","op":"assert-ui","selector":{"label":"TDAT pointer task","role":43},"expect":{"visible":true}},
+    {"id":"focus-search","op":"click","selector":{"label":"Search tasks","role":42}},
+    {"id":"search-focused","op":"assert-ui","selector":{"label":"Search tasks","role":42},"expect":{"focused":true}},
+    {"id":"type-query","op":"text","value":"no matching draft tasks"},
+    {"id":"no-results","op":"assert-ui","selector":{"label":"No eligible tasks match."},"expect":{"visible":true}},
+    {"id":"task-filtered-out","op":"assert-ui","selector":{"label":"TDAT pointer task","role":43},"absent":true},
+    {"id":"select-query","op":"keys","keys":["Control","A"]},
+    {"id":"clear-query","op":"keys","keys":["Backspace"]},
+    {"id":"task-restored","op":"assert-ui","selector":{"label":"TDAT pointer task","role":43},"expect":{"visible":true}},
+    {"id":"draft-unmodified","op":"assert-draft","title":"TDAT native Calendar","row":"pointer-event","sameAs":"draft-before","stableMs":500},
+    {"id":"capture-unfiltered","op":"screenshot"}
+  ]
+}

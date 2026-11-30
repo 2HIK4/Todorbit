@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-01 TDAT application automation
+
+Keep the application driver outside production binaries. A versioned scenario
+owns the process tree and per-run portable profile. Reuse the PID/HWND-scoped
+MSAA bridge. Use WinApp UIA as an explicit optional backend on the Flutter
+child, and reserve physical input for interactions that need it. Validate
+dispatch through read-only UI or durable postconditions. App profile isolation
+allows laptop workspace testing. OS mutations still use a clean guest.
+[Application automation](APPLICATION_AUTOMATION.md)
+
 ## 2026-11-30 Windows packaged consent evidence
 
 Bind the accessibility query to the launched process's Flutter view.

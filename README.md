@@ -110,6 +110,9 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 
 ## Building, Testing & TDAT (`.\dev`)
 
+Run live Windows contributor scenarios through `./dev app list`.
+[Isolated application automation](docs/APPLICATION_AUTOMATION.md)
+
 ### Prerequisites
 
 - **Flutter** `3.47.7` (Dart `3.13.5`) with Windows desktop enabled

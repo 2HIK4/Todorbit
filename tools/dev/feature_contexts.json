@@ -18,6 +18,20 @@
     "documentation": ["docs/proposals/SMART_IMPORT_ARCHITECTURE.md", "docs/DEFERRED_VERIFICATION.md", "docs/import-protocol/README.md", "docs/SMART_IMPORT_VERIFICATION.md"],
     "fixtures": ["dev fixture smart-import course -Items 25", "dev fixture smart-import bytes-1048577"]
   },
+  "app-automation": {
+    "summary": "Windows isolated app sessions, accessibility, input and durable assertions.",
+    "primaryRequirements": ["Use a synthetic portable profile.", "Prove input with a visible or durable result."],
+    "entryPoints": {
+      "command": ["tools/dev/dev.ps1", "tools/dev/app_automation/cli.py"],
+      "runtime": ["tools/dev/app_automation/session.py", "tools/dev/app_automation/windows_desktop.py"],
+      "scenarios": ["tools/dev/app_automation/scenarios"]
+    },
+    "architectureBoundaries": ["Own the Windows job and exact HWND.", "Require opt-in and guard physical input.", "Read only from the session profile."],
+    "historicalInvariants": ["A dispatched action cannot prove a state change.", "Live scenario evidence is ineligible for reuse."],
+    "documentation": ["docs/APPLICATION_AUTOMATION.md"],
+    "applicableSkills": [".agents/skills/todorbit-app-automation/SKILL.md"],
+    "fixtures": ["dev fixture smart-import course -Items 25 -Seed 42"]
+  },
   "smart-import-quick": {"summary": "Fast production parser, examples and deterministic boundaries.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
   "smart-import-protocol": {"summary": "Production v1 decoder, parser outcomes and published field inventory.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
   "smart-import-runtime-self": {"summary": "Negative controls for native artifact, isolation and persisted-state harnesses.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"]},

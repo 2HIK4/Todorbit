@@ -8,6 +8,11 @@ reproduction details out of public issues.
 
 ## Data protection
 
+TDAT application sessions drive a staged synthetic portable and own the
+Windows process tree. The registry, desktop and shell remain shared.
+Run OS-side-effect scenarios in a clean guest.
+[Automation trust boundary](docs/APPLICATION_AUTOMATION.md#trust-boundary-and-remaining-platform-gates)
+
 - The unreleased Smart Import workspace writes recoverable drafts in private
   profile storage outside normal snapshots, settings export and Sync.
   OS-account storage protections apply. Full SQLite snapshots include only

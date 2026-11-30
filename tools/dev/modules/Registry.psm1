@@ -158,6 +158,7 @@ function Build-TestRegistry {
             Command = "python -m unittest discover -s tools -p $($file.Name)"
             Tier = if ($baseName -match 'boundary|architecture|safety|evidence') { 'Level2_Critical' } else { 'Level1_Fast' }
             Features = @(switch ($baseName) {
+                'test_app_automation' { @('app-automation', 'dev-tools') }
                 'test_smart_import_schema' { @('smart-import-schema') }
                 'test_smart_import_runtime' { @('smart-import-runtime-self') }
                 default { @('architecture', 'dev-tools') }
@@ -185,6 +186,7 @@ function Build-TestRegistry {
     $totalTestCases += 1
 
     foreach ($tool in @(
+        @{ Name = 'app_automation'; Path = 'tools/dev/app_automation/cli.py'; Command = 'dev app run <scenario> -ApplicationBinary <path>'; Platform = 'Windows'; Requires = @('python', 'windows_release_bundle'); Feature = 'app-automation' },
         @{ Name = 'smart_import_fixture'; Path = 'tools/smart_import/generate.dart'; Command = 'dev fixture smart-import <case>'; Platform = 'Host'; Requires = @('dart', 'pub_get'); Feature = 'smart-import-protocol' },
         @{ Name = 'smart_import_windows_delivery'; Path = 'tools/smart_import/windows_delivery.py'; Command = 'dev runtime windows -Scenario smart-import -ApplicationBinary <path>'; Platform = 'Windows'; Requires = @('python', 'windows_release_bundle'); Feature = 'smart-import-windows' },
         @{ Name = 'smart_import_android_delivery'; Path = 'tools/smart_import/android_delivery.py'; Command = 'dev runtime android -Scenario smart-import -Device emulator-N ...'; Platform = 'Android'; Requires = @('python', 'adb', 'aapt2', 'android_16k_emulator', 'candidate_and_test_apks'); Feature = 'smart-import-android' }

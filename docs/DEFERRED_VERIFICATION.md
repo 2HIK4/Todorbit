@@ -1,5 +1,17 @@
 # Deferred Verification Backlog
 
+## TDAT application automation follow-up (2026-12-01)
+
+The isolated Windows portable cases can run directly on the laptop. Keep
+exact integrated-candidate reruns, other DPI/window sizes, Android native
+identifier mapping, Profile UI/raster and memory traces, installer/Explorer
+in a clean guest, Android 16 KiB plus signed upgrade, physical OEM acceptance
+and authorized Drive pairing open. Windows MSAA reports a stale timed-card
+scroll offset on this artifact. The registered Calendar scenario verifies
+its measured viewport and exact resulting draft times.
+[Scenario and trust boundary](APPLICATION_AUTOMATION.md)
+[Owner-dependent platform prerequisites](SMART_IMPORT_PHASE5B.md)
+
 ## Smart Import Phase 5B release gates (2026-11-30)
 
 The [Phase 5B handover](SMART_IMPORT_PHASE5B.md) closes staged Windows portable

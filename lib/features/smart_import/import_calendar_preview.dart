@@ -64,6 +64,10 @@ class ImportCalendarPreview extends StatefulWidget {
 class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
   static const config = CalendarAppearanceConfiguration();
   final interaction = CalendarInteractionController(config: config);
+  final _gestureFocus = FocusNode(
+    debugLabel: 'Smart Import Calendar gesture',
+    skipTraversal: true,
+  );
   late DateTime day = _initialDay();
   late CalendarMode mode =
       CalendarMode.values
@@ -79,6 +83,20 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
   String? _cachedWindow;
   bool? _cachedVisibility;
   Map<DateTime, List<CalendarItem>> _cachedDays = {};
+
+  @override
+  void initState() {
+    super.initState();
+    interaction.addListener(_focusActiveGesture);
+  }
+
+  void _focusActiveGesture() {
+    if (widget.active &&
+        interaction.gestureKind != CalendarGestureKind.none &&
+        !_gestureFocus.hasFocus) {
+      _gestureFocus.requestFocus();
+    }
+  }
 
   DateTime _initialDay() {
     for (final row in widget.plan.included) {
@@ -125,6 +143,7 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
   @override
   void dispose() {
     interaction.dispose();
+    _gestureFocus.dispose();
     super.dispose();
   }
 
@@ -718,10 +737,16 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
           );
         },
       );
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape):
-              interaction.forceCancel,
+      return Focus(
+        focusNode: _gestureFocus,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape &&
+              interaction.gestureKind != CalendarGestureKind.none) {
+            interaction.forceCancel();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
         },
         child: agenda
             ? calendar
@@ -802,10 +827,15 @@ class _UnscheduledState extends State<_Unscheduled> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: AppSpacing.gap),
-                TextField(
-                  decoration: const InputDecoration(labelText: 'Search tasks'),
-                  onChanged: (value) =>
-                      setState(() => search = value.trim().toLowerCase()),
+                Semantics(
+                  identifier: 'smart_import.calendar.unscheduled.search',
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      labelText: 'Search tasks',
+                    ),
+                    onChanged: (value) =>
+                        setState(() => search = value.trim().toLowerCase()),
+                  ),
                 ),
                 FilterChip(
                   label: const Text('With estimates'),

@@ -1,4 +1,7 @@
 
+
+Use [TDAT application automation](APPLICATION_AUTOMATION.md) for isolated Windows
+List and Calendar inspection and the native Calendar scenario.
 # Smart Import TDAT verification
 
 Phase 4 adds reusable automation for the unreleased opt-in importer. Phase 4

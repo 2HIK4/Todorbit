@@ -1041,12 +1041,15 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
           onPressed: working ? null : () => widget.close(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(
-          editing && draft.content.document.title.trim().isNotEmpty
-              ? draft.content.document.title
-              : 'Smart Import',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: Semantics(
+          identifier: 'smart_import.workspace',
+          child: Text(
+            editing && draft.content.document.title.trim().isNotEmpty
+                ? draft.content.document.title
+                : 'Smart Import',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         actions: [
           if (editing)
@@ -1097,18 +1100,21 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
                           : 'Draft · Saved on this device',
                     ),
                     for (final value in _PreviewMode.values)
-                      ChoiceChip(
-                        label: Text(
-                          value == _PreviewMode.list ? 'List' : 'Calendar',
+                      Semantics(
+                        identifier: 'smart_import.preview.${value.name}',
+                        child: ChoiceChip(
+                          label: Text(
+                            value == _PreviewMode.list ? 'List' : 'Calendar',
+                          ),
+                          selected: mode == value,
+                          onSelected: (_) => setState(() {
+                            mode = value;
+                            if (value == _PreviewMode.calendar) {
+                              calendarUsed = true;
+                              liveRevision = widget.app.stateRevision;
+                            }
+                          }),
                         ),
-                        selected: mode == value,
-                        onSelected: (_) => setState(() {
-                          mode = value;
-                          if (value == _PreviewMode.calendar) {
-                            calendarUsed = true;
-                            liveRevision = widget.app.stateRevision;
-                          }
-                        }),
                       ),
                     IconButton(
                       tooltip: 'Undo draft edit',
@@ -1278,9 +1284,12 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
                           'Issues (${plan.diagnostics.where((issue) => issue.severity != ImportSeverity.info).length})',
                         ),
                       ),
-                    FilledButton(
-                      onPressed: working ? null : _review,
-                      child: const Text('Review and apply'),
+                    Semantics(
+                      identifier: 'smart_import.review',
+                      child: FilledButton(
+                        onPressed: working ? null : _review,
+                        child: const Text('Review and apply'),
+                      ),
                     ),
                   ],
                 ),

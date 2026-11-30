@@ -232,6 +232,12 @@ contracts before extending them. Keep file formats and storage keys compatible.
 
 ## Rollout and checks
 
+Use a stable, non-personal identifier for important repeated controls.
+Retain visible and screen-reader labels. Flutter widget keys serve widget
+tests. Use `Semantics.identifier` where a native semantic node is appropriate,
+and verify the identity and action in the target platform tree before relying
+on it. [Application automation](APPLICATION_AUTOMATION.md)
+
 Protect editor drafts on navigation, keep planned dates and deadlines separate,
 and let existing controllers own persistence and scheduling. Inspect real
 Flutter renders where practical alongside targeted behavior tests. Record

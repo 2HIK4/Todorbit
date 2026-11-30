@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "platform": "windows",
+  "smartImport": true,
+  "fixture": "tools/dev/app_automation/scenarios/calendar.todorbit",
+  "steps": [
+    {"id":"list", "op":"assert-ui", "selector":{"label":"List","role":43},"expect":{"selected":true}},
+    {"id":"draft-before", "op":"assert-draft","title":"TDAT native Calendar","row":"pointer-event","expect":{"revision":0,"row":{"id":"pointer-event","startsAt":"2026-11-30T07:00:00.000Z","endsAt":"2026-11-30T08:30:00.000Z"}}},
+    {"id":"open-calendar","op":"invoke","selector":{"label":"Calendar","role":43}},
+    {"id":"calendar-selected","op":"assert-ui","selector":{"label":"Calendar","role":43},"expect":{"selected":true}},
+    {"id":"inspect-calendar","op":"inspect","limit":125},
+    {"id":"capture-calendar","op":"screenshot"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "platform": "windows",
+  "steps": [
+    {"id":"profile","op":"assert-db","expect":{"schema":30,"tables":{"tasks":{"count":0},"fixed_events":{"count":0},"work_sessions":{"count":0}}}},
+    {"id":"inspect-workspace","op":"inspect","limit":125},
+    {"id":"capture-workspace","op":"screenshot"}
+  ]
+}

@@ -1,5 +1,18 @@
 # Progress
 
+## TDAT application automation (2026-12-01)
+
+Added a reusable Windows portable session, a general workspace smoke and
+four Smart Import scenarios.
+The Week drag reproduced a real Escape cancellation defect. The preview
+now routes Escape to the active gesture even when the toolbar held focus.
+The rebuilt enabled verification artifact passed Day/Week body movement,
+Week end resize, Month drop, undo/redo, shared draft and restart checks.
+The same profile retained checksummed draft state while planner, journal and
+receipt snapshots stayed equal. The search scenario proved native text entry
+and keyboard clearing. [Application automation](APPLICATION_AUTOMATION.md)
+[Evidence ledger](TEST_RUN_LEDGER.md#tdat-application-automation-2026-12-01)
+
 ## Smart Import Phase 5B (2026-11-30)
 
 Verified the staged Windows portable's native consent, migration, prior

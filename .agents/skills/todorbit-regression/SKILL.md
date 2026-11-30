@@ -5,6 +5,11 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
+For packaged workspace, accessibility, and pointer checks, use
+[application automation](../todorbit-app-automation/SKILL.md). It binds the
+artifact, scenario, native window, and resulting-state evidence to an owned
+session.
+
 For Smart Import, select a [TDAT scope](../../../docs/SMART_IMPORT_VERIFICATION.md)
 according to the affected boundary. Preserve distinct host, native, package
 and owner-dependent evidence and keep profile data synthetic. For responsive

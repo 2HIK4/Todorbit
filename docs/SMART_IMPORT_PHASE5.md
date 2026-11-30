@@ -1,6 +1,10 @@
 
 # Smart Import Phase 5 release-readiness assessment
 
+The subsequent [TDAT application automation](APPLICATION_AUTOMATION.md)
+checkpoint exercises the unresolved portable Calendar boundary. The results
+below describe the Phase 5 acceptance matrix.
+
 **BLOCKED ON OWNER ACTION.** Phase 5B passed portable upgrade and rollback.
 The [Phase 5B handover](SMART_IMPORT_PHASE5B.md) tracks remaining release
 gates and exact resume procedures. Verification

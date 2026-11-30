@@ -134,6 +134,10 @@ Todorbit enforces strict separation of concerns across four primary software lay
 
 ## Subsystem Catalog
 
+Developer runtime automation lives in TDAT outside the app. It drives a trusted
+isolated artifact through OS accessibility or explicit foreground input, and
+reads synthetic profile evidence directly. [Application automation](APPLICATION_AUTOMATION.md)
+
 | Subsystem / purpose | Main implementation and dependencies | Tests / constraints |
 | --- | --- | --- |
 | Shell, tasks, projects, categories | `lib/features/workspace/`, `lib/app/app_controller.dart`, `lib/domain/models.dart`, `lib/data/life_repository.dart` | `test/workspace_test.dart`, `test/repository_test.dart`; controller is shared across feature views. |

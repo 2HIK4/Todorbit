@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
 import 'package:life_manager/app/privacy_manager.dart';
@@ -13,6 +15,7 @@ import 'package:life_manager/data/privacy_store.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/smart_import/import_document.dart';
 import 'package:life_manager/features/shared/app_theme.dart';
+import 'package:life_manager/features/calendar/calendar_week_view.dart';
 import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/features/shared/editor_title_field.dart';
 import 'package:life_manager/features/smart_import/smart_import_workspace.dart';
@@ -84,11 +87,16 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
           MaterialApp(
-            theme: buildAppTheme(
-              small ? Brightness.dark : Brightness.light,
-              small ? ThemePalette.dark : ThemePalette.light,
-              android: small,
-            ),
+            theme:
+                buildAppTheme(
+                  small ? Brightness.dark : Brightness.light,
+                  small ? ThemePalette.dark : ThemePalette.light,
+                  android: small,
+                ).copyWith(
+                  platform: small
+                      ? TargetPlatform.android
+                      : TargetPlatform.windows,
+                ),
             builder: (context, child) => RepaintBoundary(
               key: reviewCaptureKey,
               child: MediaQuery(
@@ -121,6 +129,14 @@ void main() {
 
         await tapAndWait('Open test preview');
         expect(find.text('Preview class'), findsOneWidget);
+        for (final identifier in [
+          'smart_import.workspace',
+          'smart_import.preview.list',
+          'smart_import.preview.calendar',
+          'smart_import.review',
+        ]) {
+          expect(find.bySemanticsIdentifier(identifier), findsOneWidget);
+        }
         const originalTitle = 'Proposed lecture';
         const revisedTitle = 'Revised lecture';
         final title = small ? originalTitle : revisedTitle;
@@ -191,6 +207,34 @@ void main() {
         expect(find.textContaining('Existing seminar'), findsWidgets);
         expect(find.textContaining(title), findsWidgets);
         await captureReview(tester, 'smart-import-$viewport-calendar');
+        if (!small) {
+          Focus.of(tester.element(find.text('Calendar'))).requestFocus();
+          await tester.pump();
+          final week = tester.widget<CalendarWeekView>(
+            find.byType(CalendarWeekView),
+          );
+          final card = find.bySemanticsLabel(RegExp('Event, Proposed.*$title'));
+          final spot = tester.getCenter(card);
+          final drag = await tester.startGesture(
+            spot,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump();
+          await drag.moveBy(const Offset(24, 0));
+          await tester.pump();
+          await drag.moveBy(const Offset(32, 0));
+          await tester.pump();
+          expect(week.interactionController.isDragging, isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pump();
+          expect(week.interactionController.isDragging, isFalse);
+          await drag.up();
+          await tester.pumpAndSettle();
+          expect(
+            app.smartImport!.current.plan!.rows.first.instant('startsAt'),
+            start.toUtc(),
+          );
+        }
         await tester.tap(find.text('List'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(title));

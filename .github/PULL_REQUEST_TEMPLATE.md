@@ -13,6 +13,7 @@ List TDAT/Flutter/native commands and observed results (`dev doctor`,
 manual acceptance still pending).
 
 - [ ] Verified impacted boundaries per [Testing](../docs/TESTING.md) and [TDAT](../docs/DEVELOPER_AUTOMATION_TOOLKIT.md).
+- [ ] For changed live journeys, recorded the applicable UI or durable-state evidence. [Application automation](../docs/APPLICATION_AUTOMATION.md)
 - [ ] Passed `python tools/test_architecture_boundaries.py`, `python tools/test_workspace_paths.py`, and `python tools/dev/check-docs.py`.
 - [ ] Used disposable profiles/synthetic data only; no personal databases, paths, or credentials included.
 

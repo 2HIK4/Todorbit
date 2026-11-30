@@ -112,6 +112,17 @@ Assert-Test "Process invocation safety (explicit .bat/.exe, non-interactive, no 
     $proc.ExitCode -eq 0
 }
 
+Assert-Test "Application automation host controls" {
+    $python = Resolve-TodorbitTool 'python'
+    Push-Location $repoRoot
+    try {
+        & $python -m unittest tools.test_app_automation
+        $LASTEXITCODE -eq 0
+    } finally {
+        Pop-Location
+    }
+}
+
 # 6. AI Feature Context Pack Generation
 Assert-Test "Deterministic AI feature context pack generator (derives tests from features.json)" {
     $packJson = Get-FeatureContextPack -Feature 'calendar' -Json

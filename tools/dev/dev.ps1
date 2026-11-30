@@ -31,6 +31,12 @@ param(
     [switch]$ConfigOnly,
     [switch]$RequireArtifacts,
     [string]$ApplicationBinary,
+    [string]$ScenarioFile,
+    [string]$ThroughStep,
+    [string]$ArtifactManifest,
+    [string]$WinAppBinary,
+    [switch]$InteractiveInput,
+    [switch]$KeepSession,
     [string]$PreviousPortable,
     [string]$PreviousSha256,
     [string]$Device,
@@ -124,6 +130,8 @@ function Show-Help {
     Write-Host "  dev runtime windows [cold|warm|restart|all] -Scenario smart-import -ApplicationBinary <path>" -ForegroundColor Gray
     Write-Host "  dev runtime windows upgrade -Scenario smart-import -ApplicationBinary <path> -PreviousPortable <zip> -PreviousSha256 <hash>" -ForegroundColor Gray
     Write-Host "  dev runtime android -Scenario smart-import -Device emulator-N -CandidateApk ... -CandidateSha256 ... -FixtureApk ... -FixtureSha256 ..." -ForegroundColor Gray
+    Write-Host "  dev app list | show <session> | cleanup <session>" -ForegroundColor Gray
+    Write-Host "  dev app run <scenario> -ApplicationBinary <path> [-InteractiveInput] [-Json]" -ForegroundColor Gray
     Write-Host "  dev runtime <windows|android>          Execute isolated runtime verification." -ForegroundColor Gray
     Write-Host "  dev diagnose last                      Extract diagnostics and logs for last test failure." -ForegroundColor Gray
     Write-Host "  dev reproduce <failure-id>             Generate self-contained reproduction script." -ForegroundColor Gray
@@ -509,6 +517,28 @@ try {
         } else {
             throw "Lab module not loaded."
         }
+    }
+    'app' {
+        $arguments = @('-m', 'tools.dev.app_automation.cli')
+        $arguments += $(if ($Subcommand) { $Subcommand } else { 'list' })
+        if ($Target) { $arguments += $Target }
+        if ($ApplicationBinary) { $arguments += @('--binary', $ApplicationBinary) }
+        if ($ScenarioFile) { $arguments += @('--scenario-file', $ScenarioFile) }
+        if ($Fixture) { $arguments += @('--fixture', $Fixture) }
+        if ($ThroughStep) { $arguments += @('--through-step', $ThroughStep) }
+        if ($ArtifactManifest) { $arguments += @('--artifact-manifest', $ArtifactManifest) }
+        if ($WinAppBinary) { $arguments += @('--winapp-binary', $WinAppBinary) }
+        if ($InteractiveInput) { $arguments += '--interactive-input' }
+        if ($KeepSession) { $arguments += '--keep-session' }
+        $python = Resolve-TodorbitTool 'python'
+        Push-Location $repoRoot
+        try {
+            & $python @arguments
+            $appExitCode = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        exit $appExitCode
     }
     'runtime' {
         Ensure-TodorbitEnvironment

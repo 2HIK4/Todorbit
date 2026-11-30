@@ -1,0 +1,33 @@
+---
+name: todorbit-app-automation
+description: Drive and verify isolated Todorbit runtime scenarios through TDAT. Use for live workspace inspection, accessibility invocation, native gestures, durable-state evidence, or reusable runtime scenarios.
+---
+
+# Todorbit application automation
+
+Run `./dev app list` and `./dev context app-automation` before creating a driver.
+Use the [command and scenario guide](../../../docs/APPLICATION_AUTOMATION.md)
+for prerequisites, supported actions and example invocations.
+
+Choose the evidence that matches the acceptance criterion.
+
+1. Use repository and application assertions for state and persistence.
+2. Use widget tests for rendering and Flutter gestures. Use integration tests for the running Dart app.
+3. Use HWND-scoped accessibility for release controls and navigation. Inspect once, then use an exact label and role or a runtime-proven ID.
+4. Use guarded native input for physical drag, resize, shortcuts and system delivery. A dispatch receipt needs a visible or durable postcondition.
+5. Use screenshots when geometry or rendering matters. Use Computer Use for an uncovered path, and ask the owner only for prerequisites that require them.
+
+Use synthetic profiles and artifacts. Batch repeatable actions in a checked-in
+scenario with explicit preconditions and resulting-state assertions. An
+`assert-draft` should check row identity, exact time and unrelated data. Review
+failure output with `./dev app show <session>`, repeat a prefix with
+`-ThroughStep`, and remove retained synthetic files with `./dev app cleanup
+<session>`. Keep meaningful failures as regressions. Use the ledger for valid
+prior evidence and collect a fresh receipt for live scenarios.
+
+`-InteractiveInput` permits brief foreground control. Stop if an unrelated
+window takes focus. Use OS isolation for registry, shell and installer tests.
+For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace);
+TDAT step elapsed time measures the harness and OS round trip. For device,
+credential or other owner-dependent gates, preserve the receipt and follow the
+[engineering handover policy](../../../docs/TODORBIT_ENGINEERING_PROTOCOL.md#l-stop-and-hand-over-owner-dependent-work).

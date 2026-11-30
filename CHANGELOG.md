@@ -2,6 +2,11 @@
 
 ## Unreleased development
 
+- Add TDAT scenarios for isolated Windows inspection, guarded gestures,
+  durable-state assertions, screenshots and restart.
+- Cancel an active Smart Import Calendar gesture on Escape after native
+  navigation and add stable semantics identifiers to key preview controls.
+
 - Add the internal Smart Import draft and transactional apply foundation.
 - Add Smart Import List and Calendar previews with draft editing, scheduling,
   recovery, and create-only review and Apply.

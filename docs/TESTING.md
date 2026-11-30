@@ -35,6 +35,11 @@ retrying it; change one relevant condition or collect new diagnostic evidence.
 
 ### Smart Import verification
 
+For live Windows scenario selection, failure receipts and the host self-test,
+use [TDAT application automation](APPLICATION_AUTOMATION.md). The
+`app-automation` suite validates ownership and false-positive controls.
+Windows gestures use an opted-in desktop. Hosted CI runs the host controls.
+
 Use the [Smart Import scope and evidence matrix](SMART_IMPORT_VERIFICATION.md)
 for protocol, data integrity, preview, performance, compatibility and platform
 checks. Keep native receipts separate from host passes and supplement package

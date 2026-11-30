@@ -69,6 +69,11 @@ dev self-test
 
 ## 3. CLI Command Reference
 
+Use [application automation](APPLICATION_AUTOMATION.md) for a real isolated
+Windows portable. `dev app list` discovers scenarios, `dev app run` executes
+a closed lifecycle, and `dev app show` and `dev app cleanup` use the exact
+session receipt. Native input requires explicit foreground opt-in.
+
 | Command | Subcommand / Options | Description |
 | :--- | :--- | :--- |
 | `dev help` | | Displays discoverable command help and syntax examples. |

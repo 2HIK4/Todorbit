@@ -37,6 +37,22 @@ def check_input(path, expected, aapt, package):
     return artifact, actual
 
 
+def observe_app_nodes(xml, package):
+    """Read a bounded list of visible nodes from the explicitly targeted app."""
+    root = ET.fromstring(xml)
+    nodes = []
+    for node in root.iter("node"):
+        if node.get("package") != package or node.get("visible-to-user") == "false":
+            continue
+        if len(nodes) >= 512:
+            raise RuntimeError("Android app tree exceeds the bounded inspection limit.")
+        nodes.append({key: node.get(key, "") for key in (
+            "text", "content-desc", "resource-id", "class", "bounds", "enabled",
+            "focused", "selected", "scrollable", "clickable",
+        )})
+    return nodes
+
+
 class Emulator:
     def __init__(self, adb, device):
         if not re.fullmatch(r"emulator-\d+", device):
@@ -76,18 +92,17 @@ class Emulator:
         while time.monotonic() < deadline:
             try:
                 self.run("shell", "uiautomator", "dump", self.dump, timeout=6)
-                tree = ET.fromstring(self.run("exec-out", "cat", self.dump, timeout=6))
+                nodes = observe_app_nodes(
+                    self.run("exec-out", "cat", self.dump, timeout=6), APP
+                )
             except (RuntimeError, subprocess.TimeoutExpired, ET.ParseError):
                 continue
-            nodes = [
-                value
-                for node in tree.iter("node") if node.get("package") == APP
-                for value in (node.get("text", ""), node.get("content-desc", ""))
-            ]
-            if all(any(target in value for value in nodes) for target in (
-                "TDAT Native Course", "TDAT Native Reading"
-            )):
-                return
+            targets = ("TDAT Native Course", "TDAT Native Reading")
+            values = {node[field] for node in nodes for field in ("text", "content-desc")}
+            matched = [target for target in targets if any(target in value for value in values)]
+            if len(matched) == len(targets):
+                return {"appNodes": len(nodes), "fixtureLabels": matched,
+                        "identifiedNodes": sum(bool(node["resource-id"]) for node in nodes)}
         raise RuntimeError("Todorbit did not expose the synthetic import preview in its UI tree.")
 
     def clear(self):
@@ -103,9 +118,11 @@ class Emulator:
             if not pid:
                 raise RuntimeError("Todorbit did not start before warm delivery.")
         self.start(SENDER, "--es", "mode", "share" if check == "generic-share" else "view")
-        self.verify_preview()
-        if pid and self.run("shell", "pidof", APP) != pid:
-            raise RuntimeError("Warm delivery restarted the app process.")
+        observed = self.verify_preview()
+        current = self.run("shell", "pidof", APP)
+        if not current or (pid and current != pid):
+            raise RuntimeError("The app process was lost or recreated during warm delivery.")
+        return dict(observed, pid=current, sameProcess=bool(pid))
 
 
 def main():
@@ -122,7 +139,8 @@ def main():
     args = parser.parse_args()
     requested = scenarios if args.scenario == "all" else [args.scenario]
     result = {"Status": "FAIL", "Platform": "Android emulator (16 KiB)", "Protocol": 1,
-              "Checks": dict.fromkeys(requested, "NOT RUN"), "EvidenceReuse": "Ineligible",
+              "Checks": dict.fromkeys(requested, "NOT RUN"), "Observations": {},
+              "EvidenceReuse": "Ineligible",
               "Cleanup": "NOT RUN"}
     installed = []
     started = time.monotonic()
@@ -146,7 +164,7 @@ def main():
                 installed.append(package)
             for check in requested:
                 result["Checks"][check] = "FAIL"
-                emulator.verify(check)
+                result["Observations"][check] = emulator.verify(check)
                 result["Checks"][check] = "PASS"
         finally:
             cleanup = True

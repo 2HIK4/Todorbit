@@ -71,6 +71,17 @@ class WindowsEvidenceTest(unittest.TestCase):
 
 
 class AndroidEvidenceTest(unittest.TestCase):
+    def test_ui_observation_is_package_scoped_and_keeps_native_resource_id(self):
+        xml = (
+            '<hierarchy><node package="unrelated" text="other"/>'
+            f'<node package="{android_delivery.APP}" text="visible" resource-id="smart_import.workspace"/>'
+            f'<node package="{android_delivery.APP}" text="hidden" visible-to-user="false"/>'
+            '</hierarchy>'
+        )
+        (node,) = android_delivery.observe_app_nodes(xml, android_delivery.APP)
+        self.assertEqual(node["text"], "visible")
+        self.assertEqual(node["resource-id"], "smart_import.workspace")
+
     def test_requires_explicit_emulator_and_refuses_existing_installation(self):
         with self.assertRaises(android_delivery.Blocked):
             android_delivery.Emulator("adb", "physical-device")

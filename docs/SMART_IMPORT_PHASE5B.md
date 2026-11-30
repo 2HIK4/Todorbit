@@ -166,6 +166,10 @@ the inputs and both app clients exercise real Drive.
 
 ## Native interaction and performance
 
+[TDAT application automation](APPLICATION_AUTOMATION.md) provides the reusable
+scenario and successor evidence. The Phase 5B rows above describe the original
+artifact and run.
+
 Use an isolated portable copy and fresh `APPDATA` and `LOCALAPPDATA`
 directories under `.buildlog`. Pass the synthetic file with `--import-file`.
 Try a segmented, held body drag in Day and Week, resize each edge, drop across

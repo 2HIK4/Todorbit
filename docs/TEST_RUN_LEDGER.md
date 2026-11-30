@@ -1,5 +1,25 @@
 # Persistent test run ledger
 
+## TDAT application automation (2026-12-01)
+
+| Scope | Outcome and identity |
+| --- | --- |
+| Tooling | **PASS**, 15 app automation and six native-reader tests. Exercise missing, ambiguous and truncated selectors, wrong result, stale bundle, wrong HWND/lost-focus and held-button release, profile binding, Job child cleanup, and unsafe cleanup. Receipt `.buildlog/verify/20261201-012158-5347/result.json`. |
+| Production preview regression | **PASS**, two preview variants and one intake test with formatting and analysis. The active gesture test failed before the focus fix. Receipt `.buildlog/verify/20261130-210228-2282/result.json`. |
+| Windows runtime | **PASS**, rebuilt Release Windows portable `1.0.19-beta.30+53` with Smart Import enabled, Drive disabled, 1264 × 681 client at 96 DPI. EXE `bde0ed99…`, AOT `6cc0742e…`, companion `eff8f1de…`. Original Phase 5 portable visibly proposed a Week move and committed after Escape (`.buildlog/app/run-3w2qbbic/result.json`). The fixed artifact preserved the active cancellation, moved Day and Week, resized Week end, dropped in Month, undid/redid, carried the draft through List and restart, and preserved the SQLite snapshot including zero tasks/events/sessions/journal/receipts (`.buildlog/app/run-61b66gty/result.json` and `.buildlog/app/run-hdo93u6g/result.json`). A batch failure exposed an unlabelled MSAA tree after returning to List. TDAT now rejects unlabelled trees for absence checks. Both providers could temporarily lose this view after programmatic navigation. A foreground click on the observed List control preserved the accessible List row and the durable draft in the final run. |
+| Main workspace | **PASS**, generic workspace smoke without an import fixture, schema 30 and empty planner, actual native tree and client capture. `.buildlog/app/run-hgk3xuev/result.json`. |
+| Windows native text | **PASS**, selected the search field, typed synthetic query, asserted the expected row disappeared and restored it with Ctrl+A and Backspace. The draft was unchanged. `.buildlog/app/run-zk4og240/result.json`. |
+| Course readiness | **PASS**, seed 42 staged 25/100/250-item files, exact durable row counts, visible List/Calendar transitions and zero pre-Apply writes. `.buildlog/app/run-tn9ygor_/result.json`, `.buildlog/app/run-fsh_1vu0/result.json`, `.buildlog/app/run-e1febvdm/result.json`. Start-to-window-and-profile took 3974/3699/3819 ms in these single samples. Profile frame/heap and native Apply timing were **NOT RUN**. |
+| Backend and selectors | **PASS**, WinApp v0.8.0 found 23 elements and invoked Calendar using the owned Flutter child. The added Flutter semantics IDs resolved in widget tests, with Windows AutomationId **unsupported on the tested bundle** and Android mapping **NOT RUN**. `.buildlog/app-backend-poc/`. |
+| Additional verification | **PASS**, Governance (`.buildlog/verify/20261201-012202-8241/result.json`), 22 TDAT self-tests, 16 registry/CI/invocation checks, security hygiene, opt-in Windows Release build, isolated Flutter debug hot reload and legacy TDAT portable restart (`.buildlog/verify/smart-import-windows-a5383d5ecc3a4b05adffa718025f8439/result.json`). Gemini CLI discovered the canonical project skill. |
+| Android and installer | Android parser **PASS** on host samples. ADB device list empty. Native URI/upgrade, physical acceptance, guest installer and Drive pairing remain **BLOCKED** on their scoped prerequisites. |
+
+An independent read-only review found bounded-capture, user-registry scope,
+slot-reader and assertion issues. The driver now bounds capture and records
+the registry trust boundary, validates nested durable fields and parity, and
+uses exact baseline comparisons. Windows activation can be declined. A
+separate foreground probe recorded that failure and sent no native input.
+
 ## Smart Import Phase 5B (2026-11-30)
 
 | Scope | Result and evidence |

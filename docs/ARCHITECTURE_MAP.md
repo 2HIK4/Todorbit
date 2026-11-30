@@ -5,6 +5,10 @@ lists every user-facing capability, [Architecture](ARCHITECTURE.md) owns lifecyc
 boundary details, and [Testing](TESTING.md) owns acceptance gates.
 Paths are repository relative. `tools/dev/features.json` owns runnable host-test groups.
 
+`tools/dev/app_automation/` owns the shared Windows runtime session, native
+observation adapters and registered scenarios. See [application automation](APPLICATION_AUTOMATION.md)
+and the `app-automation` selector.
+
 | Feature | Presentation / entry | Logic and persistence | Start with these tests / group |
 | --- | --- | --- | --- |
 | Task lists | `lib/features/workspace/workspace.dart`, `lib/features/mobile/mobile_workspace.dart`, and `lib/features/shared/task_list_group.dart` | `AppController.visibleTasks`, `lib/domain/task_list_projection.dart`, and existing saved filters | `test/mobile_workspace_test.dart`, `test/saved_views_test.dart`, `test/app_task_row_test.dart`; `task-lists` |

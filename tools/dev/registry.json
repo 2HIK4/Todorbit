@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-30T20:04:33.8684342+03:00",
-    "TotalTests":  249,
+    "GeneratedAt":  "2026-12-01T01:07:55.4378901+03:00",
+    "TotalTests":  251,
     "Metrics":  {
-                    "TotalExecutableSuites":  246,
-                    "DeveloperTools":  3,
+                    "TotalExecutableSuites":  247,
+                    "DeveloperTools":  4,
                     "DartUnitAndWidgetSuites":  221,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  22,
+                    "ToolTestSuites":  23,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1368
+                    "EstimatedIndividualTestCases":  1383
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4570,6 +4570,26 @@
                                         ]
                   },
                   {
+                      "Id":  "tool:test_app_automation",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_app_automation.py",
+                      "Command":  "python -m unittest discover -s tools -p test_app_automation.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "app-automation",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_app_automation",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
                       "Id":  "tool:test_architecture_boundaries",
                       "Type":  "python_test",
                       "Path":  "tools/test_architecture_boundaries.py",
@@ -4985,6 +5005,25 @@
                       "Description":  "Documentation, map and catalog integrity validator",
                       "Prerequisites":  [
                                             "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:app_automation",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/dev/app_automation/cli.py",
+                      "Command":  "dev app run \u003cscenario\u003e -ApplicationBinary \u003cpath\u003e",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "app-automation"
+                                   ],
+                      "Platforms":  [
+                                        "Windows"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "app automation",
+                      "Prerequisites":  [
+                                            "python",
+                                            "windows_release_bundle"
                                         ]
                   },
                   {

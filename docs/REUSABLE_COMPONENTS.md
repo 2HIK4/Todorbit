@@ -1,5 +1,8 @@
 # Reusable component assessment
 
+Use the [automation identifier rules](UI_DESIGN_SYSTEM.md#rollout-and-checks)
+when a shared control needs a stable selector.
+
 Todorbit's MIT license supports reuse of project code. External packages
 would also need to preserve third-party notices and comply with dependency
 licenses. Each published API would need a versioning, support, and security

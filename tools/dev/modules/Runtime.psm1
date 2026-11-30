@@ -15,7 +15,7 @@ function Invoke-SmartImportWindowsDelivery {
         [string]$PreviousSha256,
         [switch]$Json
     )
-    $arguments = @('tools/smart_import/windows_delivery.py', $Delivery)
+    $arguments = @('-m', 'tools.smart_import.windows_delivery', $Delivery)
     if ($ApplicationBinary) { $arguments += @('--binary', $ApplicationBinary) }
     if ($PreviousPortable) { $arguments += @('--previous-portable', $PreviousPortable) }
     if ($PreviousSha256) { $arguments += @('--previous-sha256', $PreviousSha256) }
