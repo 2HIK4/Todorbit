@@ -163,6 +163,24 @@ class Emulator:
                         "identifiedNodes": sum(bool(node["resource-id"]) for node in nodes)}
         raise RuntimeError("Todorbit did not expose the synthetic import preview in its UI tree.")
 
+    def failure_diagnostics(self):
+        details = {}
+        try:
+            visible = self.ui_nodes()
+            details["TodorbitLabels"] = [
+                node["text"] or node["content-desc"] for node in visible
+                if node["text"] or node["content-desc"]
+            ][:40]
+        except (RuntimeError, OSError, ET.ParseError, subprocess.SubprocessError) as error:
+            details["UiError"] = str(error)
+        try:
+            log = self.run("logcat", "-d", "-t", "300", "-s",
+                           "AndroidRuntime:E", "flutter:I", "ActivityTaskManager:I")
+            details["EmulatorLog"] = log.splitlines()[-45:]
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+            details["LogError"] = str(error)
+        return details
+
     def clear(self):
         if self.run("shell", "pm", "clear", APP) != "Success":
             raise RuntimeError("Could not reset the emulator-only candidate between checks.")
@@ -254,7 +272,11 @@ def main():
                 installed.append(package)
             for check in requested:
                 result["Checks"][check] = "FAIL"
-                result["Observations"][check] = emulator.verify(check)
+                try:
+                    result["Observations"][check] = emulator.verify(check)
+                except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError):
+                    result["FailureDiagnostics"] = emulator.failure_diagnostics()
+                    raise
                 result["Checks"][check] = "PASS"
         finally:
             cleanup = True
@@ -275,7 +297,7 @@ def main():
     except Blocked as error:
         result["Status"] = "BLOCKED"
         result["Reason"] = str(error)
-    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, KeyError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         result["Reason"] = str(error)
     result["DurationSeconds"] = round(time.monotonic() - started, 3)
     print(json.dumps(result))

@@ -27,6 +27,10 @@ on:
           - process-recovery
           - preview-tabs
           - replacement-protection
+      smart_import_artifact_run:
+        description: Reuse a verified APK pair from this debug workflow and branch
+        required: false
+        type: string
       asset_id:
         description: Existing x64 APK asset ID for the artifact runtime mode
         required: false
@@ -116,15 +120,19 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+          fetch-depth: 0
+      - if: inputs.smart_import_artifact_run == ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: '21'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      - if: inputs.smart_import_artifact_run == ''
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version: '3.47.7'
           channel: stable
@@ -135,9 +143,13 @@ jobs:
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - run: flutter pub get
+      - if: inputs.smart_import_artifact_run == ''
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - if: inputs.smart_import_artifact_run == ''
+        run: flutter pub get
+      - run: sdkmanager "build-tools;36.0.0"
       - name: Build verification-only APK pair
+        if: inputs.smart_import_artifact_run == ''
         run: |
           set -euo pipefail
           flutter build apk --debug --no-pub --flavor github --target-platform android-x64 --dart-define=TODORBIT_SMART_IMPORT_ENABLED=true --dart-define=GOOGLE_DRIVE_ANDROID_ENABLED=false
@@ -148,6 +160,25 @@ jobs:
           cp build/app/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk .buildlog/16k-smart-import/Todorbit-verification-only-fixture.apk
           (cd .buildlog/16k-smart-import && sha256sum ./*.apk > SHA256SUMS.txt)
           git rev-parse HEAD > .buildlog/16k-smart-import/source.txt
+      - name: Reuse hash-checked debug APKs from this branch
+        if: inputs.smart_import_artifact_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.smart_import_artifact_run }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          source=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -er --arg branch "$GITHUB_REF_NAME" 'select(.path == ".github/workflows/android-16k-runtime.yml" and .head_branch == $branch and .status == "completed") | .head_sha')
+          [[ "$source" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --exit-code "$source" HEAD -- android lib pubspec.yaml pubspec.lock assets
+          root=.buildlog/16k-smart-import
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name Todorbit-Smart-Import-16KiB-verification-only --dir "$root"
+          [[ "$(cat "$root/source.txt")" == "$source" ]]
+          (cd "$root" && sha256sum --check SHA256SUMS.txt)
+          printf '%s\n' "$SOURCE_RUN" > "$root/source-run.txt"
+          rm -f "$root/runtime.json"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
