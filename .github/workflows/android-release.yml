@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: false
+      smart_import:
+        description: Enable Smart Import for verification-only GitHub APKs
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -55,6 +60,10 @@ jobs:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Check Smart Import verification mode
+        if: inputs.smart_import && !inputs.verify_only
+        shell: pwsh
+        run: throw 'Smart Import opt-in in this workflow requires verification-only mode.'
       - name: Materialize protected signing credentials
         shell: pwsh
         env:
@@ -80,7 +89,13 @@ jobs:
           }
           @("storeFile=$(EscapeProperty $keystore)","storePassword=$(EscapeProperty $env:STORE_PASSWORD)","keyAlias=$(EscapeProperty $env:KEY_ALIAS)","keyPassword=$(EscapeProperty $env:KEY_PASSWORD)") | Set-Content android/key.properties -Encoding ascii
       - run: flutter pub get
-      - run: ./tools/build-android.ps1 -Mode Release -Distribution github -SplitPerAbi
+      - name: Build signed GitHub APKs
+        shell: pwsh
+        env:
+          SMART_IMPORT: ${{ inputs.smart_import }}
+        run: |
+          $enable = $env:SMART_IMPORT -eq 'true'
+          ./tools/build-android.ps1 -Mode Release -Distribution github -SplitPerAbi -SmartImport:$enable
       - name: Test Android signing decisions
         shell: pwsh
         run: |

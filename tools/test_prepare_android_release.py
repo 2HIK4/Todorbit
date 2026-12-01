@@ -308,6 +308,14 @@ class SigningWorkflowTests(unittest.TestCase):
             self.assertIn(output + suffix, attestation)
         self.assertIn(f'          path: {output}/\n', upload)
 
+    def test_smart_import_opt_in_is_guarded_before_signing(self):
+        text = self.workflow.read_text(encoding='utf-8')
+        guard = text.index('if: inputs.smart_import && !inputs.verify_only')
+        self.assertLess(guard, text.index('- name: Materialize protected signing credentials'))
+        self.assertIn('-Distribution github -SplitPerAbi -SmartImport:$enable', text)
+        self.assertIn('-Mode Release -Distribution play -Bundle', text)
+        self.assertNotIn('-Distribution play -Bundle -SmartImport', text)
+
     def test_cleanup_runs_the_workflow_script_with_disposable_files(self):
         pwsh = shutil.which('pwsh')
         if not pwsh:

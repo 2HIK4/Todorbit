@@ -1,5 +1,14 @@
 # Progress
 
+## Smart Import final verification (2026-12-01)
+
+Completed Windows Profile and durable Apply checks for 25, 100 and 250
+items. Prepared corrected verification-only Windows packages and the
+offline guest stage. Prepared the 16 KiB Smart Import debug lane and the
+protected verification-only signing opt-in. The [final verification
+handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+contains exact owner actions and release boundaries.
+
 ## TDAT application automation (2026-12-01)
 
 Added a reusable Windows portable session, a general workspace smoke and

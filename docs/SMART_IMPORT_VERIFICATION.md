@@ -1,7 +1,9 @@
 
 
 Use [TDAT application automation](APPLICATION_AUTOMATION.md) for isolated Windows
-List and Calendar inspection and the native Calendar scenario.
+List and Calendar inspection and the native Calendar scenario. See the
+[final verification checkpoint](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+for current guest, remote Android and protected signing routes.
 # Smart Import TDAT verification
 
 Phase 4 adds reusable automation for the unreleased opt-in importer. Phase 4

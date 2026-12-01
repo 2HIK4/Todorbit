@@ -5,10 +5,10 @@ from ctypes import wintypes
 from contextlib import contextmanager
 import hashlib
 import json
-import os
 from pathlib import Path
-import subprocess
 import time
+
+from tools.dev.app_automation.windows_job import OwnedProcess
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -57,29 +57,11 @@ def wait_for(process, read, description):
 
 @contextmanager
 def launch(binary, env, args):
-    # Only this exact child is stopped. Never enumerate or kill installed apps.
-    with subprocess.Popen(
-        [str(binary), *args], cwd=binary.parent, env=env,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        shell=False,
-    ) as process:
-        try:
-            yield process
-        finally:
-            if process.poll() is None:
-                # The GUI owns a native companion that also opens the profile.
-                # Terminate this launched PID's tree while its root still exists.
-                taskkill = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
-                stopped = subprocess.run(
-                    [str(taskkill), "/PID", str(process.pid), "/T", "/F"],
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
-                    shell=False,
-                )
-                if stopped.returncode and process.poll() is None:
-                    process.terminate()
-                    process.wait(timeout=10)
-                    raise RuntimeError("Could not stop the isolated candidate process tree.")
-                process.wait(timeout=10)
+    process = OwnedProcess(binary, env, args)
+    try:
+        yield process
+    finally:
+        process.close()
 
 def visible_window(pid):
     user32 = ctypes.WinDLL("user32", use_last_error=True)

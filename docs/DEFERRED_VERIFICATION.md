@@ -1,5 +1,16 @@
 # Deferred Verification Backlog
 
+## Smart Import final release preparation (2026-12-01)
+
+The corrected Windows verification-only packages and offline Sandbox stage
+are ready. The [final handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+has the exact launch and remote Android commands. Install/association/Explorer,
+higher-code signed upgrade from code 53, Android extended lifecycle and OEM
+acceptance, live Standard/Private Drive pairing and exact integrated-candidate
+gates remain outstanding. Native Windows drag/resize frame attribution and
+Android Profile remain separate from the isolated Windows Flutter Driver
+measurements and the Windows Release gesture receipts.
+
 ## TDAT application automation follow-up (2026-12-01)
 
 The isolated Windows portable cases can run directly on the laptop. Keep

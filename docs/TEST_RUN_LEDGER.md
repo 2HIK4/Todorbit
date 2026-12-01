@@ -1,5 +1,35 @@
 # Persistent test run ledger
 
+## Smart Import final verification (2026-12-01)
+
+- **PASS, Windows Profile**. All three seed-42 fixtures passed the warm
+  activation, preview, scroll, search, Calendar navigation, history and
+  Apply journey. Raw traces and build/fixture hashes live under
+  `.buildlog/refinement/smart-import-profile-v3-{25,100,250}`.
+  Independent read-only SQLite receipt
+  `.buildlog/refinement/smart-import-final-persisted.json`.
+  Earlier driver attempts exposed the need for scoped preview tab selectors
+  and an explicit saved-state wait before review. The full results and
+  capacity recommendation are in the [handover](SMART_IMPORT_PHASE5B.md#windows-profile-results).
+- **PASS, verification-only Windows packaging and offline Sandbox preparation**.
+  Verified refreshed package hashes and compared the zipped EXE and AOT to
+  the corrected Release bundle. Manifests
+  `.buildlog/phase-final-windows/windows-artifacts.json` and
+  `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/payload/packages.json`.
+  Registered installer and Explorer verification remain open.
+- **PASS, corrected Release portable upgrade and rollback**. TDAT used the
+  corrected opt-in binary and the published prior ZIP, verified consent,
+  schema 30, data and backup preservation, and prior main/companion behavior.
+  Receipt `.buildlog/verify/smart-import-windows-5169a2859c754e8d9a54775f733ddcfd/result.json`.
+  Earlier runs exposed a companion teardown race and an unnecessary second
+  directory swap. The migration harness now reuses TDAT Job ownership and
+  launches the prior binary from its existing scratch copy for rollback.
+- **PASS, Android workflow local validation**. The Android signing suite
+  and Governance wrote `.buildlog/verify/20261201-082429-8208/result.json`
+  and `.buildlog/verify/20261201-082435-8163/result.json`. Actionlint
+  validated both modified workflows. Hosted dispatch and protected signing
+  remain pending authorization. Local ADB listed no device.
+
 ## TDAT application automation (2026-12-01)
 
 | Scope | Outcome and identity |

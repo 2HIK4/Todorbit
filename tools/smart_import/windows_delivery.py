@@ -293,9 +293,8 @@ def portable_upgrade(binary, root, previous, expected_hashes):
         running, dict(os.environ, APPDATA=str(roaming), LOCALAPPDATA=str(local)),
         current_copy, accepted=True,
     )
-    install.rename(root / "candidate-install")
-    (root / "previous-install").rename(install)
-    check_previous_binary(running, root, db_path, backups[0], before)
+    previous_binary = root / "previous-install" / "Todorbit.exe"
+    check_previous_binary(previous_binary, root, db_path, backups[0], before)
 
 
 def main():

@@ -31,6 +31,184 @@ scratch cleanup passed. The Calendar profile is retained locally as evidence.
 Phase 5B changed tooling and documentation. It established no new production
 defect.
 
+## Final verification checkpoint (2026-12-01)
+
+Experimental's remote head and the feature merge base both resolved to
+`4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. The following work uses
+the isolated feature checkout. Release acceptance still applies to the
+integrated candidate and its exact artifacts.
+
+### Windows packages and guest
+
+Repackaged the corrected, Drive-disabled Release payload whose EXE, AOT
+and companion match the TDAT Calendar and search receipts. No Flutter
+Release rebuild was needed. The new package manifest is
+`.buildlog/phase-final-windows/windows-artifacts.json`. Installer SHA-256
+is `17988d4971e20ad8a9cf12aeadc5343a719612d2f57412a22c0ca7f035675cd2`.
+Portable ZIP SHA-256 is
+`93e6e1b34b21c99b3e38d225398d6da5abbc7cd726c43e520ef4190b4b9db9e2`.
+The offline guest payload uses these packages, the published prior installer,
+and the two synthetic fixtures. It contains only the acceptance payload
+and a separate results mapping. Ordinary workspace tests use TDAT locally.
+
+The corrected portable also passed the native migration, Before upgrade
+backup, rollback and rejection checks against the published prior ZIP.
+The receipt is `.buildlog/verify/smart-import-windows-5169a2859c754e8d9a54775f733ddcfd/result.json`.
+The installer and Explorer boundary still needs a clean guest.
+
+On the available-memory check the host reported 484,388 KiB free, and no
+disposable guest was identified. Launch the new staged Sandbox when resources
+are available or use a fresh Windows 11 VM. The existing automated runner
+checks the Sandbox account and mapped path, so use the manual guest steps
+below on a VM. A hosted Windows runner can provide unattended package or
+per-user installer evidence after adapting the guest boundary. Explorer cold
+and warm delivery still require an interactive clean desktop. A second local
+account shares machine state. Installer source shows lowest privileges and
+HKCU associations, and that alone does not establish sufficient isolation.
+
+```powershell
+$stage = '.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995'
+$wsb = (Resolve-Path "$stage/Todorbit-Acceptance.wsb").Path
+Start-Process -FilePath "$env:SystemRoot/System32/WindowsSandbox.exe" -ArgumentList ('"{0}"' -f $wsb)
+```
+
+Use that same `$stage` for the [manual previous-installer and Explorer
+sequence](#windows-guest). Collect `results/acceptance.json` and sanitized
+manual observations. The old Phase 5 guest stage remains historical.
+
+### Windows Profile results
+
+One fresh isolated Profile session per fixture on the same laptop. The
+warm file activation and subsequent interactions passed through Apply.
+The following are settled driver wall times in milliseconds.
+
+| Items | File to List | List scroll | Search | First Calendar | Next period | Undo / Redo | Apply |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 25 | 519 | 409 | 238 | 466 | 406 | 450 / 446 | 499 |
+| 100 | 557 | 403 | 216 | 472 | 398 | 436 / 448 | 615 |
+| 250 | 560 | 389 | 214 | 464 | 408 | 499 / 461 | 952 |
+
+VM events yielded an approximately 8.33 ms frame budget. At 250 items,
+UI/raster p95 was 7.19/6.85 ms on initial List, 3.19/7.19 on first Calendar,
+21.53/6.35 on Undo, 20.40/7.46 on Redo and 1.28/2.92 on Apply. At that size,
+8.9% of sampled Undo UI frames and 10.8% of sampled Redo UI frames exceeded
+the budget. The separate UI/raster over-budget rates describe phase
+durations. Display presentation misses were unmeasured. Sampled Dart heap
+before activation and after repeated preview switching was 23.2→32.2 MB at
+25 items, 20.2→35.5 MB at 100 and 20.3→36.8 MB at 250. These pairs do not
+establish steady-state retention. Preserve the 250-item and existing
+payload caps. Investigate history repaint and heap retention before any
+capacity change.
+
+See `.buildlog/refinement/smart-import-profile-v3-{25,100,250}/` for
+`identity.json`, `report/summary.json`, raw frame timelines and CPU samples.
+The Profile EXE/AOT SHA-256 prefixes are `834faf8c` and `196c043e`, bound to
+the `9a18e68` application source. The independent read-only check
+`.buildlog/refinement/smart-import-final-persisted.json` found schema 30,
+a single durable import receipt and zero Sync journal rows for each
+Drive-disabled profile, with 17/74/185 tasks and 2/8/21 work sessions.
+The Windows Release gesture receipts remain the physical input evidence.
+Drag/resize frame attribution and Android Profile remain open.
+
+### Android remote route
+
+This checkout adds an opt-in debug lane to the existing 16 KiB workflow.
+It builds a fresh x64 app/test APK pair on the dispatched ref, checks the
+effective page size and runs the existing Smart Import TDAT harness against
+the disposable API 36 emulator. It uploads checksums, commit, APKs and the
+runtime JSON. Established coverage is cold/warm vendor-MIME VIEW and
+generic Share with URI grants. Duplicate delivery, activity/process
+recreation, grant revocation, delayed picker, in-flight leases, App Lock,
+profile changes, replacement protection and recovery still need targeted
+native runs. The prior 16 KiB run and protected signing run establish runner
+and signer capability. Their APKs predate the corrected Smart Import source.
+[Prior 16 KiB run](https://github.com/2HIK4/Todorbit/actions/runs/46068388702)
+[Prior signing run](https://github.com/2HIK4/Todorbit/actions/runs/46272052758)
+
+Authorize a push to the existing feature ref and a debug dispatch, then run
+these commands from the verified worktree. The debug lane uses ephemeral
+runner signing and can run before integration.
+
+```powershell
+git push origin HEAD:refs/heads/codex/smart-import-phase-zero
+gh workflow run android-16k-runtime.yml --repo 2HIK4/Todorbit --ref codex/smart-import-phase-zero -f smart_import_debug=true
+```
+
+After the separately authorized integration and required Android and Windows
+CI, request a protected verification-only signing run. The environment's
+only allowed branch is Experimental. The new Boolean restricts Smart Import
+to GitHub verification APKs in this lane. The Play build retains its default.
+Use the run's **Review deployments** control, select **android-signing**
+and approve only after checking source SHA and inputs. Download the
+**Todorbit-Android-signing-verification-only** artifact, verify checksums and
+provenance, and compare its APK signer against the previous published APK.
+[Workflow](https://github.com/2HIK4/Todorbit/actions/workflows/android-release.yml)
+[Signing environment](https://github.com/2HIK4/Todorbit/settings/environments)
+
+```powershell
+gh workflow run android-release.yml --repo 2HIK4/Todorbit --ref feature/todorbit-beta27-refinement -f verify_only=true -f smart_import=true -f notes_path=docs/ANDROID_BETA_2_RELEASE_NOTES.md
+```
+
+The existing release-asset 16 KiB mode can exercise package-manager update
+and data retention once both accepted artifact IDs and hashes exist. It
+requires a strictly increasing version code. The published x64 APK is asset
+`802058300`, SHA-256
+`2f63cec1111f15e01d53dafa6aa40fce7be85c459b4a68df6c899d0f289a0cda`.
+Keep code 53 for this verification-only checkpoint. The final upgrade from published code 53
+requires the later above-floor candidate after release authorization.
+A signed emulator pass still leaves physical OEM file picker, Share, app
+background/reopen and draft recovery on a spare device. Use a clean spare
+device and the verified package ID, signer and version. For upgrade, install
+the supported previous signed APK there, seed synthetic data and keep it
+installed when applying the verified higher-code candidate. Observe consent,
+backup and task/event retention. Keep the owner's normal phone untouched.
+
+```powershell
+gh run download <authorized-run-id> --repo 2HIK4/Todorbit --name Todorbit-Android-signing-verification-only --dir .buildlog/android-smart-import-signed
+gh attestation verify <downloaded-apk> --repo 2HIK4/Todorbit --signer-workflow 2HIK4/Todorbit/.github/workflows/android-release.yml
+gh workflow run android-16k-runtime.yml --repo 2HIK4/Todorbit --ref feature/todorbit-beta27-refinement -f asset_id=<above-floor-candidate-asset-id> -f sha256=<verified-candidate-sha256> -f previous_asset_id=802058300 -f previous_sha256=2f63cec1111f15e01d53dafa6aa40fce7be85c459b4a68df6c899d0f289a0cda
+```
+
+The artifact runtime proves package-manager update and planner retention.
+Record the Smart Import schema-30 migration/backup and prior-version
+sentinels through the dedicated Android acceptance flow. Consult the
+[release signing checklist](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
+before installation.
+
+### Drive and integration
+
+Owner authorization is needed for disposable test accounts or workspaces.
+Stage two isolated Windows clients using reviewed Drive-enabled prerelease
+builds and the approved public build configuration. The owner signs in
+directly in the app and creates Standard and Private test workspaces. TDAT's
+portable app scenario trust boundary requires Drive disabled. The standalone
+isolated launcher creates a new per-process profile for each Drive client.
+Once approved, use the nominated Desktop OAuth build config and launch twice.
+
+```powershell
+./tools/build-windows-release.ps1 -GoogleDriveConfigPath <approved-drive-build.json> -SmartImport
+dotnet.exe run --project tools/isolated-launcher/isolated-launcher.csproj
+dotnet.exe run --project tools/isolated-launcher/isolated-launcher.csproj
+```
+
+Use
+`./dev fixture smart-import course -Items 25 -Seed 42 -Json` plus the
+checked-in mixed and dependencies examples. Follow [paired Sync](#paired-sync)
+to compare unrelated rows and entity relationships on both peers, before
+and after Apply, and verify the receipt stays local and repeated confirmation
+adds no duplicates. Retain Private recovery material with the operator.
+
+Recheck Experimental before integration. Regenerate enabled and default-off
+artifacts on the reviewed combined tree. Keep Stable default-off. The
+protected verification-only lane is an acceptance step. For an authorized
+publication, explicitly enable Smart Import in the intended Experimental
+prerelease build job, use the approved above-floor Android version, and
+regenerate release-shaped provenance, checksums and platform evidence before
+publication. Complete registered install/Explorer, signed schema-30 upgrade,
+Android/native lifecycle, OEM and live Standard/Private tests. The local
+portable gesture and host migration/synthetic Sync receipts remain valid for
+their tested scope.
+
 ## Windows guest
 
 Re-run the portable migration separately with the staged Release bundle.

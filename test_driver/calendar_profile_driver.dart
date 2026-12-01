@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -76,6 +77,120 @@ Future<void> main() async {
 
   try {
     await driver.waitUntilFirstFrameRasterized();
+    final fixture = Platform.environment['TDAT_PROFILE_IMPORT'];
+    if (fixture != null) {
+      final review = find.text('Review and apply');
+      SerializableFinder tab(String label) => find.descendant(
+        of: find.byType('ChoiceChip'),
+        matching: find.text(label),
+        firstMatchOnly: true,
+      );
+      final title =
+          (jsonDecode(await File(fixture).readAsString())
+                  as Map<String, dynamic>)['title']
+              as String;
+
+      final memoryBefore = await service.getMemoryUsage(isolateId);
+      await measure('file-to-list', () async {
+        final exe = Platform.environment['TODORBIT_REFINEMENT_EXE']!;
+        final activation = await Process.start(exe, [
+          '--import-file',
+          fixture,
+        ], workingDirectory: File(exe).parent.path);
+        final status = await activation.exitCode.timeout(
+          timeout,
+          onTimeout: () {
+            activation.kill();
+            throw TimeoutException('Synthetic import activation did not exit');
+          },
+        );
+        if (status != 0) {
+          throw StateError('Synthetic import activation failed: $status');
+        }
+        await driver.waitFor(review, timeout: timeout);
+      });
+      final search = find.descendant(
+        of: find.byType('ImportListPreview'),
+        matching: find.byType('TextField'),
+      );
+      await measure(
+        'list-scroll',
+        () => driver.scroll(
+          find.descendant(
+            of: find.byType('ImportListPreview'),
+            matching: find.byType('ListView'),
+            firstMatchOnly: true,
+          ),
+          0,
+          -400,
+          const Duration(milliseconds: 320),
+          timeout: timeout,
+        ),
+      );
+      await measure('list-search', () async {
+        await tap(search);
+        await driver.enterText(
+          'tdat no matching draft title',
+          timeout: timeout,
+        );
+      });
+      await driver.enterText('', timeout: timeout);
+      await measure('first-calendar', () async {
+        await tap(tab('Calendar'));
+        await driver.waitFor(
+          find.byTooltip('Next calendar period'),
+          timeout: timeout,
+        );
+      });
+      await measure(
+        'calendar-next',
+        () => tap(find.byTooltip('Next calendar period')),
+      );
+      await measure('repeat-preview', () async {
+        for (var i = 0; i < 3; i++) {
+          await tap(tab('List'));
+          await tap(tab('Calendar'));
+        }
+      });
+      final memoryAfter = await service.getMemoryUsage(isolateId);
+      stats['memory'] = {
+        'before': memoryBefore.json!,
+        'after': memoryAfter.json!,
+      };
+      await tap(find.byTooltip('Draft actions'));
+      await text('Edit import details');
+      await tap(
+        find.descendant(
+          of: find.byType('AlertDialog'),
+          matching: find.byType('TextFormField'),
+          firstMatchOnly: true,
+        ),
+      );
+      const changedTitle = 'TDAT profile history sample';
+      await driver.enterText(changedTitle, timeout: timeout);
+      await text('Save to draft');
+      await driver.waitFor(find.text(changedTitle), timeout: timeout);
+      await measure('undo', () async {
+        await tap(find.byTooltip('Undo draft edit'));
+        await driver.waitFor(find.text(title), timeout: timeout);
+      });
+      await measure('redo', () async {
+        await tap(find.byTooltip('Redo draft edit'));
+        await driver.waitFor(find.text(changedTitle), timeout: timeout);
+      });
+      await driver.waitFor(
+        find.text('Draft · Saved on this device'),
+        timeout: timeout,
+      );
+      await tap(review);
+      await capture('review');
+      await driver.waitFor(find.text('Apply this import?'), timeout: timeout);
+      await measure('apply', () async {
+        await text('Apply import');
+        await driver.waitFor(find.text('Import applied'), timeout: timeout);
+      });
+      return;
+    }
     await _maximizeTestWindow();
     await driver.waitFor(find.text('All tasks'), timeout: timeout);
     await measure('first-open', () async {

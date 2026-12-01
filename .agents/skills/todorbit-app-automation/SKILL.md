@@ -27,7 +27,9 @@ prior evidence and collect a fresh receipt for live scenarios.
 
 `-InteractiveInput` permits brief foreground control. Stop if an unrelated
 window takes focus. Use OS isolation for registry, shell and installer tests.
-For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace);
-TDAT step elapsed time measures the harness and OS round trip. For device,
+For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace).
+The [Smart Import Profile mode](../../../docs/APPLICATION_AUTOMATION.md#measure-the-staged-course-fixtures)
+exercises synthetic file activation and draft work through Apply. TDAT
+scenario elapsed time measures the harness and OS round trip. For device,
 credential or other owner-dependent gates, preserve the receipt and follow the
 [engineering handover policy](../../../docs/TODORBIT_ENGINEERING_PROTOCOL.md#l-stop-and-hand-over-owner-dependent-work).

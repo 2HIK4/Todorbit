@@ -196,6 +196,23 @@ the [performance handover](SMART_IMPORT_PHASE5B.md#native-interaction-and-perfor
 Use `./dev verify feature smart-import-performance` for the host parser,
 draft and Apply timing suite.
 
+For Windows frame evidence, use the existing Calendar Profile driver with
+a fresh run name for each fixture. It sends a real warm file activation
+to its own isolated process and drives Flutter widgets through the Profile
+extension. Keep these measurements separate from the Windows Release
+native pointer receipts.
+
+```powershell
+flutter.bat build windows --profile --no-pub --target test_driver/driver_main.dart --dart-define=TODORBIT_SMART_IMPORT_ENABLED=true --dart-define=GOOGLE_DRIVE_ENABLED=false
+powershell.exe -NoProfile -NonInteractive -File tools/dev/profile-calendar.ps1 -Run smart-import-profile-25 -SmartImportFixture .buildlog/fixtures/smart-import/import-c66f410a/course.todorbit
+```
+
+Repeat with distinct run names and the staged 100- and 250-item inputs
+above. The runner writes identity, raw timeline and CPU samples, settled
+driver timings, UI and raster distributions, and memory snapshots under
+`.buildlog/refinement/<run>`. Apply is exercised on the disposable
+database. The harness does not drive the physical cursor.
+
 ## Trust boundary and remaining platform gates
 
 Run trusted builds and reviewed scenarios against synthetic content. A copy,

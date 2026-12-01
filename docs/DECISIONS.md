@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-01 Smart Import release verification routes
+
+Use the existing 16 KiB emulator workflow for a disposable Smart Import debug
+pair. Keep the signed APK verification independent and behind the existing
+environment, signer checks and verification-only routing. Use the corrected
+portable bundle for laptop verification and reserve clean guest runs for
+installer and shell integration. Preserve the current capacity and resource
+limits while investigating history frame cost on the captured Profile traces.
+[Verification handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+
 ## 2026-12-01 TDAT application automation
 
 Keep the application driver outside production binaries. A versioned scenario
