@@ -13,5 +13,5 @@ python tools/smart_import/android_delivery.py \
   --app "$app" --app-hash "$(sha256sum "$app" | cut -d' ' -f1)" \
   --fixture-apk "$fixture" --fixture-hash "$(sha256sum "$fixture" | cut -d' ' -f1)" \
   "${SMART_IMPORT_SCENARIO:-all}" > "$root/runtime.json" || status=$?
-jq -c 'del(.FailureDiagnostics)' "$root/runtime.json"
+jq -c 'if .FailureDiagnostics then .FailureDiagnostics |= map_values({Reason, VisiblePackages}) else . end' "$root/runtime.json"
 exit "$status"

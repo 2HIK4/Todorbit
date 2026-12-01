@@ -25,6 +25,7 @@ public final class SmartImportFixtureActivity extends Activity {
                     result.setClipData(ClipData.newRawUri("TDAT synthetic picker result", uri));
                     result.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     SmartImportFixtureActivity.this.setResult(RESULT_OK, result);
+                    android.util.Log.i("TDATImportFixture", "picker-result-returned");
                 }
                 finish();
             }

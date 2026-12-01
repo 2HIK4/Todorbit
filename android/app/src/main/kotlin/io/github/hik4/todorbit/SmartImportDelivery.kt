@@ -20,7 +20,8 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 internal const val SMART_IMPORT_MIME = "application/vnd.todorbit.import+json"
-internal const val SMART_IMPORT_PICKER = 704
+// GitHub in-app updates use 703 and 704 for their activity results.
+internal const val SMART_IMPORT_PICKER = 705
 
 private const val MAX_BYTES = 1024 * 1024
 private const val MAX_URI = 8192

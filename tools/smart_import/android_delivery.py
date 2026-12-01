@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
 LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
-NATIVE = ("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease", "app-lock")
+FOREGROUND = ("delayed-picker", "app-lock")
+NATIVE = ("activity-recreation", "grant-revocation", "interrupted-lease", *FOREGROUND)
 SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE, *NATIVE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
@@ -286,7 +287,12 @@ class Emulator:
             raise RuntimeError("Todorbit did not lock on the real activity foreground transition.")
         self.run("shell", "run-as", FIXTURES, "touch", "cache/tdat-release-lock")
         self.require_fixture_event(baseline, "lock-data-opened")
-        self.run("shell", "input", "text", "257913")
+        fields = [node for node in self.ui_nodes() if node["class"] == "android.widget.EditText"]
+        if len(fields) != 1:
+            raise RuntimeError("Expected one synthetic PIN entry on the lock screen.")
+        self.tap_control("PIN", fields[0])
+        self.run("shell", "input", "keyevent", "KEYCODE_2", "KEYCODE_5", "KEYCODE_7",
+                 "KEYCODE_9", "KEYCODE_1", "KEYCODE_3")
         label = "Unlock"
         self.tap_control(label, self.preview_control(label))
         evidence = self.observe_labels("Open navigation menu", "File opening was interrupted")
@@ -348,6 +354,7 @@ class Emulator:
                     else:
                         if check == "delayed-picker":
                             self.finish_fixture_activity()
+                            self.require_fixture_event(baseline, "picker-result-returned")
                         if check == "interrupted-lease":
                             self.require_fixture_event(baseline, "leased-query-canceled")
                             self.require_fixture_event(baseline, "leased-query-reopened")
@@ -432,9 +439,9 @@ def main():
     parser.add_argument("--fixture-apk", type=Path)
     parser.add_argument("--fixture-hash")
     scenarios = SCENARIOS
-    parser.add_argument("scenario", choices=[*scenarios, "all", "lifecycle", "native"], default="all", nargs="?")
+    parser.add_argument("scenario", choices=[*scenarios, "all", "lifecycle", "native", "foreground"], default="all", nargs="?")
     args = parser.parse_args()
-    requested = {"all": SCENARIOS, "lifecycle": LIFECYCLE, "native": NATIVE}.get(args.scenario, [args.scenario])
+    requested = {"all": SCENARIOS, "lifecycle": LIFECYCLE, "native": NATIVE, "foreground": FOREGROUND}.get(args.scenario, [args.scenario])
     result = {"Status": "FAIL", "Platform": "Android emulator (16 KiB)", "Protocol": 1,
               "Checks": dict.fromkeys(requested, "NOT RUN"), "Observations": {},
               "EvidenceReuse": "Ineligible",

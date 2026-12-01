@@ -21,6 +21,7 @@ on:
           - all
           - lifecycle
           - native
+          - foreground
           - activity-recreation
           - grant-revocation
           - delayed-picker
