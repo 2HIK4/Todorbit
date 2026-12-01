@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
 import android.database.sqlite.SQLiteDatabase
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
@@ -16,10 +17,10 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
     fun run(scenario: String): Bundle {
         check(BuildConfig.DEBUG && BuildConfig.SMART_IMPORT_ENABLED)
         check(Build.HARDWARE in listOf("ranchu", "goldfish"))
-        check(scenario in setOf("activity-recreation", "grant-revocation"))
+        check(scenario in setOf("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease"))
         val directory = File(runner.targetContext.cacheDir, "tdat-native")
         check(directory.mkdir())
-        val requests = setOf("baseline", "recreate", "verify").associateWith { CountDownLatch(1) }
+        val requests = setOf("baseline", "pick", "recreate", "verify").associateWith { CountDownLatch(1) }
         val observer = object : FileObserver(directory, FileObserver.CREATE) {
             override fun onEvent(event: Int, path: String?) {
                 requests[path]?.countDown()
@@ -32,9 +33,22 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             val before = plannerCounts()
             check(before.values.all { it == 0L }) { "Expected an empty synthetic planner: $before" }
             mark(directory, "baseline-ready")
-            if (scenario == "activity-recreation") {
+            if (scenario == "delayed-picker") {
+                await(requests.getValue("pick"), "pick")
+                runner.runOnMainSync {
+                    val activity = checkNotNull(MainActivity.currentInstance)
+                    activity.startActivityForResult(
+                        Intent().setClassName("io.github.hik4.todorbit.test",
+                            "io.github.hik4.todorbit.SmartImportFixtureActivity")
+                            .putExtra("mode", "picker"),
+                        SMART_IMPORT_PICKER,
+                    )
+                }
+                mark(directory, "picker-started")
+            }
+            if (scenario != "grant-revocation") {
                 await(requests.getValue("recreate"), "recreate")
-                recreate()
+                recreate(expectLease = scenario == "interrupted-lease")
                 mark(directory, "recreated")
             }
             await(requests.getValue("verify"), "verify")
@@ -43,6 +57,7 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             return Bundle().apply {
                 putString("plannerCounts", after.entries.joinToString(",") { "${it.key}=${it.value}" })
                 putString("nativeScenario", scenario)
+                if (scenario == "interrupted-lease") putBoolean("restoredLeaseBundle", true)
             }
         } finally {
             observer.stopWatching()
@@ -70,14 +85,16 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
         }
     }
 
-    private fun recreate() {
+    private fun recreate(expectLease: Boolean) {
         val restored = CountDownLatch(1)
         val destroyed = CountDownLatch(1)
         val application = runner.targetContext.applicationContext as Application
         lateinit var original: MainActivity
         val callbacks = object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
-                if (activity is MainActivity && activity !== original && state != null) {
+                if (activity is MainActivity && activity !== original && state != null &&
+                    (!expectLease || state.getString("todorbit.import.leased") ==
+                        "content://io.tdat.fixtures.todorbit/lease")) {
                     restored.countDown()
                 }
             }

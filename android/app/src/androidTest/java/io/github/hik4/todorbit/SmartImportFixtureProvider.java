@@ -9,6 +9,7 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Binder;
+import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.provider.OpenableColumns;
@@ -19,6 +20,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class SmartImportFixtureProvider extends ContentProvider {
     static final String AUTHORITY = "io.tdat.fixtures.todorbit";
@@ -27,6 +31,7 @@ public final class SmartImportFixtureProvider extends ContentProvider {
     private static final String FIXTURE = "{\"format\":\"todorbit-import\",\"version\":1,"
             + "\"title\":\"TDAT Native Course\","
             + "\"tasks\":[{\"id\":\"read\",\"title\":\"TDAT Native Reading\"}]}";
+    private final AtomicInteger leaseQueries = new AtomicInteger();
     private File fixtureFile;
     private File replacementFile;
 
@@ -49,7 +54,8 @@ public final class SmartImportFixtureProvider extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String path = uri.getPath();
-        if ("/view".equals(path) || "/replacement".equals(path) || "/revoke".equals(path)) {
+        if ("/view".equals(path) || "/replacement".equals(path) || "/revoke".equals(path)
+                || "/picker".equals(path) || "/lease".equals(path)) {
             return VENDOR;
         }
         if ("/share".equals(path)) return GENERIC;
@@ -82,6 +88,32 @@ public final class SmartImportFixtureProvider extends ContentProvider {
         return cursor;
     }
 
+    @Override
+    public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs,
+                        String sortOrder, CancellationSignal cancellationSignal) {
+        if ("/lease".equals(uri.getPath())) {
+            if (leaseQueries.incrementAndGet() == 1) {
+                CancellationSignal signal = Objects.requireNonNull(cancellationSignal);
+                CountDownLatch canceled = new CountDownLatch(1);
+                signal.setOnCancelListener(canceled::countDown);
+                Log.i("TDATImportFixture", "leased-query-held");
+                try {
+                    if (!canceled.await(20, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Lease query was never canceled");
+                    }
+                    Log.i("TDATImportFixture", "leased-query-canceled");
+                    signal.throwIfCanceled();
+                } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Lease fixture was interrupted", error);
+                }
+            } else {
+                Log.i("TDATImportFixture", "leased-query-reopened");
+            }
+        }
+        return query(uri, projection, selection, selectionArgs, sortOrder);
+    }
+
     private void revokeDuringQuery(Uri uri) {
         Context context = Objects.requireNonNull(getContext());
         int pid = Binder.getCallingPid();
@@ -90,7 +122,8 @@ public final class SmartImportFixtureProvider extends ContentProvider {
         long identity = Binder.clearCallingIdentity();
         try {
             int before = context.checkUriPermission(uri, pid, uid, flags);
-            context.revokeUriPermission("io.github.hik4.todorbit", uri, flags);
+            // Revoke the activity grant for this isolated synthetic URI.
+            context.revokeUriPermission(uri, flags);
             int after = context.checkUriPermission(uri, pid, uid, flags);
             if (before != PackageManager.PERMISSION_GRANTED || after != PackageManager.PERMISSION_DENIED) {
                 throw new IllegalStateException("Fixture did not observe a granted then denied URI");

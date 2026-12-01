@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
 LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
-NATIVE = ("activity-recreation", "grant-revocation")
+NATIVE = ("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease")
 SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE, *NATIVE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
@@ -225,9 +225,11 @@ class Emulator:
             details["UiError"] = str(error)
         try:
             log = self.run("logcat", "-b", "main,system,crash", "-d", "-s",
-                           "AndroidRuntime:E", "flutter:I", "ActivityTaskManager:I", "ActivityManager:I")
+                           "AndroidRuntime:E", "flutter:I", "ActivityTaskManager:I",
+                           "ActivityManager:I", "TDATImportFixture:I")
             details["EmulatorLog"] = [line for line in log.splitlines()
-                                      if APP in line or "AndroidRuntime" in line or "flutter" in line][-80:]
+                                      if APP in line or "AndroidRuntime" in line or "flutter" in line
+                                      or "TDATImportFixture" in line][-80:]
         except (RuntimeError, OSError, subprocess.SubprocessError) as error:
             details["LogError"] = str(error)
         return details
@@ -262,6 +264,14 @@ class Emulator:
     def fixture_log(self):
         return set(self.run("logcat", "-d", "-s", "TDATImportFixture:I").splitlines())
 
+    def require_fixture_event(self, baseline, label):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if any(label in line for line in self.fixture_log() - baseline):
+                return
+            time.sleep(0.2)
+        raise RuntimeError(f"Synthetic fixture did not reach {label}.")
+
     def verify_native(self, check):
         command = [*self.prefix, "shell", "am", "instrument", "-w",
                    "-e", "isolated", "true", "-e", "smartImportNative", check, INSTRUMENTATION]
@@ -281,30 +291,49 @@ class Emulator:
                 pid = self.run("shell", "pidof", APP)
                 if not pid:
                     raise RuntimeError("The native scenario has no Todorbit process.")
-                if check == "activity-recreation":
-                    self.native_request("recreate")
-                    self.native_state(instrument, "recreated")
-                    if self.run("shell", "pidof", APP) != pid or self.checkpoint() != original:
-                        raise RuntimeError("Activity recreation lost the original process or draft.")
-                    self.start_fixture("view")
-                    evidence = self.verify_preview()
-                    evidence["activityRestoredFromBundle"] = True
-                else:
+                if check != "activity-recreation":
                     label = "Close Smart Import"
                     self.tap_control(label, self.preview_control(label))
                     if self.observe_labels("Open navigation menu") is None:
                         raise RuntimeError("Preview did not return to its foreground workspace.")
-                    baseline = self.fixture_log()
+                baseline = self.fixture_log()
+                if check == "grant-revocation":
                     self.start_fixture("revoke")
                     evidence = self.observe_labels("Todorbit could not read the file")
                     if evidence is None:
                         raise RuntimeError("Revocation did not show the file permission rejection.")
-                    events = self.fixture_log() - baseline
-                    if not any("query-revoked: granted->denied" in line for line in events):
-                        raise RuntimeError("The provider did not witness grant revocation during query.")
-                    if any("revoked-uri-reached-open" in line for line in events):
+                    self.require_fixture_event(baseline, "query-revoked: granted->denied")
+                    if any("revoked-uri-reached-open" in line for line in self.fixture_log() - baseline):
                         raise RuntimeError("The provider saw an open after the grant was revoked.")
                     evidence["grantRevokedDuringQuery"] = True
+                else:
+                    if check == "delayed-picker":
+                        self.native_request("pick")
+                        self.native_state(instrument, "picker-started")
+                        self.require_fixture_event(baseline, "picker-awaiting-result")
+                    if check == "interrupted-lease":
+                        self.start_fixture("lease")
+                        self.require_fixture_event(baseline, "leased-query-held")
+                    self.native_request("recreate")
+                    self.native_state(instrument, "recreated")
+                    if self.run("shell", "pidof", APP) != pid or self.checkpoint() != original:
+                        raise RuntimeError("Activity recreation lost the original process or draft.")
+                    if check == "activity-recreation":
+                        self.start_fixture("view")
+                        evidence = self.verify_preview()
+                    else:
+                        if check == "delayed-picker":
+                            self.run("shell", "am", "broadcast", "-a", "io.tdat.fixtures.RETURN_PICKER",
+                                     "-p", FIXTURES)
+                        if check == "interrupted-lease":
+                            self.require_fixture_event(baseline, "leased-query-canceled")
+                            self.require_fixture_event(baseline, "leased-query-reopened")
+                        evidence = self.verify_preview("Keep this draft", "Start new draft")
+                    evidence["activityRestoredFromBundle"] = True
+                    if check == "delayed-picker":
+                        evidence["pickerResultAfterRecreation"] = True
+                    if check == "interrupted-lease":
+                        evidence["leasedQueryCanceledAndReopened"] = True
                 if self.checkpoint() != original:
                     raise RuntimeError("The native lifecycle changed the retained draft.")
                 self.native_request("verify")

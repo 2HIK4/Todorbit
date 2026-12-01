@@ -23,6 +23,8 @@ on:
           - native
           - activity-recreation
           - grant-revocation
+          - delayed-picker
+          - interrupted-lease
           - cold-view
           - warm-view
           - generic-share
