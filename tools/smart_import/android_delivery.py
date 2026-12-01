@@ -260,7 +260,7 @@ class Emulator:
             label = "Close Smart Import"
             self.tap_control(label, self.preview_control(label))
             self.start_fixture("replacement")
-            observed = self.verify_preview("A draft is already open.")
+            observed = self.verify_preview("Keep this draft", "Start new draft")
             if self.checkpoint() != checkpoint:
                 raise RuntimeError("A different incoming document replaced the retained draft.")
             return dict(observed, pid=current, draft=checkpoint)

@@ -193,7 +193,7 @@ class AndroidEvidenceTest(unittest.TestCase):
             control.assert_called_once_with("Close Smart Import")
             tap.assert_called_once_with("Close Smart Import", {"enabled": "true"})
             start.assert_called_with("replacement")
-            preview.assert_called_with("A draft is already open.")
+            preview.assert_called_with("Keep this draft", "Start new draft")
 
     def test_android_tab_click_uses_current_bounds_and_checks_selection(self):
         emulator = android_delivery.Emulator("adb", "emulator-5554")
