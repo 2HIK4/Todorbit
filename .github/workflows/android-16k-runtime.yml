@@ -25,6 +25,7 @@ on:
           - grant-revocation
           - delayed-picker
           - interrupted-lease
+          - app-lock
           - cold-view
           - warm-view
           - generic-share

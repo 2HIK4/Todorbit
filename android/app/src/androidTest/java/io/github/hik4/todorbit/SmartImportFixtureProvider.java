@@ -10,6 +10,7 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.CancellationSignal;
+import android.os.FileObserver;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.provider.OpenableColumns;
@@ -55,7 +56,7 @@ public final class SmartImportFixtureProvider extends ContentProvider {
     public String getType(Uri uri) {
         String path = uri.getPath();
         if ("/view".equals(path) || "/replacement".equals(path) || "/revoke".equals(path)
-                || "/picker".equals(path) || "/lease".equals(path)) {
+                || "/picker".equals(path) || "/lease".equals(path) || "/locked".equals(path)) {
             return VENDOR;
         }
         if ("/share".equals(path)) return GENERIC;
@@ -91,6 +92,7 @@ public final class SmartImportFixtureProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs,
                         String sortOrder, CancellationSignal cancellationSignal) {
+        if ("/locked".equals(uri.getPath())) holdForLock();
         if ("/lease".equals(uri.getPath())) {
             if (leaseQueries.incrementAndGet() == 1) {
                 CancellationSignal signal = Objects.requireNonNull(cancellationSignal);
@@ -112,6 +114,29 @@ public final class SmartImportFixtureProvider extends ContentProvider {
             }
         }
         return query(uri, projection, selection, selectionArgs, sortOrder);
+    }
+
+    private void holdForLock() {
+        File cache = Objects.requireNonNull(getContext()).getCacheDir();
+        CountDownLatch release = new CountDownLatch(1);
+        FileObserver observer = new FileObserver(cache, FileObserver.CREATE) {
+            @Override
+            public void onEvent(int event, String path) {
+                if ("tdat-release-lock".equals(path)) release.countDown();
+            }
+        };
+        observer.startWatching();
+        try {
+            Log.i("TDATImportFixture", "lock-query-held");
+            if (!release.await(20, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Lock fixture was never released");
+            }
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Lock fixture was interrupted", error);
+        } finally {
+            observer.stopWatching();
+        }
     }
 
     private void revokeDuringQuery(Uri uri) {
@@ -141,6 +166,7 @@ public final class SmartImportFixtureProvider extends ContentProvider {
             Log.e("TDATImportFixture", "revoked-uri-reached-open");
             throw new FileNotFoundException("Revoked fixture unexpectedly reached open");
         }
+        if ("/locked".equals(uri.getPath())) Log.i("TDATImportFixture", "lock-data-opened");
         return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 

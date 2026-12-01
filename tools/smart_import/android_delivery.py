@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
 LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
-NATIVE = ("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease")
+NATIVE = ("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease", "app-lock")
 SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE, *NATIVE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
@@ -272,6 +272,28 @@ class Emulator:
             time.sleep(0.2)
         raise RuntimeError(f"Synthetic fixture did not reach {label}.")
 
+    def finish_fixture_activity(self):
+        self.run("shell", "am", "broadcast", "-a", "io.tdat.fixtures.RETURN_PICKER", "-p", FIXTURES)
+
+    def verify_app_lock(self, instrument, baseline):
+        self.start_fixture("locked")
+        self.require_fixture_event(baseline, "lock-query-held")
+        self.native_request("cover")
+        self.native_state(instrument, "covered")
+        self.require_fixture_event(baseline, "overlay-awaiting-return")
+        self.finish_fixture_activity()
+        if self.observe_labels("Todorbit is locked") is None:
+            raise RuntimeError("Todorbit did not lock on the real activity foreground transition.")
+        self.run("shell", "run-as", FIXTURES, "touch", "cache/tdat-release-lock")
+        self.require_fixture_event(baseline, "lock-data-opened")
+        self.run("shell", "input", "text", "257913")
+        label = "Unlock"
+        self.tap_control(label, self.preview_control(label))
+        evidence = self.observe_labels("Open navigation menu", "File opening was interrupted")
+        if evidence is None:
+            raise RuntimeError("Todorbit did not reject the stale file after unlocking.")
+        return dict(evidence, appLockDuringProviderRead=True, staleFileRejected=True)
+
     def verify_native(self, check):
         command = [*self.prefix, "shell", "am", "instrument", "-w",
                    "-e", "isolated", "true", "-e", "smartImportNative", check, INSTRUMENTATION]
@@ -306,6 +328,8 @@ class Emulator:
                     if any("revoked-uri-reached-open" in line for line in self.fixture_log() - baseline):
                         raise RuntimeError("The provider saw an open after the grant was revoked.")
                     evidence["grantRevokedDuringQuery"] = True
+                elif check == "app-lock":
+                    evidence = self.verify_app_lock(instrument, baseline)
                 else:
                     if check == "delayed-picker":
                         self.native_request("pick")
@@ -323,8 +347,7 @@ class Emulator:
                         evidence = self.verify_preview()
                     else:
                         if check == "delayed-picker":
-                            self.run("shell", "am", "broadcast", "-a", "io.tdat.fixtures.RETURN_PICKER",
-                                     "-p", FIXTURES)
+                            self.finish_fixture_activity()
                         if check == "interrupted-lease":
                             self.require_fixture_event(baseline, "leased-query-canceled")
                             self.require_fixture_event(baseline, "leased-query-reopened")

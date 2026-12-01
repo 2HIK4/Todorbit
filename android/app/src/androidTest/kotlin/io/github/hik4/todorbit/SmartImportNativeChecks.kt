@@ -8,6 +8,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
+import android.util.Base64
+import org.json.JSONObject
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -17,10 +21,10 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
     fun run(scenario: String): Bundle {
         check(BuildConfig.DEBUG && BuildConfig.SMART_IMPORT_ENABLED)
         check(Build.HARDWARE in listOf("ranchu", "goldfish"))
-        check(scenario in setOf("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease"))
+        check(scenario in setOf("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease", "app-lock"))
         val directory = File(runner.targetContext.cacheDir, "tdat-native")
         check(directory.mkdir())
-        val requests = setOf("baseline", "pick", "recreate", "verify").associateWith { CountDownLatch(1) }
+        val requests = setOf("baseline", "pick", "cover", "recreate", "verify").associateWith { CountDownLatch(1) }
         val observer = object : FileObserver(directory, FileObserver.CREATE) {
             override fun onEvent(event: Int, path: String?) {
                 requests[path]?.countDown()
@@ -28,6 +32,7 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
         }
         observer.startWatching()
         try {
+            if (scenario == "app-lock") seedLock()
             mark(directory, "ready")
             await(requests.getValue("baseline"), "baseline")
             val before = plannerCounts()
@@ -35,18 +40,15 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             mark(directory, "baseline-ready")
             if (scenario == "delayed-picker") {
                 await(requests.getValue("pick"), "pick")
-                runner.runOnMainSync {
-                    val activity = checkNotNull(MainActivity.currentInstance)
-                    activity.startActivityForResult(
-                        Intent().setClassName("io.github.hik4.todorbit.test",
-                            "io.github.hik4.todorbit.SmartImportFixtureActivity")
-                            .putExtra("mode", "picker"),
-                        SMART_IMPORT_PICKER,
-                    )
-                }
+                openFixture("picker", SMART_IMPORT_PICKER)
                 mark(directory, "picker-started")
             }
-            if (scenario != "grant-revocation") {
+            if (scenario == "app-lock") {
+                await(requests.getValue("cover"), "cover")
+                openFixture("overlay", SMART_IMPORT_PICKER + 1)
+                mark(directory, "covered")
+            }
+            if (scenario !in setOf("grant-revocation", "app-lock")) {
                 await(requests.getValue("recreate"), "recreate")
                 recreate(expectLease = scenario == "interrupted-lease")
                 mark(directory, "recreated")
@@ -62,6 +64,33 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
         } finally {
             observer.stopWatching()
         }
+    }
+
+    private fun openFixture(mode: String, requestCode: Int) {
+        runner.runOnMainSync {
+            checkNotNull(MainActivity.currentInstance).startActivityForResult(
+                Intent().setClassName("io.github.hik4.todorbit.test",
+                    "io.github.hik4.todorbit.SmartImportFixtureActivity").putExtra("mode", mode),
+                requestCode,
+            )
+        }
+    }
+
+    private fun seedLock() {
+        val profile = File(runner.targetContext.filesDir, "TodoPilot")
+        check(!profile.exists() && profile.mkdir())
+        val salt = ByteArray(16) { (it + 1).toByte() }
+        val pin = PBEKeySpec("257913".toCharArray(), salt, 210_000, 256)
+        val verifier = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(pin).encoded
+        pin.clearPassword()
+        File(profile, "privacy-settings.json").writeText(JSONObject().apply {
+            put("enabled", true)
+            put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            put("verifier", Base64.encodeToString(verifier, Base64.NO_WRAP))
+            put("lockOnLaunch", false)
+            put("lockOnInactive", true)
+            put("inactivityMinutes", 120)
+        }.toString())
     }
 
     private fun await(latch: CountDownLatch, event: String) {
