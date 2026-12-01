@@ -93,6 +93,54 @@ class AndroidEvidenceTest(unittest.TestCase):
             self.assertEqual(adb.call_count, 3)
             self.assertTrue(all(call.args[0] == "shell" for call in adb.call_args_list))
 
+    def test_android_checkpoint_requires_matching_digest_and_slot(self):
+        payload = json.dumps({"id": "draft-1", "revision": 0, "content": {"document": {
+            "title": "TDAT Native Course", "rows": [{"id": "read"}],
+        }}})
+        digest = hashlib.sha256(f"1:1:{payload}".encode()).hexdigest()
+        slot = {"version": 1, "sequence": 1, "payload": payload, "digest": digest}
+        self.assertEqual(android_delivery.draft_checkpoint({"draft-1.json": json.dumps(slot)})["id"],
+                         "draft-1")
+        with self.assertRaisesRegex(RuntimeError, "Invalid durable Android draft"):
+            android_delivery.draft_checkpoint({"draft-0.json": json.dumps(slot)})
+        slot["digest"] = "0" * 64
+        with self.assertRaisesRegex(RuntimeError, "Invalid durable Android draft"):
+            android_delivery.draft_checkpoint({"draft-1.json": json.dumps(slot)})
+
+    def test_recovery_checks_the_new_process_and_exact_checkpoint(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        methods = {"clear": None, "start": None, "verify_preview": {"fixtureLabels": []}}
+        for check, pids in [("duplicate-view", ["42", "42"]), ("process-recovery", ["42", "", "52"])]:
+            with self.subTest(check=check), patch.multiple(
+                emulator, **{key: unittest.mock.Mock(return_value=value) for key, value in methods.items()}
+            ), patch.object(emulator, "run", side_effect=pids) as adb, patch.object(
+                emulator, "checkpoint", return_value={"id": "draft-1"}
+            ):
+                result = emulator.verify(check)
+                self.assertEqual(result["previousPid"], "42")
+                self.assertEqual(result["pid"], pids[-1])
+                if check == "process-recovery":
+                    adb.assert_any_call("shell", "am", "force-stop", android_delivery.APP)
+                self.assertEqual(emulator.start.call_count, 2)
+
+    def test_android_tab_click_uses_current_bounds_and_checks_selection(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        node = {"bounds": "[10,60][110,100]", "enabled": "true",
+                "resource-id": "smart_import.preview.calendar"}
+        with patch.object(emulator, "preview_tab", return_value=node) as observe, patch.object(
+            emulator, "run"
+        ) as adb:
+            self.assertEqual(emulator.tap_tab("Calendar"), node["resource-id"])
+            adb.assert_called_once_with("shell", "input", "tap", 60, 80)
+            observe.assert_called_with("Calendar", selected=True)
+        node["bounds"] = "[10,60][10,100]"
+        with patch.object(emulator, "preview_tab", return_value=node), patch.object(
+            emulator, "run"
+        ) as adb:
+            with self.assertRaisesRegex(RuntimeError, "empty bounds"):
+                emulator.tap_tab("Calendar")
+            adb.assert_not_called()
+
     def test_verifies_artifact_hash_and_application_id_before_adb(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

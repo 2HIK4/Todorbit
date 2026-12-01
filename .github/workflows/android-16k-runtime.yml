@@ -13,6 +13,19 @@ on:
         description: Build and test the source-ref Smart Import debug APK and fixture APK
         type: boolean
         default: false
+      smart_import_scenario:
+        description: Smart Import debug scenario group or exact case
+        type: choice
+        default: all
+        options:
+          - all
+          - lifecycle
+          - cold-view
+          - warm-view
+          - generic-share
+          - duplicate-view
+          - process-recovery
+          - preview-tabs
       asset_id:
         description: Existing x64 APK asset ID for the artifact runtime mode
         required: false
@@ -140,6 +153,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          SMART_IMPORT_SCENARIO: ${{ inputs.smart_import_scenario }}
         with:
           api-level: 36
           arch: x86_64

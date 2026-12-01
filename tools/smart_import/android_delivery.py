@@ -13,6 +13,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
+LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs")
+SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE)
+DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
 SENDER = FIXTURES + "/" + APP + ".SmartImportFixtureActivity"
 
@@ -53,6 +56,25 @@ def observe_app_nodes(xml, package):
     return nodes
 
 
+def draft_checkpoint(slots):
+    if not slots:
+        raise RuntimeError("No durable draft slots in the synthetic Android profile.")
+    checkpoints = []
+    for filename, text in slots.items():
+        slot = json.loads(text)
+        version, sequence, payload = (slot[key] for key in ("version", "sequence", "payload"))
+        digest = hashlib.sha256(f"1:{sequence}:{payload}".encode()).hexdigest()
+        if (version != 1 or type(sequence) is not int or sequence < 1 or
+                filename != f"draft-{sequence % 2}.json" or slot["digest"] != digest):
+            raise RuntimeError("Invalid durable Android draft slot.")
+        checkpoints.append((sequence, digest, json.loads(payload)))
+    sequence, digest, draft = max(checkpoints, key=lambda checkpoint: checkpoint[0])
+    document = draft["content"]["document"]
+    if document["title"] != "TDAT Native Course" or [row["id"] for row in document["rows"]] != ["read"]:
+        raise RuntimeError("The durable Android draft does not match the synthetic fixture.")
+    return {"id": draft["id"], "revision": draft["revision"], "sequence": sequence, "digest": digest}
+
+
 class Emulator:
     def __init__(self, adb, device):
         if not re.fullmatch(r"emulator-\d+", device):
@@ -81,20 +103,50 @@ class Emulator:
         for package in (APP, FIXTURES):
             if f"package:{package}" in self.run("shell", "pm", "list", "packages", package).splitlines():
                 raise Blocked("The selected emulator already has Todorbit or its test APK installed.")
+        return int(page_size)
 
     def start(self, component, *extras):
         details = self.run("shell", "am", "start", "-W", "-n", component, *extras, timeout=16)
         if "Status: ok" not in details:
             raise RuntimeError("Android rejected the activity launch.")
 
+    def ui_nodes(self):
+        self.run("shell", "uiautomator", "dump", self.dump, timeout=6)
+        return observe_app_nodes(self.run("exec-out", "cat", self.dump, timeout=6), APP)
+
+    def preview_tab(self, label, *, selected=False):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                nodes = self.ui_nodes()
+            except (RuntimeError, subprocess.TimeoutExpired, ET.ParseError):
+                continue
+            if selected:
+                nodes = [node for node in nodes if node["selected"] == "true"]
+            identifier = f"smart_import.preview.{label.lower()}"
+            matches = [node for node in nodes if node["resource-id"] == identifier]
+            if not matches:
+                matches = [node for node in nodes if label in (node["text"], node["content-desc"])]
+            if len(matches) == 1:
+                return matches[0]
+        raise RuntimeError(f"Expected one {'selected ' if selected else ''} {label} preview tab.")
+
+    def tap_tab(self, label):
+        node = self.preview_tab(label)
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node["bounds"])
+        if not bounds or node["enabled"] != "true":
+            raise RuntimeError(f"The {label} preview tab is unavailable.")
+        left, top, right, bottom = map(int, bounds.groups())
+        if left >= right or top >= bottom:
+            raise RuntimeError(f"The {label} preview tab has empty bounds.")
+        self.run("shell", "input", "tap", (left + right) // 2, (top + bottom) // 2)
+        return self.preview_tab(label, selected=True)["resource-id"]
+
     def verify_preview(self):
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             try:
-                self.run("shell", "uiautomator", "dump", self.dump, timeout=6)
-                nodes = observe_app_nodes(
-                    self.run("exec-out", "cat", self.dump, timeout=6), APP
-                )
+                nodes = self.ui_nodes()
             except (RuntimeError, subprocess.TimeoutExpired, ET.ParseError):
                 continue
             targets = ("TDAT Native Course", "TDAT Native Reading")
@@ -109,6 +161,12 @@ class Emulator:
         if self.run("shell", "pm", "clear", APP) != "Success":
             raise RuntimeError("Could not reset the emulator-only candidate between checks.")
 
+    def checkpoint(self):
+        names = self.run("shell", "run-as", APP, "ls", DRAFT_DIR).splitlines()
+        slots = {name: self.run("exec-out", "run-as", APP, "cat", f"{DRAFT_DIR}/{name}")
+                 for name in ("draft-0.json", "draft-1.json") if name in names}
+        return draft_checkpoint(slots)
+
     def verify(self, check):
         self.clear()
         pid = None
@@ -122,6 +180,26 @@ class Emulator:
         current = self.run("shell", "pidof", APP)
         if not current or (pid and current != pid):
             raise RuntimeError("The app process was lost or recreated during warm delivery.")
+        if check == "preview-tabs":
+            checkpoint = self.checkpoint()
+            calendar = self.tap_tab("Calendar")
+            list_tab = self.tap_tab("List")
+            observed = self.verify_preview()
+            if self.checkpoint() != checkpoint:
+                raise RuntimeError("Preview navigation changed the durable draft checkpoint.")
+            return dict(observed, pid=current, calendarId=calendar, listId=list_tab, draft=checkpoint)
+        if check in ("duplicate-view", "process-recovery"):
+            checkpoint = self.checkpoint()
+            if check == "process-recovery":
+                self.run("shell", "am", "force-stop", APP)
+            self.start(SENDER, "--es", "mode", "view")
+            observed = self.verify_preview()
+            after = self.run("shell", "pidof", APP)
+            if not after or (after == current) != (check == "duplicate-view"):
+                raise RuntimeError("Duplicate delivery or restart did not preserve the expected process boundary.")
+            if self.checkpoint() != checkpoint:
+                raise RuntimeError("Duplicate delivery or restart changed the retained draft checkpoint.")
+            return dict(observed, pid=after, previousPid=current, draft=checkpoint)
         return dict(observed, pid=current, sameProcess=bool(pid))
 
 
@@ -134,10 +212,10 @@ def main():
     parser.add_argument("--app-hash")
     parser.add_argument("--fixture-apk", type=Path)
     parser.add_argument("--fixture-hash")
-    scenarios = ["cold-view", "warm-view", "generic-share"]
-    parser.add_argument("scenario", choices=[*scenarios, "all"], default="all", nargs="?")
+    scenarios = SCENARIOS
+    parser.add_argument("scenario", choices=[*scenarios, "all", "lifecycle"], default="all", nargs="?")
     args = parser.parse_args()
-    requested = scenarios if args.scenario == "all" else [args.scenario]
+    requested = {"all": SCENARIOS, "lifecycle": LIFECYCLE}.get(args.scenario, [args.scenario])
     result = {"Status": "FAIL", "Platform": "Android emulator (16 KiB)", "Protocol": 1,
               "Checks": dict.fromkeys(requested, "NOT RUN"), "Observations": {},
               "EvidenceReuse": "Ineligible",
@@ -155,7 +233,7 @@ def main():
             raise ValueError("The candidate and test helper must be distinct.")
         result["ArtifactSha256"] = {"Candidate": app_hash, "TestApk": helper_hash}
         emulator = Emulator(args.adb, args.device)
-        emulator.check_target()
+        result["PageSize"] = emulator.check_target()
         try:
             # Add -t for debug/test APKs. Never upgrade an installed package.
             for artifact, package in [(app, APP), (helper, FIXTURES)]:

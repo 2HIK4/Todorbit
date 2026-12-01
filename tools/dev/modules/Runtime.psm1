@@ -25,7 +25,7 @@ function Invoke-SmartImportWindowsDelivery {
 
 function Invoke-SmartImportAndroidDelivery {
     param(
-        [ValidateSet('cold-view', 'warm-view', 'generic-share', 'all')][string]$Delivery = 'all',
+        [ValidateSet('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'lifecycle', 'all')][string]$Delivery = 'all',
         [string]$Device,
         [string]$CandidateApk,
         [string]$CandidateSha256,
@@ -50,7 +50,11 @@ function Invoke-SmartImportAndroidDelivery {
     if ($CandidateSha256) { $arguments += @('--app-hash', $CandidateSha256) }
     if ($FixtureApk) { $arguments += @('--fixture-apk', $FixtureApk) }
     if ($FixtureSha256) { $arguments += @('--fixture-hash', $FixtureSha256) }
-    $requested = if ($Delivery -eq 'all') { @('cold-view', 'warm-view', 'generic-share') } else { @($Delivery) }
+    $requested = switch ($Delivery) {
+        'all' { @('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs') }
+        'lifecycle' { @('duplicate-view', 'process-recovery', 'preview-tabs') }
+        default { @($Delivery) }
+    }
     $lock = $null
     if ($Device -match '^emulator-\d+$' -and $CandidateApk -and $FixtureApk) {
         $resource = "android_smart_import_$Device"

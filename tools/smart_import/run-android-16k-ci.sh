@@ -11,4 +11,4 @@ python tools/smart_import/android_delivery.py \
   --device "${serials[0]}" \
   --app "$app" --app-hash "$(sha256sum "$app" | cut -d' ' -f1)" \
   --fixture-apk "$fixture" --fixture-hash "$(sha256sum "$fixture" | cut -d' ' -f1)" \
-  all | tee "$root/runtime.json"
+  "${SMART_IMPORT_SCENARIO:-all}" | tee "$root/runtime.json"
