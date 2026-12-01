@@ -103,6 +103,30 @@ class AndroidEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "confirm installation"):
                 emulator.install(artifact, android_delivery.APP)
 
+    def test_android_receipt_keeps_running_after_a_scenario_failure(self):
+        emulator = unittest.mock.Mock()
+        emulator.check_target.return_value = 16384
+        emulator.verify.side_effect = [RuntimeError("no preview"), *([{"pid": "42"}] * 6)]
+        emulator.failure_diagnostics.return_value = {"VisiblePackages": ["synthetic.launcher"]}
+        emulator.run.return_value = "Success"
+        with patch("sys.argv", [
+            "runner", "--adb", "adb", "--aapt", "aapt", "--device", "emulator-5554",
+            "--app", "app.apk", "--app-hash", "app-hash",
+            "--fixture-apk", "fixture.apk", "--fixture-hash", "fixture-hash", "all",
+        ]), patch.object(android_delivery, "check_input", side_effect=[
+            (Path("app.apk"), "app-hash"), (Path("fixture.apk"), "fixture-hash"),
+        ]), patch.object(android_delivery, "Emulator", return_value=emulator), patch(
+            "builtins.print"
+        ) as output:
+            self.assertEqual(android_delivery.main(), 1)
+        receipt = json.loads(output.call_args.args[0])
+        self.assertEqual(receipt["PageSize"], 16384)
+        self.assertEqual(receipt["Cleanup"], "PASS")
+        self.assertEqual(receipt["Checks"]["cold-view"], "FAIL")
+        self.assertEqual(receipt["Checks"]["replacement-protection"], "PASS")
+        self.assertEqual(receipt["FailureDiagnostics"]["cold-view"]["Reason"], "no preview")
+        self.assertEqual(emulator.verify.call_count, len(android_delivery.SCENARIOS))
+
     def test_android_checkpoint_requires_matching_digest_and_slot(self):
         payload = json.dumps({"id": "draft-1", "revision": 0, "content": {"document": {
             "title": "TDAT Native Course", "rows": [{"id": "read"}],
