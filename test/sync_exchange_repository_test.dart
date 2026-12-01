@@ -9,6 +9,7 @@ import 'package:life_manager/app/app_controller.dart';
 import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/appearance_preference_store.dart';
 import 'package:life_manager/data/backup_service.dart';
+import 'package:life_manager/data/calendar_preference_store.dart';
 import 'package:life_manager/data/cloud/cloud_storage_provider.dart';
 import 'package:life_manager/data/cloud/sync_batch_codec.dart';
 import 'package:life_manager/data/life_repository.dart';
@@ -375,14 +376,26 @@ void main() {
       final appearance = AppearancePreferenceStore(
         File('${root.path}/appearance.json'),
       );
+      final calendar = CalendarPreferenceStore(
+        File('${root.path}/calendar.json'),
+      );
+      await appearance.save(ThemeModePreference.dark);
       await appearance.saveTaskViewPreferences(
         const TaskViewPreferences(detailPresentation: 'fullPage'),
       );
       await appearance.saveCustomization(
-        const ThemeCustomization(detailPresentation: 'fullPage'),
+        const ThemeCustomization(
+          textScale: 1.2,
+          detailPresentation: 'fullPage',
+        ),
       );
+      await calendar.save(CalendarContent.tasksOnly);
       await reopen();
-      final controller = AppController(repository, appearanceStore: appearance);
+      final controller = AppController(
+        repository,
+        appearanceStore: appearance,
+        calendarPreferenceStore: calendar,
+      );
       addTearDown(controller.dispose);
       await controller.initialize();
       expect(controller.taskViewPreferences.detailPresentation, 'fullPage');

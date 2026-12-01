@@ -5,6 +5,7 @@ import '../domain/task_resources.dart';
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' hide Category;
@@ -613,6 +614,11 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    final hadAppearanceFile =
+        appearanceStore != null && await appearanceStore!.file.exists();
+    final hadCalendarFile =
+        calendarPreferenceStore != null &&
+        await calendarPreferenceStore!.file.exists();
     if (appearanceStore != null) {
       theme = await appearanceStore!.load();
       customization = await appearanceStore!.loadCustomization();
@@ -639,30 +645,90 @@ class AppController extends ChangeNotifier {
     if (calendarPreferenceStore != null) {
       calendarContent = await calendarPreferenceStore!.load();
     }
-    await applyPortablePreferences(seed: true);
+    await applyPortablePreferences(
+      seed: true,
+      seedAppearance: hadAppearanceFile,
+      seedCalendar: hadCalendarFile,
+    );
     await refresh();
   }
 
-  Future<void> applyPortablePreferences({bool seed = false}) async {
+  Map<String, Object?> _portableCustomizationJson(ThemeCustomization value) {
+    final json = value.toJson();
+    for (final field in deviceLocalThemeFields) {
+      json.remove(field);
+    }
+    return json;
+  }
+
+  Map<String, Object?> _seedablePortablePreferences({
+    required bool includeAppearance,
+    required bool includeCalendar,
+  }) {
+    final seedValues = <String, Object?>{};
+    if (includeAppearance) {
+      if (theme != ThemeModePreference.system) {
+        seedValues['theme'] = theme.name;
+      }
+      final portableCustomization = _portableCustomizationJson(customization);
+      final defaultCustomization = _portableCustomizationJson(
+        const ThemeCustomization(),
+      );
+      if (jsonEncode(portableCustomization) !=
+          jsonEncode(defaultCustomization)) {
+        seedValues['customization'] = portableCustomization;
+      }
+      if (firstWeekday != 7) {
+        seedValues['firstWeekday'] = firstWeekday;
+      }
+      if (lastCalendarMode != null) {
+        seedValues['lastCalendarMode'] = lastCalendarMode;
+      }
+      if (taskViewPreferences.keepCompletedVisible) {
+        seedValues['keepCompletedVisible'] = true;
+      }
+      if (!taskViewPreferences.spellCheckEnabled) {
+        seedValues['spellCheckEnabled'] = false;
+      }
+      if (taskViewPreferences.hiddenStandardCategories.isNotEmpty) {
+        seedValues['hiddenStandardCategories'] = taskViewPreferences
+            .hiddenStandardCategories
+            .toList();
+      }
+      if (taskViewPreferences.hiddenStandardProjects.isNotEmpty) {
+        seedValues['hiddenStandardProjects'] = taskViewPreferences
+            .hiddenStandardProjects
+            .toList();
+      }
+      if (taskViewPreferences.newTaskPlannedDay != NewTaskPlannedDay.today) {
+        seedValues['newTaskPlannedDay'] =
+            taskViewPreferences.newTaskPlannedDay.name;
+      }
+      if (taskViewPreferences.compositionTextDisplay !=
+          CompositionTextDisplay.compact) {
+        seedValues['compositionTextDisplay'] =
+            taskViewPreferences.compositionTextDisplay.name;
+      }
+    }
+    if (includeCalendar && calendarContent != CalendarContent.both) {
+      seedValues['calendarContent'] = calendarContent.name;
+    }
+    return seedValues;
+  }
+
+  Future<void> applyPortablePreferences({
+    bool seed = false,
+    bool seedAppearance = true,
+    bool seedCalendar = true,
+  }) async {
     if (seed) {
-      await repository.initializePortablePreferences({
-        'theme': theme.name,
-        'customization': customization.toJson()
-          ..remove('author')
-          ..remove('authorProfile'),
-        'calendarContent': calendarContent.name,
-        'firstWeekday': firstWeekday,
-        'lastCalendarMode': lastCalendarMode,
-        'keepCompletedVisible': taskViewPreferences.keepCompletedVisible,
-        'spellCheckEnabled': taskViewPreferences.spellCheckEnabled,
-        'hiddenStandardCategories': taskViewPreferences.hiddenStandardCategories
-            .toList(),
-        'hiddenStandardProjects': taskViewPreferences.hiddenStandardProjects
-            .toList(),
-        'newTaskPlannedDay': taskViewPreferences.newTaskPlannedDay.name,
-        'compositionTextDisplay':
-            taskViewPreferences.compositionTextDisplay.name,
-      });
+      final seedValues = _seedablePortablePreferences(
+        includeAppearance: seedAppearance,
+        includeCalendar: seedCalendar,
+      );
+      if (seedValues.isNotEmpty) {
+        await repository.initializePortablePreferences(seedValues);
+      }
     }
     final values = await repository.portablePreferences();
     if (values['theme'] case final String mode) {
@@ -708,12 +774,20 @@ class AppController extends ChangeNotifier {
     _invalidateTaskCaches();
     // SQL is the durable source after sync. Profile JSON remains a compatible
     // projection for existing native readers and portable settings exports.
-    await appearanceStore?.save(theme);
-    await appearanceStore?.saveCustomization(customization);
-    await appearanceStore?.saveFirstWeekday(firstWeekday);
-    await appearanceStore?.saveLastCalendarMode(lastCalendarMode);
-    await appearanceStore?.saveTaskViewPreferences(taskViewPreferences);
-    await calendarPreferenceStore?.save(calendarContent);
+    if (appearanceStore != null &&
+        (values.keys.any((key) => key != 'calendarContent') ||
+            await appearanceStore!.file.exists())) {
+      await appearanceStore!.save(theme);
+      await appearanceStore!.saveCustomization(customization);
+      await appearanceStore!.saveFirstWeekday(firstWeekday);
+      await appearanceStore!.saveLastCalendarMode(lastCalendarMode);
+      await appearanceStore!.saveTaskViewPreferences(taskViewPreferences);
+    }
+    if (calendarPreferenceStore != null &&
+        (values.containsKey('calendarContent') ||
+            await calendarPreferenceStore!.file.exists())) {
+      await calendarPreferenceStore!.save(calendarContent);
+    }
     notifyListeners();
   }
 

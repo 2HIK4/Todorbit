@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-12-01 Scoped conflict signatures, continuation timing & clean-profile defaults
+
+- Keep `ORDER BY g.first_sequence, g.device_id` in `SyncApplyRepository._prepareSyncGroup` rather than demoting all blocked groups in SQL; skip only `recordConflict` groups whose `conflictKeys`-scoped `recordSig` matches current local/journal state.
+- Arm `SyncEngine._continuation` in `_exchangeRequested`'s `finally` after `_running = null` and lease release, gated on `bounded && madeProgress && automatic` and preserved across `localOnly` (`pending == 0`) watcher notifications.
+- Omit factory-default keys when seeding `portable_preferences` on fresh profiles (`AppController.initialize`) while preserving explicit edits and non-default pre-existing settings; pair Sync immediately refreshes `snapshot` and `pairingInProgress`.
+- Preserve Nov 6–7 synthetic workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc` and earlier profiles read-only and stage fresh `client-a-clean` / `client-b-clean` profiles for empty-account live Sync verification. [Sync continuation rules](GOOGLE_DRIVE_SYNC.md#bounded-exchange-and-conflict-group-continuation)
+
 ## 2026-12-01 Smart Import release verification routes
 
 Use the existing 16 KiB emulator workflow for a disposable Smart Import debug

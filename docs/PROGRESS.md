@@ -1,5 +1,13 @@
 # Progress
 
+## Sync apply-loop starvation, pairing UI & fresh-profile defaults (2026-12-01)
+
+- Fixed `SyncApplyRepository` (`lib/data/sync_apply_repository.dart`, `lib/data/sync_exchange_models.dart`) so previously blocked `recordConflict` groups store `recordSig` + `conflictKeys` restricted to `needsDecision` records and skip unchanged re-evaluations while keeping causal `ORDER BY g.first_sequence, g.device_id`.
+- Fixed `SyncEngine` (`lib/data/cloud/sync_engine.dart`) so bounded 128-step passes with forward progress schedule automatic `_continuation` in `_exchangeRequested`'s `finally` (after `_running = null` and lease release), `SyncEngineStatus.waiting` propagates across status emissions, and `localOnly` watcher ticks with `pending == 0` preserve armed `_continuation` timers.
+- Fixed `SyncController` (`lib/app/sync_controller.dart`) and `SyncSettingsPage` (`lib/features/settings/sync_settings_page.dart`) to expose `pairingInProgress`, refresh `snapshot` immediately upon pairing commit, and distinguish `'Setting up sync'`, `'Initial sync in progress'`, and reactive `'Waiting to apply: N'` counts.
+- Fixed `AppController.initialize()` (`lib/app/app_controller.dart`) so untouched fresh installs do not seed factory-default values into `portable_preferences`, while preserving intentional user customizations, upgraded-profile non-default settings, and genuine conflict detection.
+- Passed `278` focused Sync & Smart Import tests, rebuilt/verified `Release-sync-fixed`, and prepared two clean schema-30 isolated profiles (`client-a-clean`, `client-b-clean`) for empty-account disposable live verification (preserving workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc` untouched).
+
 ## TDAT isolated launcher & desktop boundary (2026-12-01)
 
 - Fixed `tools/isolated-launcher/Program.cs` stdout/stderr pipe-inheritance hang by

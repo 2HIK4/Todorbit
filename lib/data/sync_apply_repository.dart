@@ -76,6 +76,7 @@ class _SyncGroupDraft {
     required this.records,
     required this.operations,
     required this.coveredGroups,
+    this.previousBlocked,
     this.reason,
   });
   final String id, device, visibleState;
@@ -83,7 +84,7 @@ class _SyncGroupDraft {
   final List<_SyncRecordDraft> records;
   final List<Map<String, Object?>> operations;
   final Set<String> coveredGroups;
-  final String? reason;
+  final String? previousBlocked, reason;
 }
 
 class _SyncDomainBlock implements Exception {
@@ -340,6 +341,45 @@ extension SyncApplyRepository on LifeRepository {
     return covered;
   }
 
+  Future<String> _syncRecordConflictSignature(
+    SyncBinding binding,
+    List<(String, String)> keys,
+  ) async {
+    final sorted = [...keys]
+      ..sort((a, b) {
+        final cmp = a.$1.compareTo(b.$1);
+        return cmp != 0 ? cmp : a.$2.compareTo(b.$2);
+      });
+    final items = <List<Object?>>[];
+    for (final (entity, recordKey) in sorted) {
+      final row = await db
+          .customSelect(
+            '''SELECT
+          COALESCE((SELECT MAX(j.sequence) FROM sync_journal j
+            WHERE j.workspace_id=? AND j.account_id=? AND j.entity=? AND j.record_key=? AND j.known=1), 0) AS max_seq,
+          COALESCE((SELECT h.visible_revision FROM sync_entity_heads h
+            WHERE h.workspace_id=? AND h.entity=? AND h.record_key=?), '') AS head_rev''',
+            variables: [
+              Variable.withString(binding.workspace),
+              Variable.withString(binding.account),
+              Variable.withString(entity),
+              Variable.withString(recordKey),
+              Variable.withString(binding.workspace),
+              Variable.withString(entity),
+              Variable.withString(recordKey),
+            ],
+          )
+          .getSingle();
+      items.add([
+        entity,
+        recordKey,
+        row.read<int>('max_seq'),
+        row.read<String>('head_rev'),
+      ]);
+    }
+    return sha256.convert(utf8.encode(jsonEncode(items))).toString();
+  }
+
   Future<_SyncGroupDraft?> _prepareSyncGroup(
     SyncBinding binding,
     SyncLease lease, {
@@ -372,10 +412,40 @@ extension SyncApplyRepository on LifeRepository {
     QueryRow? group;
     var covered = <String>{};
     for (final candidate in eligible) {
-      final ancestors = await _coveredSyncAncestors(
-        binding,
-        candidate.read<String>('id'),
-      );
+      final candidateId = candidate.read<String>('id');
+      final blocked = candidate.readNullable<String>('blocked_reason');
+      if (groupId == null && blocked != null) {
+        final meta = jsonDecode(blocked);
+        if (meta is Map &&
+            meta['reason'] == 'recordConflict' &&
+            meta['recordSig'] is String &&
+            meta['conflictKeys'] is List &&
+            (meta['conflictKeys'] as List).isNotEmpty) {
+          final keys = <(String, String)>[];
+          var validKeys = true;
+          for (final entry in meta['conflictKeys'] as List) {
+            if (entry is List &&
+                entry.length == 2 &&
+                entry[0] is String &&
+                entry[1] is String) {
+              keys.add((entry[0] as String, entry[1] as String));
+            } else {
+              validKeys = false;
+              break;
+            }
+          }
+          if (validKeys) {
+            final currentSig = await _syncRecordConflictSignature(
+              binding,
+              keys,
+            );
+            if (currentSig == meta['recordSig']) {
+              continue;
+            }
+          }
+        }
+      }
+      final ancestors = await _coveredSyncAncestors(binding, candidateId);
       if (ancestors != null) {
         group = candidate;
         covered = ancestors;
@@ -462,6 +532,7 @@ extension SyncApplyRepository on LifeRepository {
       records: records,
       operations: operations,
       coveredGroups: covered,
+      previousBlocked: group.readNullable<String>('blocked_reason'),
       reason: reason,
     );
   }
@@ -626,6 +697,20 @@ extension SyncApplyRepository on LifeRepository {
         }
       }
       Future<SyncApplyResult> block(String reason) async {
+        String? recordSig;
+        List<List<String>>? conflictKeys;
+        if (reason == 'recordConflict') {
+          final keys = [
+            for (final r in draft.records)
+              if (r.review.needsDecision) (r.entity, r.key),
+          ];
+          if (keys.isNotEmpty) {
+            recordSig = await _syncRecordConflictSignature(binding, keys);
+            conflictKeys = [
+              for (final (entity, key) in keys) [entity, key],
+            ];
+          }
+        }
         await db.customStatement(
           "UPDATE sync_mutation_groups SET blocked_reason=json_patch(CASE WHEN json_valid(blocked_reason) THEN blocked_reason ELSE '{}' END,?) WHERE id=?",
           [
@@ -633,6 +718,8 @@ extension SyncApplyRepository on LifeRepository {
               'reason': reason,
               'sequence': draft.localSequence,
               'visible': draft.visibleState,
+              'recordSig': ?recordSig,
+              'conflictKeys': ?conflictKeys,
             }),
             draft.id,
           ],
@@ -641,6 +728,7 @@ extension SyncApplyRepository on LifeRepository {
           SyncApplyState.needsReview,
           groupId: draft.id,
           reason: reason,
+          newlyBlocked: draft.previousBlocked == null,
         );
       }
 
@@ -983,12 +1071,9 @@ extension SyncApplyRepository on LifeRepository {
       final raw = jsonDecode(value['value_json'] as String);
       final sanitizedRaw = key == 'customization' && raw is Map
           ? (Map<String, dynamic>.from(raw)
-            ..removeWhere((k, _) => deviceLocalThemeFields.contains(k)))
+              ..removeWhere((k, _) => deviceLocalThemeFields.contains(k)))
           : raw;
-      final normalized = validatePortablePreference(
-        key,
-        sanitizedRaw,
-      );
+      final normalized = validatePortablePreference(key, sanitizedRaw);
       if (!_syncSame(sanitizedRaw, normalized)) {
         throw const _SyncDomainBlock('invalidPortablePreference');
       }

@@ -111,3 +111,13 @@ transaction; actual work and task identity survive. Cover these contracts using
   snapshots (`BackupService`) or Google Drive sync journals. Once attached to a
   task, copy the bytes into managed SQLite `task_resources` with independent copy
   semantics so inbox deletion never breaks task attachments and vice versa.
+- Sync continuation, conflict skip scoping & fresh-profile seeding:
+  - Never cancel an armed `_continuation` timer on `localOnly` watcher ticks with
+    `pending == 0`, and never schedule `_continuation` before `_running = null` and
+    lease release in `_exchangeRequested`.
+  - Keep strict causal `ORDER BY g.first_sequence, g.device_id` when selecting
+    candidate mutation groups; skip already-blocked `recordConflict` groups only
+    when their `needsDecision`-scoped `conflictKeys` signature (`recordSig`) matches.
+  - Refresh `SyncController.snapshot` immediately after pairing commit and never
+    emit untouched factory-default values into `portable_preferences` during
+    `AppController.initialize()`.

@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## Sync starvation, pairing state & fresh-profile preference verification (2026-12-01)
+
+- **PASS, Sync starvation, stale pairing UI, and fresh-profile preference fixes**:
+  - `dart.bat format --output=none --set-exit-if-changed` on all 11 touched Dart files: PASS (`0` changed).
+  - `flutter.bat analyze --no-pub`: PASS (`No issues found!`).
+  - `flutter.bat test --no-pub --concurrency=1` across 20+ Sync, schema, controller, UI, and Smart Import suites (`test/sync_journal_test.dart`, `test/sync_exchange_schema_test.dart`, `test/sync_visibility_schema_test.dart`, `test/sync_exchange_repository_test.dart`, `test/sync_incoming_repository_test.dart`, `test/sync_crash_recovery_test.dart`, `test/sync_lease_repository_test.dart`, `test/sync_apply_repository_test.dart`, `test/sync_apply_crash_recovery_test.dart`, `test/domain/sync`, `test/cloud/`, `test/sync_restore_repository_test.dart`, `test/sync_device_schema_test.dart`, `test/sync_conflicts_dialog_test.dart`, `test/sync_controller_test.dart`, `test/smart_sync_controller_test.dart`, `test/appearance_preference_store_test.dart`, `test/theme_customization_test.dart`, `test/sync_status_button_test.dart`, `test/uiux03_sync_test.dart`, `test/smart_import_intake_test.dart`, `test/smart_import_platform_test.dart`): **PASS (`278` tests passed)**.
+  - Rebuilt Drive+SmartImport Release bundle (`powershell.exe -NoProfile -NonInteractive -File tools/build-windows-release.ps1 -SmartImport`), staged at `.buildlog/smart-import-live-sync/Release-sync-fixed` (`mainSha256: BDE0ED9949D3363FA7C18EA3E4D6CD4CDC4DC27F31EC914EB57E6595B484C69B`, `aotSha256: 14A0AE95DF29FA412470AD64DA72BB6891684AB3A5F83038CC001CFFA5E36642`, `googleDriveEnabled: true`, `smartImportEnabled: true`, `privateDriveTest: false`), verified via `Assert-GoogleDriveReleaseBundle`, `TodorbitWidget.exe --self-test` (exit `0`), and `python -m unittest tools/test_smart_import_runtime.py` (`19` tests passed).
+  - Created and verified two fresh unpaired schema-30 isolated profiles (`client-a-clean`, `client-b-clean`) with `TodorbitIsolatedLauncher.exe` (including `--resume`), confirming `tasks = 0`, `sync_journal = 0`, and `portable_preferences = []` via `check-sync-peers.py` while leaving Nov 6–7 profiles untouched.
+
 ## TDAT isolated launcher non-blocking readiness (2026-12-01)
 
 - **PASS, `tools/isolated-launcher` pipe-inheritance fix and regression coverage**.

@@ -32,12 +32,13 @@ class SyncEngineStatus {
     this.phase, {
     this.pending = 0,
     this.conflicts = 0,
+    this.waiting = 0,
     this.lastSuccess,
     this.notice,
     this.problem,
   });
   final SyncPhase phase;
-  final int pending, conflicts;
+  final int pending, conflicts, waiting;
   final DateTime? lastSuccess;
   final String? notice;
   final SyncProblem? problem;
@@ -76,10 +77,12 @@ class SyncEngine {
   Stream<SyncEngineStatus> get changes => _events.stream;
   SyncEngineStatus status = const SyncEngineStatus(SyncPhase.disconnected);
   Future<void>? _running;
-  Timer? _poll, _debounce;
+  Timer? _poll, _debounce, _continuation;
   bool _closed = false, _started = false, _foreground = true, _paused = false;
   Future<void> pause() async {
     _paused = true;
+    _continuation?.cancel();
+    _continuation = null;
     await _running;
   }
 
@@ -128,6 +131,7 @@ class SyncEngine {
         phase,
         pending: local.pending,
         conflicts: local.conflicts,
+        waiting: local.waiting,
         lastSuccess: local.lastSuccess,
         problem: problem,
         notice: notice,
@@ -154,6 +158,8 @@ class SyncEngine {
       _poll?.cancel();
       _poll = null;
       _debounce?.cancel();
+      _continuation?.cancel();
+      _continuation = null;
       return;
     }
     _startPolling();
@@ -194,11 +200,15 @@ class SyncEngine {
     bool manual,
     bool localOnly,
   ) async {
+    var continueExchange = false;
     try {
       do {
         _manualRequested = false;
         _runningManual = manual;
-        await _cycle(manual, localOnly: localOnly && !manual);
+        continueExchange = await _cycle(
+          manual,
+          localOnly: localOnly && !manual,
+        );
         manual = _manualRequested;
       } while (manual && !_closed);
     } catch (error, stack) {
@@ -210,10 +220,14 @@ class SyncEngine {
         _followup = false;
         localChanged();
       }
+      if (continueExchange && _foreground && !_paused && !_closed) {
+        _continuation?.cancel();
+        _continuation = Timer(changeDebounce, () => unawaited(syncNow()));
+      }
     }
   }
 
-  Future<void> _cycle(bool manual, {bool localOnly = false}) async {
+  Future<bool> _cycle(bool manual, {bool localOnly = false}) async {
     final deadline = timeBudget == null
         ? null
         : DateTime.now().add(timeBudget!);
@@ -240,11 +254,13 @@ class SyncEngine {
       final local = await repository.syncExchangeStatus();
       // File watchers also observe leases/cursors and remote projection. They
       // must not turn every successful check into another network exchange.
-      if (localOnly && local.pending == 0) return;
+      if (localOnly && local.pending == 0) return false;
+      _continuation?.cancel();
+      _continuation = null;
       final binding = local.binding;
       if (binding == null) {
         _emit(const SyncEngineStatus(SyncPhase.disconnected));
-        return;
+        return false;
       }
       if (!isUnlocked() ||
           (canExchange != null && !await canExchange!()) ||
@@ -263,13 +279,14 @@ class SyncEngine {
                 : SyncPhase.idle,
             pending: local.pending,
             conflicts: local.conflicts,
+            waiting: local.waiting,
             lastSuccess: local.lastSuccess,
             notice: local.quarantined
                 ? 'Reconcile this restored profile in Sync settings before exchanging changes.'
                 : null,
           ),
         );
-        return;
+        return false;
       }
       if (await recovery.hasScheduledRestore()) {
         _emit(
@@ -277,10 +294,11 @@ class SyncEngine {
             SyncPhase.needsAttention,
             pending: local.pending,
             conflicts: local.conflicts,
+            waiting: local.waiting,
             notice: 'Finish or cancel the scheduled restore before syncing.',
           ),
         );
-        return;
+        return false;
       }
       if (storage.account?.id != binding.account) {
         _emit(
@@ -288,13 +306,14 @@ class SyncEngine {
             SyncPhase.disconnected,
             pending: local.pending,
             conflicts: local.conflicts,
+            waiting: local.waiting,
             notice: 'Reconnect the Google account paired with this profile.',
             problem: SyncProblem.from(
               const CloudFailure('', kind: CloudFailureKind.account),
             ),
           ),
         );
-        return;
+        return false;
       }
       final key = await loadKey(binding);
       if (key == null) {
@@ -303,12 +322,13 @@ class SyncEngine {
             SyncPhase.needsAttention,
             pending: local.pending,
             conflicts: local.conflicts,
+            waiting: local.waiting,
             notice:
                 'Enter the original workspace recovery code in Sync settings.',
             problem: SyncProblem.from(const SyncRecoveryRequired()),
           ),
         );
-        return;
+        return false;
       }
       lease = await repository.acquireSyncLease(binding);
       if (lease == null) {
@@ -317,11 +337,12 @@ class SyncEngine {
             SyncPhase.pending,
             pending: local.pending,
             conflicts: local.conflicts,
+            waiting: local.waiting,
             lastSuccess: local.lastSuccess,
             notice: 'Another sync check is running. Try again shortly.',
           ),
         );
-        return;
+        return false;
       }
       final owned = lease;
       Future<void> guard() async {
@@ -356,12 +377,15 @@ class SyncEngine {
           SyncPhase.syncing,
           pending: local.pending,
           conflicts: local.conflicts,
+          waiting: local.waiting,
           lastSuccess: local.lastSuccess,
         ),
       );
       await network(() => verifyWorkspace(binding, key));
       await guard();
       var bounded = false;
+      var uploaded = 0;
+      var newlyBlocked = 0;
       // The immutable bytes are staged before HTTP. An ambiguous upload keeps
       // those exact bytes/ID for retry; duplicate remote copies are idempotent.
       for (var i = 0; i < 24; i++) {
@@ -377,6 +401,7 @@ class SyncEngine {
         );
         await guard();
         await repository.acknowledgeSyncBatch(pending, remote, lease: owned);
+        uploaded++;
         if (i == 23) bounded = true;
       }
       var downloaded = 0;
@@ -485,6 +510,10 @@ class SyncEngine {
           lease: owned,
         );
         if (applied.state == SyncApplyState.applied) remoteApplied = true;
+        if (applied.state == SyncApplyState.needsReview &&
+            applied.newlyBlocked) {
+          newlyBlocked++;
+        }
         // Continue past conflicts: a later group can supersede an original
         // branch, and unrelated safe groups must not be blocked by its popup.
         if (applied.state == SyncApplyState.idle ||
@@ -496,6 +525,17 @@ class SyncEngine {
       await guard();
       await repository.recordSyncExchange(binding, lease: owned, success: true);
       final after = await repository.syncExchangeStatus();
+      final madeProgress =
+          uploaded > 0 || downloaded > 0 || remoteApplied || newlyBlocked > 0;
+      final continueAfterCycle =
+          bounded &&
+          madeProgress &&
+          after.reviewIssue == null &&
+          after.automatic &&
+          timeBudget == null &&
+          _foreground &&
+          !_paused &&
+          !_closed;
       _emit(
         SyncEngineStatus(
           after.conflicts > 0 || after.reviewIssue != null
@@ -505,6 +545,7 @@ class SyncEngine {
               : SyncPhase.upToDate,
           pending: after.pending,
           conflicts: after.conflicts,
+          waiting: after.waiting,
           lastSuccess: after.lastSuccess,
           problem: after.reviewIssue == null
               ? null
@@ -514,6 +555,7 @@ class SyncEngine {
               : SyncProblem.reviewUnavailable.explanation,
         ),
       );
+      return continueAfterCycle;
     } catch (error) {
       if (lease != null && error is! _SyncCycleYield && !_closed) {
         try {
@@ -558,6 +600,7 @@ class SyncEngine {
               : SyncPhase.error,
           pending: local?.pending ?? status.pending,
           conflicts: local?.conflicts ?? status.conflicts,
+          waiting: local?.waiting ?? status.waiting,
           lastSuccess: local?.lastSuccess ?? status.lastSuccess,
           problem: local?.reviewIssue != null
               ? SyncProblem.reviewUnavailable
@@ -579,6 +622,7 @@ class SyncEngine {
               : 'Sync stopped safely. Local data and pending versions are retained; retry from Sync settings.',
         ),
       );
+      return false;
     } finally {
       heartbeat?.cancel();
       try {
@@ -590,6 +634,7 @@ class SyncEngine {
             SyncPhase.error,
             pending: status.pending,
             conflicts: status.conflicts,
+            waiting: status.waiting,
             lastSuccess: status.lastSuccess,
           ),
         );
@@ -601,6 +646,7 @@ class SyncEngine {
     _closed = true;
     _poll?.cancel();
     _debounce?.cancel();
+    _continuation?.cancel();
     await _running;
     await _events.close();
   }

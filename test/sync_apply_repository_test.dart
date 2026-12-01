@@ -1577,4 +1577,88 @@ void main() {
       );
     },
   );
+
+  test('unrelated safe groups apply consecutively without re-evaluating blocked recordConflict groups in between', () async {
+    await seed();
+    // Diverge on one seeded task at seq 2 so its incoming group blocks with recordConflict.
+    await receiver.updateTask(
+      (await receiver.tasks()).single,
+      const TaskDraft(title: 'Receiver conflict branch'),
+    );
+    await sender.updateTask(
+      (await sender.tasks()).single,
+      const TaskDraft(title: 'Sender conflict branch'),
+    );
+    // Add 3 unrelated safe tasks after the conflict group.
+    for (var i = 0; i < 3; i++) {
+      await sender.addTask(TaskDraft(title: 'Unrelated safe $i'));
+    }
+    await exchange();
+
+    // First apply hits the conflict group (needsReview).
+    final firstResult = await apply();
+    expect(firstResult.state, SyncApplyState.needsReview);
+    expect(firstResult.reason, 'recordConflict');
+
+    // Next 3 calls must immediately apply all 3 unrelated safe groups back-to-back
+    // without re-returning needsReview for the already-blocked conflict group.
+    for (var i = 0; i < 3; i++) {
+      final safeResult = await apply();
+      expect(
+        safeResult.state,
+        SyncApplyState.applied,
+        reason: 'Safe group $i was starved by blocked group re-evaluation',
+      );
+    }
+    final titles = (await receiver.tasks()).map((t) => t.title).toSet();
+    expect(
+      titles,
+      containsAll(['Unrelated safe 0', 'Unrelated safe 1', 'Unrelated safe 2']),
+    );
+    // Subsequent apply sees no remaining eligible unblocked work -> waiting.
+    expect((await apply()).state, SyncApplyState.waiting);
+  });
+
+  test('earlier blocked group re-evaluates ahead of later unblocked group once its conflict record changes', () async {
+    await seed();
+    final task = (await receiver.tasks()).single;
+    // Diverge on the seeded task so sender's G1 blocks with recordConflict.
+    await receiver.updateTask(
+      task,
+      const TaskDraft(title: 'Receiver initial conflict edit'),
+    );
+    await sender.updateTask(
+      (await sender.tasks()).single,
+      const TaskDraft(title: 'Sender earlier G1'),
+    );
+    await exchange();
+    final blockedResult = await apply();
+    expect(blockedResult.state, SyncApplyState.needsReview);
+    expect(blockedResult.reason, 'recordConflict');
+
+    // Sender emits a later safe group G2 (blocked_reason IS NULL).
+    await sender.addTask(const TaskDraft(title: 'Later safe group G2'));
+    await exchange();
+
+    // Receiver edits the conflicted task locally again, changing its recordSig
+    // so G1 becomes eligible for causal re-evaluation alongside G2.
+    await receiver.updateTask(
+      (await receiver.tasks()).single,
+      const TaskDraft(title: 'Receiver second local edit'),
+    );
+
+    // Causal order (first_sequence) evaluates G1 before G2, rather than
+    // letting unblocked G2 jump ahead of G1.
+    final nextResult = await apply();
+    expect(nextResult.groupId, blockedResult.groupId);
+    expect(nextResult.state, SyncApplyState.needsReview);
+
+    // Once G1's updated recordSig settles, G2 applies cleanly next.
+    final laterResult = await apply();
+    expect(laterResult.state, SyncApplyState.applied);
+    expect(
+      (await receiver.tasks()).map((t) => t.title),
+      contains('Later safe group G2'),
+    );
+  });
 }
