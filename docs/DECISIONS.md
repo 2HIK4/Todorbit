@@ -3,7 +3,9 @@
 ## 2026-12-01 Smart Import release verification routes
 
 Use the existing 16 KiB emulator workflow for a disposable Smart Import debug
-pair. Keep the signed APK verification independent and behind the existing
+pair. For driver-only reruns, accept a completed run on the same branch
+after checking its source ancestry, build inputs and APK hashes. Collect
+per-scenario receipts on freshly reset synthetic profiles. Keep the signed APK verification independent and behind the existing
 environment, signer checks and verification-only routing. Use the corrected
 portable bundle for laptop verification and reserve clean guest runs for
 installer and shell integration. Preserve the current capacity and resource

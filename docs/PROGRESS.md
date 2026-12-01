@@ -1,5 +1,14 @@
 # Progress
 
+## Smart Import hosted Android verification (2026-12-01)
+
+Pushed the isolated feature ref and ran the unprotected 16 KiB debug lane.
+Corrected the ADB driver and standalone fixture. Seven cases passed on a
+confirmed 16 KiB emulator across two runs using the same APK pair. Verified the published
+Android signing floor and restaged the manual offline Sandbox configuration.
+The [hosted checkpoint](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01)
+records observed Android results and remaining release gates.
+
 ## Smart Import final verification (2026-12-01)
 
 Completed Windows Profile and durable Apply checks for 25, 100 and 250

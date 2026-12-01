@@ -1,5 +1,44 @@
 # Persistent test run ledger
 
+## Smart Import hosted Android (2026-12-01)
+
+- **PASS, host tooling**. TDAT ran 14 runtime and 9 Sandbox preparation
+  tests, plus the diff check. Receipt
+  `.buildlog/verify/20261201-150238-6313/result.json`. Governance and its
+  documentation checks passed in
+  `.buildlog/verify/20261201-145631-0196/result.json`. The standalone Java
+  fixture compiled locally against the Android 36 SDK.
+- **FAIL, hosted runtime at `4f34635` using APK source `a8fc6ae`**.
+  All seven scenarios recorded an initial preview failure on the actual
+  16,384-byte emulator. The fixture process died before delivery because
+  its standalone APK lacked Kotlin runtime classes. Native postconditions
+  beyond the first preview did not execute. Cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46638991831/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46638991831/artifacts/15484720959).
+- **PARTIAL, hosted runtime at `9ba0925`**. Generic MIME Share, forced
+  process recovery and List/Calendar selection passed. The reported repeat
+  VIEW result needed independent proof of the second dispatch. Shell wait
+  rejected cold and warm startup before the first frame. The original
+  replacement case could not exercise the retained-draft prompt. Cleanup
+  passed. Receipt `.buildlog/hosted-smart-import/46640257263/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46640257263/artifacts/15484483898).
+- **PASS for six cases, hosted runtime at `0b600dd` using APK source
+  `9ba0925`**. Cold/warm vendor VIEW, generic MIME Share, repeat VIEW,
+  process recovery and List/Calendar selection passed. Device page size
+  was 16,384. Two Android dispatch records corroborated repeated VIEW and
+  process recovery. Warm and repeat VIEW kept the same PID. Recovery used a
+  new PID with the exact draft checkpoint. Replacement reached both
+  confirmation controls and failed an inaccessible heading assertion.
+  Cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46642159408/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46642159408/artifacts/15486134084).
+- **PASS, focused replacement at `8816618` using the identical APKs**.
+  Recorded both Android dispatches, the two visible confirmation controls
+  and exact preserved draft ID, revision, sequence and digest. Page size
+  was 16,384 and cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46643222575/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46643222575/artifacts/15487620002).
+
 ## Smart Import final verification (2026-12-01)
 
 - **PASS, Windows Profile**. All three seed-42 fixtures passed the warm

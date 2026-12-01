@@ -2,6 +2,9 @@
 
 ## Unreleased development
 
+- Extend the hosted 16 KiB Smart Import debug harness with per-scenario
+  receipts, draft lifecycle checks and exact APK reuse for driver corrections.
+
 - Add TDAT scenarios for isolated Windows inspection, guarded gestures,
   durable-state assertions, screenshots and restart.
 - Cancel an active Smart Import Calendar gesture on Escape after native

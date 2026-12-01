@@ -110,7 +110,9 @@ against the APKs in the isolated worktree's `build/app/outputs/flutter-apk`.
 That command checks package alignment. Follow [Android release verification](ANDROID_RELEASE.md)
 for signer, Play bundle, checksums, and source-bound provenance checks.
 
-The [Smart Import verification guide](SMART_IMPORT_VERIFICATION.md) lists
+For a Smart Import Android failure, use the individual scenario from the
+receipt. The unprotected workflow accepts a same-branch run ID to reuse
+its pinned debug APKs when build inputs match. The [Smart Import verification guide](SMART_IMPORT_VERIFICATION.md) lists
 `dev fixture smart-import`, `dev screenshot smart-import`, host suite scopes
 and isolated native delivery flags. Native checks emit a blocked receipt if
 explicit artifacts or an authorized emulator are unavailable.

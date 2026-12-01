@@ -151,6 +151,7 @@ dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release
 ```
 
 Explore [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md), [Testing](docs/TESTING.md), [Smart Import verification](docs/SMART_IMPORT_VERIFICATION.md), and [Development](docs/DEVELOPMENT.md).
+For the opt-in Smart Import build, see the [hosted Android and release-gate checkpoint](docs/SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01).
 
 ---
 

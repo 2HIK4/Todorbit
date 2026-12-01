@@ -1,15 +1,18 @@
 # Smart Import Phase 5B handover
 
-**BLOCKED ON OWNER ACTION.** The [Phase 5 assessment](SMART_IMPORT_PHASE5.md)
+**RELEASE GATES OPEN.** See the [hosted Android checkpoint](#hosted-android-verification-2026-12-01) and the owner actions below. The [Phase 5 assessment](SMART_IMPORT_PHASE5.md)
 preserves passing host evidence, artifact provenance and exact-candidate
 release requirements. Phase 5B reused those artifacts and host receipts.
+
+The initial Phase 5B results below predate the corrected Windows gesture
+receipt and the hosted Android work. See the [later Windows gesture result](PROGRESS.md#tdat-application-automation-2026-12-01).
 
 | Release gate | Evidence and prerequisite |
 | --- | --- |
 | Windows portable upgrade, rollback and older binary protection | **PASS**, staged enabled Release portable. TDAT targeted the process's Flutter child window and invoked the named consent button through MSAA. It proved schema 29 before consent, schema 30 afterward, matching planner and Sync tables, the new receipt index and a compatible Before upgrade backup. The published older executable refused a migrated copy without changing its bytes and opened a separate copy restored from the backup. The current companion persisted a different theme on a schema-30 copy. The prior companion rejected that write on schema 30, preserved the bytes and could write on the restored schema-29 copy. |
 | Windows installer and Explorer | **BLOCKED** on a clean guest with enough memory. The offline guest payload is ready. Installed association/uninstall, Explorer delivery and the upgrade from the previous installer remain open. [Guest procedure](#windows-guest). |
 | Native Windows Calendar | **PARTIAL**, enabled Release portable. Windows SendInput resized a Week event from 10:00–11:30 to 10:00–13:00 and dropped it in Month from November 30 to 23. Undo and Redo restored both date states. Both retained draft slots passed checksum validation. Planner, journal and receipt writes were zero. Timed event-body moves in Day and Week made no observed edit with the single-stroke driver. A segmented move and active pointer cancellation remain open. [Native interaction and performance](#native-interaction-and-performance). |
-| Android URI delivery and signed upgrade | **BLOCKED** on a disposable 16 KiB runtime and matching-signer candidate. ADB saw no attached device. Three existing AVD definitions and an API 35 Google Play x86-64 image were present. The SDK had no installed 16 KiB test image. [Android procedure](#android). |
+| Android URI delivery and signed upgrade | **OPEN**. Hosted runs confirmed a disposable 16 KiB runtime and installed the debug pair. See the latest [hosted results](#hosted-android-verification-2026-12-01) and [signed upgrade procedure](#android-remote-route). |
 | Actual Standard and Private Sync | **BLOCKED** on authorized disposable Drive workspaces and Drive-enabled builds. Existing TDAT Smart Import Sync evidence uses local production codecs and synthetic peers. [Paired Sync procedure](#paired-sync). |
 | Experimental integration | **PENDING OWNER AUTHORIZATION**. The remote `feature/todorbit-beta27-refinement` head and the checkout's merge base both resolve to `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. There were no intervening Experimental changes at the check. |
 
@@ -30,6 +33,92 @@ directory was removed and its absence was verified. The new upgrade run's
 scratch cleanup passed. The Calendar profile is retained locally as evidence.
 Phase 5B changed tooling and documentation. It established no new production
 defect.
+
+## Hosted Android verification (2026-12-01)
+
+The owner authorized only the dedicated feature ref and unprotected Android
+debug lane. Experimental remained at `4b5e360`, an ancestor of the feature
+tip. The current ruleset requires the up-to-date PR's aggregate CI Gate and
+resolved review threads. Recheck it before a later authorized integration.
+Production application sources and the Windows Release payload are unchanged
+from the prior checkpoint.
+
+| Hosted run | Outcome |
+| --- | --- |
+| [46634537567](https://github.com/2HIK4/Todorbit/actions/runs/46634537567) | Built the pair at `cff4dcc` and confirmed 16,384-byte pages. ADB returned a progress line before terminal `Success` and the harness rejected that combined output. No scenario ran. |
+| [46635626404](https://github.com/2HIK4/Todorbit/actions/runs/46635626404) | Cancelled before acceptance. It used `44da0d7` and shared the installer parser defect. |
+| [46635910455](https://github.com/2HIK4/Todorbit/actions/runs/46635910455) | Attempt 1 stopped on a SQLite dependency hash mismatch. An independent publisher download matched the pinned hash. Attempt 2 built at `a8fc6ae`, confirmed 16,384-byte pages, installed both APKs and failed cold VIEW at the preview assertion. Six other scenarios stayed unexecuted. |
+| [46638298107](https://github.com/2HIK4/Todorbit/actions/runs/46638298107) | Reused the exact pair at workflow revision `eb8ff0b`. Cold VIEW reached the preview assertion and failed again. The Todorbit node labels and initial filtered log were empty. Cleanup passed. |
+| [46638991831](https://github.com/2HIK4/Todorbit/actions/runs/46638991831) | Reused the same pair at workflow revision `4f34635`. All seven requested cases failed on the initial preview. The fixture process crashed before sending any URI because its standalone APK lacked `kotlin.io.FilesKt`. Cleanup passed. |
+| [46640257263](https://github.com/2HIK4/Todorbit/actions/runs/46640257263) | Fresh Java fixture and APK pair at `9ba0925`. Generic Share, force-stop recovery and List/Calendar passed. Repeat VIEW reported a pass, but the driver did not prove a new URI dispatch. Cold and warm VIEW hit the shell launch wait timeout. The original replacement case failed while the preview owned the foreground, and the sender start reused the existing task. Cleanup passed. |
+| [46641808711](https://github.com/2HIK4/Todorbit/actions/runs/46641808711) | Reused the Java pair for replacement alone at `af301e1`. The older shell driver timed out at the first launch, before exercising the confirmation. Cleanup passed. |
+| [46642159408](https://github.com/2HIK4/Todorbit/actions/runs/46642159408) | Reused the Java pair at `0b600dd`. Confirmed 16,384-byte pages. Cold and warm vendor-MIME VIEW, generic MIME Share, repeat VIEW, forced process recovery and List/Calendar selection passed. Replacement showed both protection controls but failed a heading selector. Cleanup passed. [Full receipt and APK identities](https://github.com/2HIK4/Todorbit/actions/runs/46642159408/artifacts/15486134084). |
+| [46643222575](https://github.com/2HIK4/Todorbit/actions/runs/46643222575) | **PASS** for replacement protection at `8816618` using the identical APK pair. A second URI reached Android, both protection controls were visible and the original draft ID, revision, sequence and slot digest matched. Page size was 16,384 bytes and cleanup passed. [Full receipt and APK identities](https://github.com/2HIK4/Todorbit/actions/runs/46643222575/artifacts/15487620002). |
+
+The last two runs together establish seven passing cases on the same APK
+pair. The Android start records show temporary read permission on the
+confirmed URI deliveries. The debug harness reads the app-private synthetic draft through `run-as`,
+validates the slot digest and compares the exact checkpoint after repeat
+VIEW, force-stop and redelivery, List/Calendar navigation and delivery of a
+distinct synthetic document. Activity recreation, explicit mid-read
+revocation, delayed picker results, in-flight leases and App Lock/profile
+changes require separate native acceptance.
+
+The standalone test fixture now uses Java and Android platform APIs.
+The test activity and provider compile against Android API 36. The
+workflow prints a compact result and keeps detailed logs in the receipt.
+A warm VIEW needs the rendered workspace before delivery. Every fixture
+invocation now requires a new Android activity-manager record for delivery.
+Replacement closes the original preview before reopening its retained draft
+with a distinct incoming document. The focused assertion uses Android's
+visible Keep this draft and Start new draft controls and compares the exact
+pre-existing slot.
+
+The reproduced failure used build source
+`a8fc6aece77255f14c0d9a942bf408fe24b621b6`. SHA-256:
+
+- Application `e4847eb467a281f391a568514ab3f8ce18bc3b5873884b1e01daa0907bcba436`
+- Test fixture `867e1d465ad08b775d757c5b01559a2035d076850cf9f693e52c14098927a349`
+
+The corrected fixture was built with source
+`9ba09251e60414d4d873a2fc88f4aecd61ffd3d1`. SHA-256:
+
+- Application `410594fe1d6d4b2307ae9c7286dd2934dbdcd3b29bc2d0bc29dcbdc292d2fbfe`
+- Test fixture `98cb3bef15b38872892414254199dc03abbfe64f3377a3d205934586a9621b9f`
+
+Host copies of the artifacts, checksums, source and available runtime
+receipts are under `.buildlog/hosted-smart-import/<run-id>/`. The exact
+built pair uses Android package IDs `io.github.hik4.todorbit` (code 53, x64)
+and `io.github.hik4.todorbit.test`. Both APKs use ephemeral debug signer
+SHA-256 `39fee741c8d8fde0c705561c8cdf49cf675d8e27195d3fda6ee42195cfbdd97a`.
+
+The published x64 APK is `io.github.hik4.todorbit`, version code 53,
+asset `802058300`. Its local bytes matched the published SHA-256 and
+`apksigner` reported the approved fingerprint
+`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`.
+The same certificate and package ID, a strictly higher code, and the
+migration/retention checks are required on the enabled Experimental build.
+Use the protected [signing procedure](#android-remote-route) only after
+separate authorization. The existing opt-in is verification-only. An
+above-floor enabled candidate needs a reviewed normal signing route.
+
+The Windows stage still has matching package hashes. Its sibling
+`Todorbit-Manual.wsb` is ready for the previous-installer and Explorer
+sequence. Open `Todorbit-Acceptance.wsb` first and collect `results/acceptance.json`.
+Close that guest, then open `Todorbit-Manual.wsb` from the same stage and
+record the [previous-installer and Explorer results](#windows-guest).
+The host reported about 1.3 GiB available and no disposable VM was
+identified. No installer ran on the host.
+
+The 250-item history UI p95 exceeded the observed 8.33 ms budget. The
+repository's release gate requires measured performance evidence and
+review. The current guidance sets no mandatory numeric history-p95
+ceiling. The trace contains extended frame callbacks and concurrent GC.
+The sampled stack does not isolate a single application hotspot. Retain the
+production caps and keep physical drag/resize frame attribution, display
+presentation misses and Android Profile separate from the existing Windows
+Profile results. Drive pairing still requires the owner's disposable
+workspace authorization and direct sign-in.
 
 ## Final verification checkpoint (2026-12-01)
 
@@ -116,18 +205,19 @@ This checkout adds an opt-in debug lane to the existing 16 KiB workflow.
 It builds a fresh x64 app/test APK pair on the dispatched ref, checks the
 effective page size and runs the existing Smart Import TDAT harness against
 the disposable API 36 emulator. It uploads checksums, commit, APKs and the
-runtime JSON. Established coverage is cold/warm vendor-MIME VIEW and
-generic Share with URI grants. Duplicate delivery, activity/process
-recreation, grant revocation, delayed picker, in-flight leases, App Lock,
-profile changes, replacement protection and recovery still need targeted
-native runs. The prior 16 KiB run and protected signing run establish runner
+runtime JSON. The harness includes cold/warm vendor-MIME VIEW and generic
+Share with temporary URI grants, duplicate VIEW, forced process recovery,
+preview tabs and replacement protection. Check the hosted results above
+for actual execution and coverage gaps. The prior 16 KiB run and protected signing run establish runner
 and signer capability. Their APKs predate the corrected Smart Import source.
 [Prior 16 KiB run](https://github.com/2HIK4/Todorbit/actions/runs/46068388702)
 [Prior signing run](https://github.com/2HIK4/Todorbit/actions/runs/46272052758)
 
-Authorize a push to the existing feature ref and a debug dispatch, then run
-these commands from the verified worktree. The debug lane uses ephemeral
-runner signing and can run before integration.
+The authorized debug lane uses ephemeral runner signing and can run
+before integration. To rerun a single case, set `smart_import_scenario` to
+its receipt name. For a driver-only correction, set
+`smart_import_artifact_run=46635910455` to reuse the matched APK pair while
+its artifact is retained.
 
 ```powershell
 git push origin HEAD:refs/heads/codex/smart-import-phase-zero

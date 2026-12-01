@@ -110,6 +110,11 @@ For Smart Import, use the [verification-only workflow and 16 KiB handover](SMART
 The optional flag is restricted to verification-only GitHub APKs. It leaves
 the Play build and the normal signing workflow's default behavior unchanged.
 
+The verification-only Smart Import opt-in cannot produce an eligible
+above-floor update. Plan a separate reviewed change for the normal enabled
+Experimental signing path before scheduling an upgrade from code 53.
+Keep the existing signer, package ID and version-floor validation.
+
 ### Protected environment status (`android-signing`)
 
 The owner configured all four secrets and the certificate variable on

@@ -1,5 +1,18 @@
 # Deferred Verification Backlog
 
+## Smart Import hosted continuation and release gates (2026-12-01)
+
+| Gate | Remaining evidence or prerequisite |
+| --- | --- |
+| Android debug and OEM acceptance | Seven debug cases passed on the same APK pair across two hosted runs. Explicit mid-read revocation, activity recreation, delayed picker result, lease behavior and App Lock/profile changes require targeted native controls. Repeat file open/share/picker and recovery on a spare supported OEM device. |
+| Windows installer and shell | In a clean guest, open the staged automated Sandbox and collect its JSON, then open the manual Sandbox for previous-installer upgrade and Explorer delivery. |
+| Signed Android upgrade | Review enabled Experimental signing and an above-floor version, obtain separate signing authorization and deployment approval, then verify the package, signer, version, migration/backup, data retention and upgrade on exact artifacts. |
+| Live Standard and Private Drive | Authorize disposable workspaces and sign in directly on the isolated Drive-enabled candidate clients. Collect paired exchange and Private recovery evidence. |
+| Physical timing and memory | Capture native Windows drag/resize frame attribution and presentation evidence, plus Android Profile on a supported test device. Review Windows history p95 against the measured refresh budget. |
+| Experimental integration and release | Obtain integration authorization. Require an up-to-date PR, aggregate CI Gate and resolved review threads. Regenerate enabled and default-off candidate evidence on the reviewed combined tree. |
+
+[Exact owner actions and evidence](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01).
+
 ## Smart Import final release preparation (2026-12-01)
 
 The corrected Windows verification-only packages and offline Sandbox stage
