@@ -1,5 +1,16 @@
 # Progress
 
+## TDAT isolated launcher & desktop boundary (2026-12-01)
+
+- Fixed `tools/isolated-launcher/Program.cs` stdout/stderr pipe-inheritance hang by
+  launching `Todorbit.exe` via Win32 `CreateProcessW` with `bInheritHandles = false` and
+  `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT`, plus bounded
+  `WaitForInputIdle(5000)` and `HasExited` readiness verification.
+- Added permanent regression tests in `tools/test_smart_import_runtime.py` proving
+  `isolated-launcher` returns within 30s while `Todorbit.exe` remains running.
+- Documented the `WinSta0\exebox-*` vs `WinSta0\Default` desktop isolation boundary in
+  [Application automation](APPLICATION_AUTOMATION.md) and `.agents/skills/todorbit-app-automation/SKILL.md`.
+
 ## Smart Import hosted Android verification (2026-12-01)
 
 Pushed the isolated feature ref and completed Native Verification Closure on the

@@ -27,6 +27,13 @@ prior evidence and collect a fresh receipt for live scenarios.
 
 `-InteractiveInput` permits brief foreground control. Stop if an unrelated
 window takes focus. Use OS isolation for registry, shell and installer tests.
+Never block waiting for a launched GUI app to exit when capturing stdout:
+`tools/isolated-launcher/Program.cs` spawns via `CreateProcessW` with
+`bInheritHandles = false` and `DETACHED_PROCESS`, then performs a bounded
+`WaitForInputIdle` + `HasExited` check before returning its JSON receipt. If an
+agent shell runs on an isolated Windows desktop (`WinSta0\exebox-*`),
+interactive sign-in windows must be launched from the owner's desktop
+(`WinSta0\Default`).
 For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace).
 For Android Smart Import, use a serial-bound, disposable 16 KiB emulator
 with a hash-checked application and test APK pair (`lifecycle`, `native`,

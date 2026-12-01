@@ -4,8 +4,11 @@
 import hashlib
 import json
 from pathlib import Path
+import os
 import re
+import shutil
 import sqlite3
+import subprocess
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -290,6 +293,55 @@ class AndroidEvidenceTest(unittest.TestCase):
             ["lock-query-held", "overlay-awaiting-return", "lock-data-opened"],
         )
         adb.assert_called_once_with("shell", "run-as", android_delivery.FIXTURES, "touch", "cache/tdat-release-lock")
+
+    def test_isolated_launcher_detaches_child_stdio_and_checks_startup_liveness(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "tools/isolated-launcher/Program.cs").read_text(encoding="utf-8")
+        for token in (
+            "CreateProcessW(",
+            "DETACHED_PROCESS",
+            "CREATE_NEW_PROCESS_GROUP",
+            "CREATE_UNICODE_ENVIRONMENT",
+            "WaitForInputIdle",
+            "process.HasExited",
+            "launcher-receipt.json",
+        ):
+            self.assertIn(token, source)
+
+    def test_isolated_launcher_returns_promptly_while_todorbit_stays_running(self):
+        root = Path(__file__).resolve().parents[1]
+        staged = root / ".buildlog/smart-import-live-sync/Release/Todorbit.exe"
+        if os.name != "nt" or not shutil.which("dotnet") or not staged.is_file():
+            self.skipTest("Requires Windows, dotnet, and staged .buildlog Release Todorbit.exe")
+        profile = None
+        pid = None
+        try:
+            completed = subprocess.run(
+                [
+                    "dotnet", "run", "--project", "tools/isolated-launcher/isolated-launcher.csproj",
+                    "-c", "Release", "--", str(staged),
+                ],
+                cwd=root, capture_output=True, text=True, timeout=30, check=True,
+            )
+            receipt = json.loads(completed.stdout.strip().splitlines()[-1])
+            pid = int(receipt["ProcessId"])
+            profile = Path(receipt["Profile"])
+            self.assertTrue((profile / "launcher-receipt.json").is_file())
+            probe = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 f"Get-Process -Id {pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id"],
+                capture_output=True, text=True, timeout=10, check=True,
+            )
+            self.assertEqual(probe.stdout.strip(), str(pid))
+        finally:
+            if pid is not None:
+                subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                     f"Stop-Process -Id {pid} -ErrorAction SilentlyContinue"],
+                    capture_output=True, timeout=10,
+                )
+            if profile is not None and profile.exists():
+                shutil.rmtree(profile, ignore_errors=True)
 
 
 if __name__ == "__main__":

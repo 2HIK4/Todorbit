@@ -231,7 +231,12 @@ Receipts and captures remain. `-KeepSession` retains closed-run data for
 diagnosis. Cleanup requires a matching worktree receipt, confirmed job stop and
 an ordinary non-reparse tree. Persistent connections, arbitrary commands,
 OS-level account isolation, screen recording and automated visual comparisons
-are outside the app command's current scope.
+are outside the app command's current scope. `tools/isolated-launcher/Program.cs` spawns via `CreateProcessW` with
+`bInheritHandles = false` and `DETACHED_PROCESS`, then runs a bounded startup
+liveness check (`WaitForInputIdle` + `HasExited`) so callers capturing its JSON
+receipt never hang waiting for a long-lived GUI process to close. When an agent
+shell executes on an isolated Windows desktop (`WinSta0\exebox-*`), interactive
+GUI sign-in must be launched on the owner's desktop (`WinSta0\Default`).
 
 Android requires an authorized empty 16 KiB emulator and pinned debug/test APKs.
 Signed upgrades need the matching signer, OEM acceptance needs disposable

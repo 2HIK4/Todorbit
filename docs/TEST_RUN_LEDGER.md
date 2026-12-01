@@ -1,5 +1,20 @@
 # Persistent test run ledger
 
+## TDAT isolated launcher non-blocking readiness (2026-12-01)
+
+- **PASS, `tools/isolated-launcher` pipe-inheritance fix and regression coverage**.
+  Replaced `Process.Start` handle inheritance in `tools/isolated-launcher/Program.cs`
+  with Win32 `CreateProcessW` (`bInheritHandles = false`, `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT`),
+  bounded `WaitForInputIdle(5000)` + `HasExited` startup liveness check, and JSON receipt output.
+  - `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`:
+    0 warnings, 0 errors.
+  - `python -m unittest discover -s tools -p test_smart_import_runtime.py`:
+    19 tests passed in 6.920s (includes `test_isolated_launcher_detaches_child_stdio_and_checks_startup_liveness`
+    and `test_isolated_launcher_returns_promptly_while_todorbit_stays_running` with strict 30s timeout).
+  - `python -m unittest discover -s tools -p test_workspace_paths.py`: 2 tests passed in 3.556s.
+  - `powershell.exe -NoProfile -NonInteractive -File tools/dev/verify.ps1 -Mode Governance`:
+    PASS (`check-docs.py` 0 errors, `tools.test_dev_governance` OK, `git diff --check HEAD` OK).
+
 ## Smart Import hosted Android (2026-12-01)
 
 - **PASS (all 13 scenarios), hosted runtime at `f732f1c` reusing `46670504148` APKs**.
