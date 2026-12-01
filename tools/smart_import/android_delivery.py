@@ -81,6 +81,7 @@ class Emulator:
             raise Blocked("Select a disposable emulator with -Device emulator-N.")
         self.prefix = [adb, "-s", device]
         self.launches = []
+        self.deliveries = []
         self.dump = "/data/local/tmp/tdat-import-" + uuid.uuid4().hex + ".xml"
 
     def run(self, *args, timeout=10):
@@ -115,8 +116,36 @@ class Emulator:
     def start(self, component, *extras):
         details = self.run("shell", "am", "start", "-W", "-n", component, *extras, timeout=16)
         self.launches.append(details.splitlines()[-10:])
-        if "Status: ok" not in details:
+        # am -W can time out before Flutter draws its first debug frame.
+        # Visible readiness is asserted separately for each app transition.
+        lines = details.splitlines()
+        if "Status: ok" not in lines and not (
+            "Status: timeout" in lines and f"Activity: {APP}/.MainActivity" in lines
+        ):
             raise RuntimeError("Android rejected the activity launch.")
+
+    def fixture_starts(self, mode):
+        action = "SEND" if mode == "share" else "VIEW"
+        logs = self.run("logcat", "-b", "system", "-d", "-s", "ActivityTaskManager:I")
+        return {line for line in logs.splitlines() if f"act=android.intent.action.{action} " in line
+                and f"cmp={APP}/" in line and "from uid " in line
+                and ("content://io.tdat.fixtures.todorbit/" in line
+                     or (mode == "share" and "typ=application/octet-stream " in line))
+                and line.endswith(("result code=0", "result code=3"))}
+
+    def start_fixture(self, mode):
+        baseline = self.fixture_starts(mode)
+        # Extras do not distinguish an existing task. Launch a fresh sender
+        # activity so repeat VIEW actually makes a second URI dispatch.
+        self.start(SENDER, "--activity-multiple-task", "--es", "mode", mode)
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            dispatched = self.fixture_starts(mode) - baseline
+            if dispatched:
+                self.deliveries.append({"mode": mode, "start": sorted(dispatched)[-1]})
+                return
+            time.sleep(0.2)
+        raise RuntimeError("The synthetic fixture did not dispatch a new content URI.")
 
     def ui_xml(self):
         self.run("shell", "uiautomator", "dump", self.dump, timeout=6)
@@ -157,23 +186,28 @@ class Emulator:
         self.tap_control(label, self.preview_tab(label))
         return self.preview_tab(label, selected=True)["resource-id"]
 
-    def verify_preview(self, *additional_labels):
+    def observe_labels(self, *targets):
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             try:
                 nodes = self.ui_nodes()
             except (RuntimeError, subprocess.TimeoutExpired, ET.ParseError):
                 continue
-            targets = ("TDAT Native Course", "TDAT Native Reading", *additional_labels)
             values = {node[field] for node in nodes for field in ("text", "content-desc")}
             matched = [target for target in targets if any(target in value for value in values)]
             if len(matched) == len(targets):
                 return {"appNodes": len(nodes), "fixtureLabels": matched,
                         "identifiedNodes": sum(bool(node["resource-id"]) for node in nodes)}
-        raise RuntimeError("Todorbit did not expose the synthetic import preview in its UI tree.")
+        return None
+
+    def verify_preview(self, *additional_labels):
+        observed = self.observe_labels("TDAT Native Course", "TDAT Native Reading", *additional_labels)
+        if observed is None:
+            raise RuntimeError("Todorbit did not expose the synthetic import preview in its UI tree.")
+        return observed
 
     def failure_diagnostics(self):
-        details = {"Launches": self.launches.copy()}
+        details = {"Launches": self.launches.copy(), "Deliveries": self.deliveries.copy()}
         try:
             xml = self.ui_xml()
             details["VisiblePackages"] = sorted({node.get("package", "") for node in ET.fromstring(xml).iter("node")})
@@ -205,14 +239,17 @@ class Emulator:
 
     def verify(self, check):
         self.launches.clear()
+        self.deliveries.clear()
         self.clear()
         pid = None
         if check == "warm-view":
             self.start(APP + "/.MainActivity")
+            if self.observe_labels("Open navigation menu") is None:
+                raise RuntimeError("Todorbit did not reach its workspace before warm delivery.")
             pid = self.run("shell", "pidof", APP)
             if not pid:
                 raise RuntimeError("Todorbit did not start before warm delivery.")
-        self.start(SENDER, "--es", "mode", "share" if check == "generic-share" else "view")
+        self.start_fixture("share" if check == "generic-share" else "view")
         observed = self.verify_preview()
         current = self.run("shell", "pidof", APP)
         if not current or (pid and current != pid):
@@ -222,7 +259,7 @@ class Emulator:
             # A preview owns the foreground route until it closes. The draft persists.
             label = "Close Smart Import"
             self.tap_control(label, self.preview_control(label))
-            self.start(SENDER, "--es", "mode", "replacement")
+            self.start_fixture("replacement")
             observed = self.verify_preview("A draft is already open.")
             if self.checkpoint() != checkpoint:
                 raise RuntimeError("A different incoming document replaced the retained draft.")
@@ -239,7 +276,7 @@ class Emulator:
             checkpoint = self.checkpoint()
             if check == "process-recovery":
                 self.run("shell", "am", "force-stop", APP)
-            self.start(SENDER, "--es", "mode", "view")
+            self.start_fixture("view")
             observed = self.verify_preview()
             after = self.run("shell", "pidof", APP)
             if not after or (after == current) != (check == "duplicate-view"):
@@ -289,7 +326,9 @@ def main():
             for check in requested:
                 result["Checks"][check] = "FAIL"
                 try:
-                    result["Observations"][check] = emulator.verify(check)
+                    result["Observations"][check] = {
+                        **emulator.verify(check), "deliveryStarts": emulator.deliveries.copy(),
+                    }
                 except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                     result.setdefault("FailureDiagnostics", {})[check] = {
                         "Reason": str(error), **emulator.failure_diagnostics(),

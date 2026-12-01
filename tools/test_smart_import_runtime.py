@@ -109,6 +109,7 @@ class AndroidEvidenceTest(unittest.TestCase):
         emulator.verify.side_effect = [RuntimeError("no preview"), *([{"pid": "42"}] * 6)]
         emulator.failure_diagnostics.return_value = {"VisiblePackages": ["synthetic.launcher"]}
         emulator.run.return_value = "Success"
+        emulator.deliveries = []
         with patch("sys.argv", [
             "runner", "--adb", "adb", "--aapt", "aapt", "--device", "emulator-5554",
             "--app", "app.apk", "--app-hash", "app-hash",
@@ -127,6 +128,27 @@ class AndroidEvidenceTest(unittest.TestCase):
         self.assertEqual(receipt["FailureDiagnostics"]["cold-view"]["Reason"], "no preview")
         self.assertEqual(emulator.verify.call_count, len(android_delivery.SCENARIOS))
 
+    def test_activity_wait_timeout_needs_the_expected_app_and_visible_postcondition(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        with patch.object(emulator, "run", return_value=(
+            f"Status: timeout\nActivity: {android_delivery.APP}/.MainActivity"
+        )):
+            emulator.start(android_delivery.APP + "/.MainActivity")
+        with patch.object(emulator, "run", return_value="Status: timeout\nActivity: other"):
+            with self.assertRaisesRegex(RuntimeError, "rejected"):
+                emulator.start(android_delivery.SENDER)
+
+    def test_repeat_delivery_requires_a_new_target_dispatch(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        with patch.object(emulator, "start") as start, patch.object(
+            emulator, "fixture_starts", side_effect=[{"first"}, {"first"}, {"first", "second"}]
+        ), patch.object(android_delivery.time, "sleep"):
+            emulator.start_fixture("view")
+        start.assert_called_once_with(
+            android_delivery.SENDER, "--activity-multiple-task", "--es", "mode", "view",
+        )
+        self.assertEqual(emulator.deliveries, [{"mode": "view", "start": "second"}])
+
     def test_android_checkpoint_requires_matching_digest_and_slot(self):
         payload = json.dumps({"id": "draft-1", "revision": 0, "content": {"document": {
             "title": "TDAT Native Course", "rows": [{"id": "read"}],
@@ -143,7 +165,7 @@ class AndroidEvidenceTest(unittest.TestCase):
 
     def test_recovery_checks_the_new_process_and_exact_checkpoint(self):
         emulator = android_delivery.Emulator("adb", "emulator-5554")
-        methods = {"clear": None, "start": None, "verify_preview": {"fixtureLabels": []}}
+        methods = {"clear": None, "start_fixture": None, "verify_preview": {"fixtureLabels": []}}
         for check, pids in [("duplicate-view", ["42", "42"]), ("process-recovery", ["42", "", "52"])]:
             with self.subTest(check=check), patch.multiple(
                 emulator, **{key: unittest.mock.Mock(return_value=value) for key, value in methods.items()}
@@ -155,11 +177,11 @@ class AndroidEvidenceTest(unittest.TestCase):
                 self.assertEqual(result["pid"], pids[-1])
                 if check == "process-recovery":
                     adb.assert_any_call("shell", "am", "force-stop", android_delivery.APP)
-                self.assertEqual(emulator.start.call_count, 2)
+                self.assertEqual(emulator.start_fixture.call_count, 2)
 
     def test_distinct_delivery_requires_confirmation_and_preserves_draft(self):
         emulator = android_delivery.Emulator("adb", "emulator-5554")
-        with patch.object(emulator, "clear"), patch.object(emulator, "start") as start, patch.object(
+        with patch.object(emulator, "clear"), patch.object(emulator, "start_fixture") as start, patch.object(
             emulator, "verify_preview", return_value={}
         ) as preview, patch.object(emulator, "run", return_value="42"), patch.object(
             emulator, "checkpoint", side_effect=[{"id": "first"}, {"id": "replaced"}]
@@ -170,7 +192,7 @@ class AndroidEvidenceTest(unittest.TestCase):
                 emulator.verify("replacement-protection")
             control.assert_called_once_with("Close Smart Import")
             tap.assert_called_once_with("Close Smart Import", {"enabled": "true"})
-            start.assert_called_with(android_delivery.SENDER, "--es", "mode", "replacement")
+            start.assert_called_with("replacement")
             preview.assert_called_with("A draft is already open.")
 
     def test_android_tab_click_uses_current_bounds_and_checks_selection(self):
