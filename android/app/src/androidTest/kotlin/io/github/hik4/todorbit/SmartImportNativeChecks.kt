@@ -42,7 +42,6 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             val before = plannerCounts()
             check(before.values.all { it == 0L }) { "Expected an empty synthetic planner: $before" }
             mark(directory, "baseline-ready")
-            if (scenario == "profile-transition") cloneLegacyProfile()
             if (scenario in setOf("delayed-picker", "profile-transition")) {
                 await(requests.getValue("pick"), "pick")
                 openFixture("picker", SMART_IMPORT_PICKER)
@@ -70,6 +69,7 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             if (scenario !in setOf("grant-revocation", "app-lock")) {
                 await(requests.getValue("recreate"), "recreate")
                 if (scenario == "profile-transition") {
+                    cloneLegacyProfile(before)
                     File(runner.targetContext.filesDir, "TodoPilot/legacy-profile.json")
                         .writeText("""{"profile":"todopilot-upgrade-v1"}""")
                 }
@@ -121,16 +121,20 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
         return uri
     }
 
-    private fun cloneLegacyProfile() {
+    private fun cloneLegacyProfile(before: Map<String, Long>) {
         val files = runner.targetContext.filesDir
         val replacement = File(files, "Life Manager")
         check(replacement.mkdir())
         val active = File(files, "TodoPilot/life_manager.sqlite")
         val clone = File(replacement, "life_manager.sqlite")
-        SQLiteDatabase.openDatabase(active.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+        SQLiteDatabase.openDatabase(
+            active.path,
+            null,
+            SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+        ).use {
             it.execSQL("VACUUM INTO ?", arrayOf(clone.path))
         }
-        check(plannerCounts("Life Manager").values.all { it == 0L })
+        check(plannerCounts("Life Manager") == before)
     }
 
     private fun waitForLegacyDatabase() {
