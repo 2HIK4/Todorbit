@@ -14,10 +14,15 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
 LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
-SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE)
+NATIVE = ("activity-recreation", "grant-revocation")
+SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE, *NATIVE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
 SENDER = FIXTURES + "/" + APP + ".SmartImportFixtureActivity"
+INSTRUMENTATION = FIXTURES + "/" + APP + ".WidgetRenderInstrumentation"
+NATIVE_DIR = "cache/tdat-native"
+PLANNER_EMPTY = ("tasks=0,fixed_events=0,work_sessions=0,sync_journal=0,"
+                 "smart_import_receipts=0")
 
 
 class Blocked(Exception):
@@ -237,10 +242,88 @@ class Emulator:
                  for name in ("draft-0.json", "draft-1.json") if name in names}
         return draft_checkpoint(slots)
 
+    def native_state(self, instrument, expected):
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if instrument.poll() is not None:
+                stdout, _ = instrument.communicate()
+                raise RuntimeError(f"Native instrumentation stopped before {expected}: {stdout[-1500:]}")
+            try:
+                if self.run("shell", "run-as", APP, "cat", f"{NATIVE_DIR}/state", timeout=3) == expected:
+                    return
+            except (RuntimeError, subprocess.TimeoutExpired):
+                pass
+            time.sleep(0.2)
+        raise RuntimeError(f"Native instrumentation did not reach {expected}.")
+
+    def native_request(self, name):
+        self.run("shell", "run-as", APP, "touch", f"{NATIVE_DIR}/{name}")
+
+    def fixture_log(self):
+        return set(self.run("logcat", "-d", "-s", "TDATImportFixture:I").splitlines())
+
+    def verify_native(self, check):
+        command = [*self.prefix, "shell", "am", "instrument", "-w",
+                   "-e", "isolated", "true", "-e", "smartImportNative", check, INSTRUMENTATION]
+        with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                              errors="replace") as instrument:
+            try:
+                self.native_state(instrument, "ready")
+                self.start(APP + "/.MainActivity")
+                if self.observe_labels("Open navigation menu") is None:
+                    raise RuntimeError("Native case did not reach the synthetic workspace.")
+                self.native_request("baseline")
+                self.native_state(instrument, "baseline-ready")
+                self.start_fixture("view")
+                self.verify_preview()
+                original = self.checkpoint()
+                pid = self.run("shell", "pidof", APP)
+                if not pid:
+                    raise RuntimeError("The native scenario has no Todorbit process.")
+                if check == "activity-recreation":
+                    self.native_request("recreate")
+                    self.native_state(instrument, "recreated")
+                    if self.run("shell", "pidof", APP) != pid or self.checkpoint() != original:
+                        raise RuntimeError("Activity recreation lost the original process or draft.")
+                    self.start_fixture("view")
+                    evidence = self.verify_preview()
+                    evidence["activityRestoredFromBundle"] = True
+                else:
+                    label = "Close Smart Import"
+                    self.tap_control(label, self.preview_control(label))
+                    if self.observe_labels("Open navigation menu") is None:
+                        raise RuntimeError("Preview did not return to its foreground workspace.")
+                    baseline = self.fixture_log()
+                    self.start_fixture("revoke")
+                    evidence = self.observe_labels("Todorbit could not read the file")
+                    if evidence is None:
+                        raise RuntimeError("Revocation did not show the file permission rejection.")
+                    events = self.fixture_log() - baseline
+                    if not any("query-revoked: granted->denied" in line for line in events):
+                        raise RuntimeError("The provider did not witness grant revocation during query.")
+                    if any("revoked-uri-reached-open" in line for line in events):
+                        raise RuntimeError("The provider saw an open after the grant was revoked.")
+                    evidence["grantRevokedDuringQuery"] = True
+                if self.checkpoint() != original:
+                    raise RuntimeError("The native lifecycle changed the retained draft.")
+                self.native_request("verify")
+                stdout, _ = instrument.communicate(timeout=20)
+                if (instrument.returncode or "INSTRUMENTATION_CODE: -1" not in stdout
+                        or f"plannerCounts={PLANNER_EMPTY}" not in stdout):
+                    raise RuntimeError(f"Native planner checks failed: {stdout[-1500:]}")
+                return dict(evidence, pid=pid, draft=original, planner=PLANNER_EMPTY)
+            finally:
+                if instrument.poll() is None:
+                    instrument.kill()
+                    instrument.communicate()
+
     def verify(self, check):
         self.launches.clear()
         self.deliveries.clear()
         self.clear()
+        if check in NATIVE:
+            return self.verify_native(check)
         pid = None
         if check == "warm-view":
             self.start(APP + "/.MainActivity")
@@ -297,9 +380,9 @@ def main():
     parser.add_argument("--fixture-apk", type=Path)
     parser.add_argument("--fixture-hash")
     scenarios = SCENARIOS
-    parser.add_argument("scenario", choices=[*scenarios, "all", "lifecycle"], default="all", nargs="?")
+    parser.add_argument("scenario", choices=[*scenarios, "all", "lifecycle", "native"], default="all", nargs="?")
     args = parser.parse_args()
-    requested = {"all": SCENARIOS, "lifecycle": LIFECYCLE}.get(args.scenario, [args.scenario])
+    requested = {"all": SCENARIOS, "lifecycle": LIFECYCLE, "native": NATIVE}.get(args.scenario, [args.scenario])
     result = {"Status": "FAIL", "Platform": "Android emulator (16 KiB)", "Protocol": 1,
               "Checks": dict.fromkeys(requested, "NOT RUN"), "Observations": {},
               "EvidenceReuse": "Ineligible",

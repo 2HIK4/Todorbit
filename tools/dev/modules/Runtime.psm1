@@ -25,7 +25,7 @@ function Invoke-SmartImportWindowsDelivery {
 
 function Invoke-SmartImportAndroidDelivery {
     param(
-        [ValidateSet('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection', 'lifecycle', 'all')][string]$Delivery = 'all',
+        [ValidateSet('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection', 'activity-recreation', 'grant-revocation', 'native', 'lifecycle', 'all')][string]$Delivery = 'all',
         [string]$Device,
         [string]$CandidateApk,
         [string]$CandidateSha256,
@@ -51,7 +51,8 @@ function Invoke-SmartImportAndroidDelivery {
     if ($FixtureApk) { $arguments += @('--fixture-apk', $FixtureApk) }
     if ($FixtureSha256) { $arguments += @('--fixture-hash', $FixtureSha256) }
     $requested = switch ($Delivery) {
-        'all' { @('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection') }
+        'all' { @('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection', 'activity-recreation', 'grant-revocation') }
+        'native' { @('activity-recreation', 'grant-revocation') }
         'lifecycle' { @('duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection') }
         default { @($Delivery) }
     }

@@ -24,15 +24,28 @@ class WidgetRenderInstrumentation : Instrumentation() {
     private var representative = false
     private var isolated = false
     private var checkSharedInbox = false
+    private var smartImportNative: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         isolated = arguments?.getString("isolated") == "true"
         representative = arguments?.getString("representative") == "true"
         checkSharedInbox = arguments?.getString("sharedInbox") == "true"
+        smartImportNative = arguments?.getString("smartImportNative")
         start()
     }
 
     override fun onStart() {
+        smartImportNative?.let { scenario ->
+            try {
+                check(isolated)
+                finish(android.app.Activity.RESULT_OK, SmartImportNativeChecks(this).run(scenario))
+            } catch (error: Throwable) {
+                finish(android.app.Activity.RESULT_CANCELED, Bundle().apply {
+                    putString("error", error.stackTraceToString())
+                })
+            }
+            return
+        }
         if (checkSharedInbox) {
             val result = Bundle()
             try {

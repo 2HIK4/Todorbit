@@ -2,10 +2,15 @@ package io.github.hik4.todorbit;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 import android.provider.OpenableColumns;
 
 import java.io.File;
@@ -44,19 +49,23 @@ public final class SmartImportFixtureProvider extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String path = uri.getPath();
-        if ("/view".equals(path) || "/replacement".equals(path)) return VENDOR;
+        if ("/view".equals(path) || "/replacement".equals(path) || "/revoke".equals(path)) {
+            return VENDOR;
+        }
         if ("/share".equals(path)) return GENERIC;
         return null;
     }
 
     private File fileFor(Uri uri) {
-        return "/replacement".equals(uri.getPath()) ? replacementFile : fixtureFile;
+        return "/view".equals(uri.getPath()) || "/share".equals(uri.getPath())
+                ? fixtureFile : replacementFile;
     }
 
     @Override
     public Cursor query(
             Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         if (getType(uri) == null) return null;
+        if ("/revoke".equals(uri.getPath())) revokeDuringQuery(uri);
         String[] columns = projection != null
                 ? projection : new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor cursor = new MatrixCursor(columns);
@@ -73,9 +82,32 @@ public final class SmartImportFixtureProvider extends ContentProvider {
         return cursor;
     }
 
+    private void revokeDuringQuery(Uri uri) {
+        Context context = Objects.requireNonNull(getContext());
+        int pid = Binder.getCallingPid();
+        int uid = Binder.getCallingUid();
+        int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        long identity = Binder.clearCallingIdentity();
+        try {
+            int before = context.checkUriPermission(uri, pid, uid, flags);
+            context.revokeUriPermission("io.github.hik4.todorbit", uri, flags);
+            int after = context.checkUriPermission(uri, pid, uid, flags);
+            if (before != PackageManager.PERMISSION_GRANTED || after != PackageManager.PERMISSION_DENIED) {
+                throw new IllegalStateException("Fixture did not observe a granted then denied URI");
+            }
+            Log.i("TDATImportFixture", "query-revoked: granted->denied");
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (!"r".equals(mode) || getType(uri) == null) throw new FileNotFoundException();
+        if ("/revoke".equals(uri.getPath())) {
+            Log.e("TDATImportFixture", "revoked-uri-reached-open");
+            throw new FileNotFoundException("Revoked fixture unexpectedly reached open");
+        }
         return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 

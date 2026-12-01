@@ -20,6 +20,9 @@ on:
         options:
           - all
           - lifecycle
+          - native
+          - activity-recreation
+          - grant-revocation
           - cold-view
           - warm-view
           - generic-share

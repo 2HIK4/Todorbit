@@ -106,7 +106,7 @@ class AndroidEvidenceTest(unittest.TestCase):
     def test_android_receipt_keeps_running_after_a_scenario_failure(self):
         emulator = unittest.mock.Mock()
         emulator.check_target.return_value = 16384
-        emulator.verify.side_effect = [RuntimeError("no preview"), *([{"pid": "42"}] * 6)]
+        emulator.verify.side_effect = [RuntimeError("no preview"), *([{"pid": "42"}] * (len(android_delivery.SCENARIOS) - 1))]
         emulator.failure_diagnostics.return_value = {"VisiblePackages": ["synthetic.launcher"]}
         emulator.run.return_value = "Success"
         emulator.deliveries = []

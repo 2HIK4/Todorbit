@@ -12,7 +12,8 @@ public final class SmartImportFixtureActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         String mode = getIntent().getStringExtra("mode");
-        if ("view".equals(mode) || "share".equals(mode) || "replacement".equals(mode)) {
+        if ("view".equals(mode) || "share".equals(mode) || "replacement".equals(mode)
+                || "revoke".equals(mode)) {
             Uri uri = Uri.parse("content://" + SmartImportFixtureProvider.AUTHORITY + "/" + mode);
             Intent delivery = "share".equals(mode)
                     ? new Intent(Intent.ACTION_SEND)
