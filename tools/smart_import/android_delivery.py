@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
-LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs")
+LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
 SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
@@ -142,14 +142,14 @@ class Emulator:
         self.run("shell", "input", "tap", (left + right) // 2, (top + bottom) // 2)
         return self.preview_tab(label, selected=True)["resource-id"]
 
-    def verify_preview(self):
+    def verify_preview(self, *additional_labels):
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             try:
                 nodes = self.ui_nodes()
             except (RuntimeError, subprocess.TimeoutExpired, ET.ParseError):
                 continue
-            targets = ("TDAT Native Course", "TDAT Native Reading")
+            targets = ("TDAT Native Course", "TDAT Native Reading", *additional_labels)
             values = {node[field] for node in nodes for field in ("text", "content-desc")}
             matched = [target for target in targets if any(target in value for value in values)]
             if len(matched) == len(targets):
@@ -180,6 +180,13 @@ class Emulator:
         current = self.run("shell", "pidof", APP)
         if not current or (pid and current != pid):
             raise RuntimeError("The app process was lost or recreated during warm delivery.")
+        if check == "replacement-protection":
+            checkpoint = self.checkpoint()
+            self.start(SENDER, "--es", "mode", "replacement")
+            observed = self.verify_preview("A draft is already open.")
+            if self.checkpoint() != checkpoint:
+                raise RuntimeError("A different incoming document replaced the retained draft.")
+            return dict(observed, pid=current, draft=checkpoint)
         if check == "preview-tabs":
             checkpoint = self.checkpoint()
             calendar = self.tap_tab("Calendar")

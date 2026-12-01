@@ -29,7 +29,7 @@ class SmartImportFixtureActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val mode = intent.getStringExtra("mode")
-        if (mode == "view" || mode == "share") {
+        if (mode == "view" || mode == "share" || mode == "replacement") {
             val uri = Uri.parse("content://$AUTHORITY/$mode")
             val share = mode == "share"
             val delivery = if (share) {
@@ -49,18 +49,24 @@ class SmartImportFixtureActivity : Activity() {
 
 class SmartImportFixtureProvider : ContentProvider() {
     private lateinit var fixtureFile: File
+    private lateinit var replacementFile: File
 
     override fun onCreate(): Boolean {
         fixtureFile = File(requireNotNull(context).cacheDir, "smart-import-fixture.todorbit")
         fixtureFile.writeText(FIXTURE)
+        replacementFile = File(requireNotNull(context).cacheDir, "smart-import-replacement.todorbit")
+        replacementFile.writeText(FIXTURE.replace("TDAT Native Course", "TDAT Alternate Course"))
         return true
     }
 
     override fun getType(uri: Uri): String? = when (uri.path) {
-        "/view" -> VENDOR
+        "/view", "/replacement" -> VENDOR
         "/share" -> GENERIC
         else -> null
     }
+
+    private fun fileFor(uri: Uri): File =
+        if (uri.path == "/replacement") replacementFile else fixtureFile
 
     override fun query(
         uri: Uri, projection: Array<out String>?, selection: String?,
@@ -72,7 +78,7 @@ class SmartImportFixtureProvider : ContentProvider() {
             val values: List<Any?> = columns.map { column ->
                 when (column) {
                     OpenableColumns.DISPLAY_NAME -> "Synthétique 日本.todorbit"
-                    OpenableColumns.SIZE -> FIXTURE.toByteArray().size
+                    OpenableColumns.SIZE -> fileFor(uri).length()
                     else -> null
                 }
             }
@@ -82,7 +88,7 @@ class SmartImportFixtureProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r" || getType(uri) == null) throw FileNotFoundException()
-        return ParcelFileDescriptor.open(fixtureFile, ParcelFileDescriptor.MODE_READ_ONLY)
+        return ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()

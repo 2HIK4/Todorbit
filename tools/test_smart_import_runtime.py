@@ -123,6 +123,18 @@ class AndroidEvidenceTest(unittest.TestCase):
                     adb.assert_any_call("shell", "am", "force-stop", android_delivery.APP)
                 self.assertEqual(emulator.start.call_count, 2)
 
+    def test_distinct_delivery_requires_confirmation_and_preserves_draft(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        with patch.object(emulator, "clear"), patch.object(emulator, "start") as start, patch.object(
+            emulator, "verify_preview", return_value={}
+        ) as preview, patch.object(emulator, "run", return_value="42"), patch.object(
+            emulator, "checkpoint", side_effect=[{"id": "first"}, {"id": "replaced"}]
+        ):
+            with self.assertRaisesRegex(RuntimeError, "replaced the retained draft"):
+                emulator.verify("replacement-protection")
+            start.assert_called_with(android_delivery.SENDER, "--es", "mode", "replacement")
+            preview.assert_called_with("A draft is already open.")
+
     def test_android_tab_click_uses_current_bounds_and_checks_selection(self):
         emulator = android_delivery.Emulator("adb", "emulator-5554")
         node = {"bounds": "[10,60][110,100]", "enabled": "true",

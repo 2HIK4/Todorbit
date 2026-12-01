@@ -26,6 +26,7 @@ on:
           - duplicate-view
           - process-recovery
           - preview-tabs
+          - replacement-protection
       asset_id:
         description: Existing x64 APK asset ID for the artifact runtime mode
         required: false
