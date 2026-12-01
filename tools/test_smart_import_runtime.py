@@ -163,9 +163,13 @@ class AndroidEvidenceTest(unittest.TestCase):
             emulator, "verify_preview", return_value={}
         ) as preview, patch.object(emulator, "run", return_value="42"), patch.object(
             emulator, "checkpoint", side_effect=[{"id": "first"}, {"id": "replaced"}]
-        ):
+        ), patch.object(emulator, "preview_control", return_value={"enabled": "true"}) as control, patch.object(
+            emulator, "tap_control"
+        ) as tap:
             with self.assertRaisesRegex(RuntimeError, "replaced the retained draft"):
                 emulator.verify("replacement-protection")
+            control.assert_called_once_with("Close Smart Import")
+            tap.assert_called_once_with("Close Smart Import", {"enabled": "true"})
             start.assert_called_with(android_delivery.SENDER, "--es", "mode", "replacement")
             preview.assert_called_with("A draft is already open.")
 

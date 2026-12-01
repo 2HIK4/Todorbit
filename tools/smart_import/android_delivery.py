@@ -125,7 +125,7 @@ class Emulator:
     def ui_nodes(self):
         return observe_app_nodes(self.ui_xml(), APP)
 
-    def preview_tab(self, label, *, selected=False):
+    def preview_control(self, label, *, identifier=None, selected=False):
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             try:
@@ -134,23 +134,27 @@ class Emulator:
                 continue
             if selected:
                 nodes = [node for node in nodes if node["selected"] == "true"]
-            identifier = f"smart_import.preview.{label.lower()}"
             matches = [node for node in nodes if node["resource-id"] == identifier]
             if not matches:
                 matches = [node for node in nodes if label in (node["text"], node["content-desc"])]
             if len(matches) == 1:
                 return matches[0]
-        raise RuntimeError(f"Expected one {'selected ' if selected else ''} {label} preview tab.")
+        raise RuntimeError(f"Expected one {'selected ' if selected else ''}{label} preview control.")
 
-    def tap_tab(self, label):
-        node = self.preview_tab(label)
+    def preview_tab(self, label, *, selected=False):
+        return self.preview_control(label, identifier=f"smart_import.preview.{label.lower()}", selected=selected)
+
+    def tap_control(self, label, node):
         bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node["bounds"])
         if not bounds or node["enabled"] != "true":
-            raise RuntimeError(f"The {label} preview tab is unavailable.")
+            raise RuntimeError(f"The {label} preview control is unavailable.")
         left, top, right, bottom = map(int, bounds.groups())
         if left >= right or top >= bottom:
-            raise RuntimeError(f"The {label} preview tab has empty bounds.")
+            raise RuntimeError(f"The {label} preview control has empty bounds.")
         self.run("shell", "input", "tap", (left + right) // 2, (top + bottom) // 2)
+
+    def tap_tab(self, label):
+        self.tap_control(label, self.preview_tab(label))
         return self.preview_tab(label, selected=True)["resource-id"]
 
     def verify_preview(self, *additional_labels):
@@ -215,6 +219,9 @@ class Emulator:
             raise RuntimeError("The app process was lost or recreated during warm delivery.")
         if check == "replacement-protection":
             checkpoint = self.checkpoint()
+            # A preview owns the foreground route until it closes. The draft persists.
+            label = "Close Smart Import"
+            self.tap_control(label, self.preview_control(label))
             self.start(SENDER, "--es", "mode", "replacement")
             observed = self.verify_preview("A draft is already open.")
             if self.checkpoint() != checkpoint:
