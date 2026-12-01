@@ -93,6 +93,16 @@ class AndroidEvidenceTest(unittest.TestCase):
             self.assertEqual(adb.call_count, 3)
             self.assertTrue(all(call.args[0] == "shell" for call in adb.call_args_list))
 
+    def test_install_accepts_adb_progress_before_terminal_success(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        artifact = Path("candidate.apk")
+        with patch.object(emulator, "run", return_value="Performing Streamed Install\nSuccess") as adb:
+            emulator.install(artifact, android_delivery.APP)
+            adb.assert_called_once_with("install", "-t", artifact, timeout=40)
+        with patch.object(emulator, "run", return_value="Performing Streamed Install\nFailure [test]"):
+            with self.assertRaisesRegex(RuntimeError, "confirm installation"):
+                emulator.install(artifact, android_delivery.APP)
+
     def test_android_checkpoint_requires_matching_digest_and_slot(self):
         payload = json.dumps({"id": "draft-1", "revision": 0, "content": {"document": {
             "title": "TDAT Native Course", "rows": [{"id": "read"}],

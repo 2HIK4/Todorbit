@@ -105,6 +105,12 @@ class Emulator:
                 raise Blocked("The selected emulator already has Todorbit or its test APK installed.")
         return int(page_size)
 
+    def install(self, artifact, package):
+        output = self.run("install", "-t", artifact, timeout=40)
+        # adb may prepend a streamed or pushed install status line.
+        if output.splitlines()[-1:] != ["Success"]:
+            raise RuntimeError(f"Could not confirm installation of the staged {package} APK.")
+
     def start(self, component, *extras):
         details = self.run("shell", "am", "start", "-W", "-n", component, *extras, timeout=16)
         if "Status: ok" not in details:
@@ -244,8 +250,7 @@ def main():
         try:
             # Add -t for debug/test APKs. Never upgrade an installed package.
             for artifact, package in [(app, APP), (helper, FIXTURES)]:
-                if emulator.run("install", "-t", artifact, timeout=40) != "Success":
-                    raise RuntimeError(f"Could not install the staged {package} APK.")
+                emulator.install(artifact, package)
                 installed.append(package)
             for check in requested:
                 result["Checks"][check] = "FAIL"
