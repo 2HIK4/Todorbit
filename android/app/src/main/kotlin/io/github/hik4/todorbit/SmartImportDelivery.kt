@@ -27,6 +27,8 @@ private const val MAX_BYTES = 1024 * 1024
 private const val MAX_URI = 8192
 private const val PENDING = "todorbit.import.pending"
 private const val LEASED = "todorbit.import.leased"
+private const val PROFILE = "todorbit.import.profile"
+private const val PICKER_PROFILE = "todorbit.import.picker_profile"
 
 internal fun isSmartImportName(name: String?): Boolean =
     name != null && name.length <= 1024 && name.endsWith(".todorbit", ignoreCase = true)
@@ -46,6 +48,9 @@ internal class SmartImportDelivery(private val activity: Activity) {
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var ready = false
+    private var profile: String? = null
+    private var restoredProfile: String? = null
+    private var pickerProfile: String? = null
     private var pending: Candidate? = null
     private var active: Uri? = null
     private var leased: Candidate? = null
@@ -59,13 +64,29 @@ internal class SmartImportDelivery(private val activity: Activity) {
             setMethodCallHandler { call, reply ->
                 when (call.method) {
                     "ready" -> {
-                        if (ready) {
-                            // A new foreground profile in the same engine
-                            // must not inherit another host's queued file.
+                        val nextProfile = call.arguments as? String
+                        val profileReplaced = ready ||
+                            (restoredProfile != null && nextProfile != null && nextProfile != restoredProfile)
+                        if (profileReplaced) {
+                            // A new foreground profile in the same engine or recreated host
+                            // must not inherit another host's queued file or delayed picker.
                             leased = null
                             pending = null
                             overflow = false
+                            picker?.success(null)
+                            picker = null
+                            running?.let(::cancel)
+                            running = null
+                            active = null
                         }
+                        if (pending?.profile != null && nextProfile != null && pending?.profile != nextProfile) {
+                            pending = null
+                            overflow = false
+                        }
+                        if (leased?.profile != null && nextProfile != null && leased?.profile != nextProfile) {
+                            leased = null
+                        }
+                        profile = nextProfile
                         ready = true
                         reply.success(null)
                         notifyFlutter()
@@ -97,6 +118,8 @@ internal class SmartImportDelivery(private val activity: Activity) {
         if (state == null) {
             launch?.let(::accept)
         } else {
+            restoredProfile = state.getString(PROFILE)
+            pickerProfile = state.getString(PICKER_PROFILE) ?: restoredProfile
             val waiting = savedCandidate(state, PENDING)
             val interrupted = savedCandidate(state, LEASED)
             pending = interrupted ?: waiting
@@ -109,14 +132,17 @@ internal class SmartImportDelivery(private val activity: Activity) {
         fun saveCandidate(key: String, candidate: Candidate) {
             state.putString(key, candidate.uri.toString())
             state.putBoolean("$key.typed", candidate.typed)
+            candidate.profile?.let { state.putString("$key.profile", it) }
         }
+        profile?.let { state.putString(PROFILE, it) }
+        (pickerProfile ?: restoredProfile)?.let { state.putString(PICKER_PROFILE, it) }
         pending?.let { saveCandidate(PENDING, it) }
         leased?.let { saveCandidate(LEASED, it) }
     }
 
     private fun savedCandidate(state: Bundle, key: String): Candidate? =
         state.getString(key)?.takeIf { it.length <= MAX_URI }?.let {
-            Candidate(Uri.parse(it), state.getBoolean("$key.typed"))
+            Candidate(Uri.parse(it), state.getBoolean("$key.typed"), state.getString("$key.profile"))
         }
 
     /** Content VIEWs go through this boundary before other app deep links. */
@@ -124,7 +150,7 @@ internal class SmartImportDelivery(private val activity: Activity) {
         val uri = intent.data ?: return false
         if (intent.action != Intent.ACTION_VIEW || uri.scheme != "content") return false
         if (BuildConfig.SMART_IMPORT_ENABLED) {
-            queue(Candidate(uri, intent.type == SMART_IMPORT_MIME))
+            queue(Candidate(uri, intent.type == SMART_IMPORT_MIME, profile))
         }
         return true
     }
@@ -152,6 +178,8 @@ internal class SmartImportDelivery(private val activity: Activity) {
             return
         }
         picker = reply
+        pickerProfile = profile
+        restoredProfile = null
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
@@ -160,19 +188,27 @@ internal class SmartImportDelivery(private val activity: Activity) {
             activity.startActivityForResult(intent, SMART_IMPORT_PICKER)
         } catch (_: Exception) {
             picker = null
+            pickerProfile = null
             reply.error("unavailable", "No document picker is available", null)
         }
     }
 
     fun picked(resultCode: Int, data: Intent?) {
         val reply = picker
+        val origin = pickerProfile ?: restoredProfile
         picker = null
+        pickerProfile = null
+        restoredProfile = null
         val uri = data?.data
         if (resultCode != Activity.RESULT_OK || uri == null) {
             reply?.success(null)
             return
         }
-        val candidate = Candidate(uri, data.type == SMART_IMPORT_MIME)
+        if (ready && origin != null && profile != null && origin != profile) {
+            reply?.error("unavailable", "Profile changed before file selection completed", null)
+            return
+        }
+        val candidate = Candidate(uri, data.type == SMART_IMPORT_MIME, origin ?: profile)
         if (reply != null) {
             read(candidate, reply)
         } else if (BuildConfig.SMART_IMPORT_ENABLED) {
@@ -286,7 +322,7 @@ internal class SmartImportDelivery(private val activity: Activity) {
         }
     }
 
-    private data class Candidate(val uri: Uri, val typed: Boolean)
+    private data class Candidate(val uri: Uri, val typed: Boolean, val profile: String? = null)
 
     private class ReadError(val code: String) : Exception()
 }

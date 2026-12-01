@@ -27,6 +27,7 @@ on:
           - delayed-picker
           - interrupted-lease
           - app-lock
+          - profile-transition
           - cold-view
           - warm-view
           - generic-share

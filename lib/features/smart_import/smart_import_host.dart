@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as path;
 
 import '../../app/app_controller.dart';
 import '../../app/privacy_manager.dart';
@@ -83,6 +86,27 @@ class _SmartImportHostState extends State<SmartImportHost>
     unawaited(_listen());
   }
 
+  String? _profileIdentity() {
+    final backup = widget.app.backupService;
+    if (backup == null) return null;
+    final dir = backup.databaseFile.parent.path;
+    var generation = 'initial';
+    try {
+      final status = File(path.join(dir, 'restore-status.json'));
+      if (status.existsSync()) {
+        final decoded = jsonDecode(status.readAsStringSync());
+        if (decoded is Map && decoded['openedAt'] is String) {
+          generation = DateTime.parse(decoded['openedAt'] as String)
+              .toUtc()
+              .toIso8601String();
+        }
+      }
+    } catch (_) {
+      generation = 'pending';
+    }
+    return '$dir#$generation';
+  }
+
   Future<void> _listen() async {
     try {
       await widget.files.listen(this, (call) async {
@@ -94,7 +118,7 @@ class _SmartImportHostState extends State<SmartImportHost>
           _overflow = true;
           _schedule();
         }
-      });
+      }, profile: _profileIdentity());
     } on MissingPluginException {
       // Host-side previews can mount without a native bridge.
     } on PlatformException {

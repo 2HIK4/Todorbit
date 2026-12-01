@@ -8,6 +8,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
+import android.os.SystemClock
+import android.system.Os
 import android.util.Base64
 import org.json.JSONObject
 import javax.crypto.SecretKeyFactory
@@ -21,10 +23,12 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
     fun run(scenario: String): Bundle {
         check(BuildConfig.DEBUG && BuildConfig.SMART_IMPORT_ENABLED)
         check(Build.HARDWARE in listOf("ranchu", "goldfish"))
-        check(scenario in setOf("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease", "app-lock"))
+        check(scenario in setOf("activity-recreation", "grant-revocation", "delayed-picker", "interrupted-lease", "app-lock", "profile-transition"))
         val directory = File(runner.targetContext.cacheDir, "tdat-native")
         check(directory.mkdir())
-        val requests = setOf("baseline", "pick", "cover", "recreate", "verify").associateWith { CountDownLatch(1) }
+        val requests = setOf(
+            "baseline", "pick", "cover", "observe-lock", "acknowledge-lock", "recreate", "verify",
+        ).associateWith { CountDownLatch(1) }
         val observer = object : FileObserver(directory, FileObserver.CREATE) {
             override fun onEvent(event: Int, path: String?) {
                 requests[path]?.countDown()
@@ -38,7 +42,8 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
             val before = plannerCounts()
             check(before.values.all { it == 0L }) { "Expected an empty synthetic planner: $before" }
             mark(directory, "baseline-ready")
-            if (scenario == "delayed-picker") {
+            if (scenario == "profile-transition") cloneLegacyProfile()
+            if (scenario in setOf("delayed-picker", "profile-transition")) {
                 await(requests.getValue("pick"), "pick")
                 openFixture("picker", SMART_IMPORT_PICKER)
                 mark(directory, "picker-started")
@@ -47,19 +52,48 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
                 await(requests.getValue("cover"), "cover")
                 openFixture("overlay", SMART_IMPORT_PICKER + 1)
                 mark(directory, "covered")
+                await(requests.getValue("observe-lock"), "observe-lock")
+                check(leasedUri() == "content://io.tdat.fixtures.todorbit/locked") {
+                    "Expected the original lease while the app is locked"
+                }
+                mark(directory, "lock-lease-observed")
+                await(requests.getValue("acknowledge-lock"), "acknowledge-lock")
+                val deadline = SystemClock.elapsedRealtime() + 12_000
+                while (leasedUri() != null) {
+                    check(SystemClock.elapsedRealtime() < deadline) {
+                        "The old read was not acknowledged while App Lock was visible"
+                    }
+                    SystemClock.sleep(100)
+                }
+                mark(directory, "lock-acknowledged")
             }
             if (scenario !in setOf("grant-revocation", "app-lock")) {
                 await(requests.getValue("recreate"), "recreate")
+                if (scenario == "profile-transition") {
+                    File(runner.targetContext.filesDir, "TodoPilot/legacy-profile.json")
+                        .writeText("""{"profile":"todopilot-upgrade-v1"}""")
+                }
                 recreate(expectLease = scenario == "interrupted-lease")
+                if (scenario == "profile-transition") waitForLegacyDatabase()
                 mark(directory, "recreated")
             }
             await(requests.getValue("verify"), "verify")
+            if (scenario == "profile-transition") {
+                runner.waitForIdleSync()
+                val alternate = File(runner.targetContext.filesDir, "Life Manager")
+                check(File(alternate, "smart_import").list().orEmpty().none { it.startsWith("draft-") }) {
+                    "A picker from the old profile created a draft in the replacement profile"
+                }
+                check(plannerCounts("Life Manager") == before)
+            }
             val after = plannerCounts()
             check(after == before) { "Unexpected planner records: $after" }
             return Bundle().apply {
                 putString("plannerCounts", after.entries.joinToString(",") { "${it.key}=${it.value}" })
                 putString("nativeScenario", scenario)
                 if (scenario == "interrupted-lease") putBoolean("restoredLeaseBundle", true)
+                if (scenario == "app-lock") putBoolean("lockedLeaseAcknowledged", true)
+                if (scenario == "profile-transition") putBoolean("replacementProfileVerified", true)
             }
         } finally {
             observer.stopWatching()
@@ -74,6 +108,42 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
                 requestCode,
             )
         }
+    }
+
+    private fun leasedUri(): String? {
+        var uri: String? = null
+        runner.runOnMainSync {
+            val activity = checkNotNull(MainActivity.currentInstance)
+            val state = Bundle()
+            runner.callActivityOnSaveInstanceState(activity, state)
+            uri = state.getString("todorbit.import.leased")
+        }
+        return uri
+    }
+
+    private fun cloneLegacyProfile() {
+        val files = runner.targetContext.filesDir
+        val replacement = File(files, "Life Manager")
+        check(replacement.mkdir())
+        val active = File(files, "TodoPilot/life_manager.sqlite")
+        val clone = File(replacement, "life_manager.sqlite")
+        SQLiteDatabase.openDatabase(active.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("VACUUM INTO ?", arrayOf(clone.path))
+        }
+        check(plannerCounts("Life Manager").values.all { it == 0L })
+    }
+
+    private fun waitForLegacyDatabase() {
+        val path = File(runner.targetContext.filesDir, "Life Manager/life_manager.sqlite").canonicalPath
+        val deadline = SystemClock.elapsedRealtime() + 25_000
+        // This check runs before this instrumentation opens the cloned DB again.
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (File("/proc/self/fd").listFiles().orEmpty().any {
+                try { Os.readlink(it.path) == path } catch (_: android.system.ErrnoException) { false }
+            }) return
+            SystemClock.sleep(25)
+        }
+        error("Flutter did not open the replacement profile database")
     }
 
     private fun seedLock() {
@@ -101,8 +171,8 @@ internal class SmartImportNativeChecks(private val runner: Instrumentation) {
         File(directory, "state").writeText(value)
     }
 
-    private fun plannerCounts(): Map<String, Long> {
-        val file = File(runner.targetContext.filesDir, "TodoPilot/life_manager.sqlite")
+    private fun plannerCounts(profile: String = "TodoPilot"): Map<String, Long> {
+        val file = File(runner.targetContext.filesDir, "$profile/life_manager.sqlite")
         val tables = listOf("tasks", "fixed_events", "work_sessions", "sync_journal", "smart_import_receipts")
         return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
             tables.associateWith { table ->

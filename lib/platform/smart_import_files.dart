@@ -20,11 +20,12 @@ class SmartImportFiles {
 
   Future<void> listen(
     Object owner,
-    Future<void> Function(MethodCall) handler,
-  ) async {
+    Future<void> Function(MethodCall) handler, {
+    String? profile,
+  }) async {
     _owner = owner;
     channel.setMethodCallHandler(handler);
-    await channel.invokeMethod<void>('ready');
+    await channel.invokeMethod<void>('ready', profile);
   }
 
   void stopListening(Object owner) {

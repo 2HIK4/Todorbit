@@ -4,6 +4,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import sqlite3
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -230,6 +231,65 @@ class AndroidEvidenceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "wrong application ID"):
                     android_delivery.check_input(apk, digest, "aapt2", android_delivery.APP)
                 reader.assert_called_once()
+
+    def test_android_request_codes_are_distinct_across_main_and_flavors(self):
+        root = Path(__file__).resolve().parents[1] / "android" / "app" / "src"
+        delivery = (root / "main/kotlin/io/github/hik4/todorbit/SmartImportDelivery.kt").read_text(encoding="utf-8")
+        main = (root / "main/kotlin/io/github/hik4/todorbit/MainActivity.kt").read_text(encoding="utf-8")
+        updater = (root / "github/kotlin/io/github/hik4/todorbit/AndroidUpdater.kt").read_text(encoding="utf-8")
+
+        picker_code = int(re.search(r"SMART_IMPORT_PICKER\s*=\s*(\d+)", delivery).group(1))
+        updater_codes = {
+            int(a or b)
+            for a, b in re.findall(r"request\s*==\s*(\d+)|startActivityForResult\([^;]+?,\s*(\d+)\)", updater)
+        }
+        main_codes = {
+            int(c)
+            for c in re.findall(
+                r"(?:requestCode\s*[!=]=\s*|startActivityForResult\([^)]+?,\s*|startIntentSenderForResult\([^,]+,\s*|requestPermissions\([^,]+,\s*)(\d+)",
+                main,
+            )
+        }
+        self.assertEqual(updater_codes, {703, 704})
+        self.assertEqual(main_codes, {700, 701, 702})
+        self.assertNotIn(picker_code, updater_codes)
+        self.assertNotIn(picker_code, main_codes)
+
+    def test_android_scenarios_stay_aligned_across_driver_runtime_and_workflow(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/android-16k-runtime.yml").read_text(encoding="utf-8")
+        runtime_ps = (root / "tools/dev/modules/Runtime.psm1").read_text(encoding="utf-8")
+        native_checks = (root / "android/app/src/androidTest/kotlin/io/github/hik4/todorbit/SmartImportNativeChecks.kt").read_text(encoding="utf-8")
+        for scenario in android_delivery.SCENARIOS:
+            self.assertIn(f"- {scenario}", workflow)
+            self.assertIn(f"'{scenario}'", runtime_ps)
+        for native_case in android_delivery.NATIVE:
+            self.assertIn(f'"{native_case}"', native_checks)
+
+    def test_app_lock_verifies_lease_observation_and_locked_acknowledgement(self):
+        emulator = android_delivery.Emulator("adb", "emulator-5554")
+        instrument = unittest.mock.Mock()
+        with patch.object(emulator, "start_fixture") as start, patch.object(
+            emulator, "require_fixture_event"
+        ) as require_event, patch.object(emulator, "native_request") as req, patch.object(
+            emulator, "native_state"
+        ) as state, patch.object(emulator, "finish_fixture_activity") as finish, patch.object(
+            emulator, "observe_labels", side_effect=[{"appNodes": 5}, {"appNodes": 5}]
+        ), patch.object(emulator, "run") as adb, patch.object(
+            emulator, "ui_nodes", return_value=[{"text": "Todorbit is locked", "content-desc": ""}]
+        ):
+            result = emulator.verify_app_lock(instrument, set())
+        self.assertTrue(result["appLockDuringProviderRead"])
+        self.assertTrue(result["lockedLeaseAcknowledged"])
+        start.assert_called_once_with("locked")
+        finish.assert_called_once()
+        self.assertEqual([c.args[0] for c in req.call_args_list], ["cover", "observe-lock", "acknowledge-lock"])
+        self.assertEqual([c.args[1] for c in state.call_args_list], ["covered", "lock-lease-observed", "lock-acknowledged"])
+        self.assertEqual(
+            [c.args[1] for c in require_event.call_args_list],
+            ["lock-query-held", "overlay-awaiting-return", "lock-data-opened"],
+        )
+        adb.assert_called_once_with("shell", "run-as", android_delivery.FIXTURES, "touch", "cache/tdat-release-lock")
 
 
 if __name__ == "__main__":

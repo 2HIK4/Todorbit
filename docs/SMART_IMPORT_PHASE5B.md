@@ -34,6 +34,120 @@ scratch cleanup passed. The Calendar profile is retained locally as evidence.
 Phase 5B changed tooling and documentation. It established no new production
 defect.
 
+## Native verification closure (2026-12-01)
+
+The previous seven hosted receipts remain applicable to their tested APKs.
+The TDAT `native` group adds actual activity recreation, URI revocation,
+interrupted lease recovery, delayed picker results and App Lock. Its
+`foreground` subgroup runs the last two. Each new case uses a disposable
+profile, compares the checksummed original draft and reads the planner, Sync
+journal and import receipt counts directly from SQLite.
+
+| Hosted run | Evidence |
+| --- | --- |
+| [46656599912](https://github.com/2HIK4/Todorbit/actions/runs/46656599912) | `60f8d4e`. Android destroyed the original activity and created a new one from a saved Bundle in the same process. Revocation lacked permission-transition evidence due to the fixture's explicit-grant overload. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46656599912/artifacts/15493721147). |
+| [46657021774](https://github.com/2HIK4/Todorbit/actions/runs/46657021774) | `bcf0f06`. Activity recreation, live revocation during metadata query and interrupted lease recovery passed on 16,384-byte pages. The saved lease canceled the original query and reopened without another delivery. The delayed picker missed the preview. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46657021774/artifacts/15492927658). |
+| [46657745472](https://github.com/2HIK4/Todorbit/actions/runs/46657745472) | `478b3a5`. App Lock appeared before the fixture released the read. The file opened after release. The driver hit Incorrect PIN and missed the post-unlock assertion. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46657745472/artifacts/15494276164). |
+
+The GitHub updater and Smart Import shared request code 704. The updater
+consumed the picker response before the import handler. Smart Import now
+uses 705. The regression holds an Android picker result across activity
+recreation and checks that the retained draft still requires confirmation.
+
+An Android in-app profile transition during pending delivery remains an
+independent case. Exercise a disposable backup/restore with a result held
+across Flutter host replacement. Prove the callback cannot create work or
+change the draft in the replacement profile. The Dart host test in
+`./dev verify feature smart-import-android` covers a stale completion
+after widget replacement. Hosted activity recreation retains the profile.
+
+### Windows guest and physical timing
+
+Reuse the existing automated and manual guest configuration under
+`.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/`.
+Host free memory ranged from approximately 1.3 to 2.3 GiB. The default
+Sandbox can use up to 4 GiB and no clean VM was identified.
+[Sandbox memory guidance](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file)
+
+Open `Todorbit-Acceptance.wsb` first and return `results/acceptance.json`
+for installed registration, same-candidate reinstall, uninstall and
+association cleanup. Close that guest before opening `Todorbit-Manual.wsb`.
+Record previous-installer upgrade, migration consent, task/event retention,
+compatible backup and cold/warm Explorer delivery in
+`C:/TodorbitResults/manual-acceptance.txt`. [Manual guest steps](#windows-guest).
+
+The existing Windows Profile evidence covers 25, 100 and 250 items. At
+250, Undo/Redo UI p95 measured 21.5/20.4 ms against an observed 8.33 ms
+frame budget. Review is required. The policy specifies no numeric p95
+threshold. The trace shows long frame callbacks and concurrent GC
+without a single confirmed hotspot. The limit remains 250 items.
+
+WPR returned `0xc5585011` while enabling system performance profiling.
+Resume in an elevated terminal on an unobscured desktop. Use
+`wpr.exe -start GPU -start DesktopComposition -filemode`, run the TDAT
+[`smart-import-calendar-native` command](APPLICATION_AUTOMATION.md#commands),
+then save with `wpr.exe -stop .buildlog/smart-import-physical.etl`.
+Keep the ETL local and filter WPA events by the isolated process and TDAT
+step times. Use Flutter Profile receipts for UI and raster phases.
+[WPR command reference](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/wpr-command-line-options)
+
+### Paired Drive clients staged
+
+The local `.buildlog/smart-import-live-sync/` stage contains the
+Drive-enabled, Smart Import-enabled Windows Release bundle and the
+seed-42 course, mixed and dependencies fixtures. EXE and AOT hashes
+match `build-evidence.json`. Two clients opened the staged executable with
+distinct processes and synthetic profiles. See `client-a.json` and
+`client-b.json`. Authorize disposable workspaces and sign in directly in
+Settings > Sync.
+
+If a client closed, run the following from this worktree with `client-a`
+or `client-b`, after its previous process exits. It validates that the
+launcher created the temporary profile for the staged executable.
+
+```powershell
+$stage = '.buildlog/smart-import-live-sync'
+$receipt = Get-Content "$stage/client-a.json" -Raw | ConvertFrom-Json
+dotnet.exe run --project tools/isolated-launcher/isolated-launcher.csproj -- "$stage/Release/Todorbit.exe" --resume $receipt.Profile
+```
+
+Create an empty Standard workspace on client A and join it from B.
+Record sentinels, run the synthetic imports through Apply and check both
+peers and replay. For Private, launch a fresh pair with the same command
+omitting `--resume $receipt.Profile`. Keep Private recovery material with
+the operator. [Paired Sync acceptance](#paired-sync).
+
+### Experimental review, signing and the spare device
+
+After PR authorization, open a draft PR from `codex/smart-import-phase-zero`
+into `feature/todorbit-beta27-refinement`. Verify the PR is up to date. Use
+`gh pr checks <pr-number> --repo 2HIK4/Todorbit --watch` and wait for the
+aggregate CI Gate and resolved review threads. Regenerate explicitly
+enabled and default-off candidate evidence on the reviewed integrated SHA.
+[Open the comparison](https://github.com/2HIK4/Todorbit/compare/feature/todorbit-beta27-refinement...codex/smart-import-phase-zero?expand=1)
+
+After separate authorization, follow the [protected signing procedure](#android-remote-route).
+The ordinary signed upgrade needs a reviewed, enabled Experimental
+configuration, package `io.github.hik4.todorbit`, the matching published
+certificate and an Android version code above 53. Bind the old and new
+package hashes, signer, version, migration consent, generated backup and
+retained task/event sentinels. Verify rollback by restoring the compatible
+backup in a separate prior-version profile. Keep the verification-only
+signing restriction. [Published APK](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)
+[Signing workflow](https://github.com/2HIK4/Todorbit/actions/workflows/android-release.yml)
+
+On a spare authorized OEM device, first check
+`adb -s <serial> shell pm list packages io.github.hik4.todorbit`.
+Use an empty device for debug/Profile acceptance. Test the OEM Files
+provider's vendor MIME opening with a Unicode filename, generic Share
+from a second app, picker cancellation and reselection, and draft recovery
+after background/reopen. Exercise the OEM permission dialogs and process
+retention. For Android Profile, use the same fixture and record the device,
+refresh rate and profile build identity. Capture before/peak/after memory
+with `adb -s <serial> shell dumpsys meminfo io.github.hik4.todorbit`
+alongside Profile UI and raster traces. The hosted receipts cover the
+isolated Android platform cases above.
+
 ## Hosted Android verification (2026-12-01)
 
 The owner authorized only the dedicated feature ref and unprotected Android

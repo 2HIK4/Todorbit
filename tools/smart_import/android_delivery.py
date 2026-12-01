@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = "io.github.hik4.todorbit"
 LIFECYCLE = ("duplicate-view", "process-recovery", "preview-tabs", "replacement-protection")
 FOREGROUND = ("delayed-picker", "app-lock")
-NATIVE = ("activity-recreation", "grant-revocation", "interrupted-lease", *FOREGROUND)
+NATIVE = ("activity-recreation", "grant-revocation", "interrupted-lease", "profile-transition", *FOREGROUND)
 SCENARIOS = ("cold-view", "warm-view", "generic-share", *LIFECYCLE, *NATIVE)
 DRAFT_DIR = "files/TodoPilot/smart_import"
 FIXTURES = APP + ".test"
@@ -285,20 +285,19 @@ class Emulator:
         self.finish_fixture_activity()
         if self.observe_labels("Todorbit is locked") is None:
             raise RuntimeError("Todorbit did not lock on the real activity foreground transition.")
+        self.native_request("observe-lock")
+        self.native_state(instrument, "lock-lease-observed")
         self.run("shell", "run-as", FIXTURES, "touch", "cache/tdat-release-lock")
         self.require_fixture_event(baseline, "lock-data-opened")
-        fields = [node for node in self.ui_nodes() if node["class"] == "android.widget.EditText"]
-        if len(fields) != 1:
-            raise RuntimeError("Expected one synthetic PIN entry on the lock screen.")
-        self.tap_control("PIN", fields[0])
-        self.run("shell", "input", "keyevent", "KEYCODE_2", "KEYCODE_5", "KEYCODE_7",
-                 "KEYCODE_9", "KEYCODE_1", "KEYCODE_3")
-        label = "Unlock"
-        self.tap_control(label, self.preview_control(label))
-        evidence = self.observe_labels("Open navigation menu", "File opening was interrupted")
+        self.native_request("acknowledge-lock")
+        self.native_state(instrument, "lock-acknowledged")
+        evidence = self.observe_labels("Todorbit is locked")
         if evidence is None:
-            raise RuntimeError("Todorbit did not reject the stale file after unlocking.")
-        return dict(evidence, appLockDuringProviderRead=True, staleFileRejected=True)
+            raise RuntimeError("App Lock did not remain active after acknowledging the delayed read.")
+        labels = {node[field] for node in self.ui_nodes() for field in ("text", "content-desc")}
+        if any(unexpected in labels for unexpected in ("TDAT Alternate Course", "Keep this draft", "Start new draft")):
+            raise RuntimeError("Locked app exposed unauthorized import preview controls.")
+        return dict(evidence, appLockDuringProviderRead=True, lockedLeaseAcknowledged=True)
 
     def verify_native(self, check):
         command = [*self.prefix, "shell", "am", "instrument", "-w",
@@ -337,7 +336,7 @@ class Emulator:
                 elif check == "app-lock":
                     evidence = self.verify_app_lock(instrument, baseline)
                 else:
-                    if check == "delayed-picker":
+                    if check in ("delayed-picker", "profile-transition"):
                         self.native_request("pick")
                         self.native_state(instrument, "picker-started")
                         self.require_fixture_event(baseline, "picker-awaiting-result")
@@ -351,6 +350,18 @@ class Emulator:
                     if check == "activity-recreation":
                         self.start_fixture("view")
                         evidence = self.verify_preview()
+                    elif check == "profile-transition":
+                        self.finish_fixture_activity()
+                        self.require_fixture_event(baseline, "picker-result-returned")
+                        evidence = self.observe_labels("Open navigation menu")
+                        if evidence is None:
+                            raise RuntimeError("Replacement profile did not return to its foreground workspace.")
+                        labels = {node[field] for node in self.ui_nodes() for field in ("text", "content-desc")}
+                        if any(unexpected in labels for unexpected in (
+                            "TDAT Alternate Course", "TDAT Native Course", "Keep this draft", "Start new draft",
+                        )):
+                            raise RuntimeError("Replacement profile exposed a stale picker preview from the previous profile.")
+                        evidence["replacementProfileIsolated"] = True
                     else:
                         if check == "delayed-picker":
                             self.finish_fixture_activity()
@@ -371,6 +382,8 @@ class Emulator:
                 if (instrument.returncode or "INSTRUMENTATION_CODE: -1" not in stdout
                         or f"plannerCounts={PLANNER_EMPTY}" not in stdout):
                     raise RuntimeError(f"Native planner checks failed: {stdout[-1500:]}")
+                if self.checkpoint() != original:
+                    raise RuntimeError("Post-verification check found the retained draft changed.")
                 return dict(evidence, pid=pid, draft=original, planner=PLANNER_EMPTY)
             finally:
                 if instrument.poll() is None:

@@ -33,12 +33,15 @@ class _Files extends SmartImportFiles {
   Object? next = 'test-file';
   int takes = 0;
   int acknowledgements = 0;
+  final List<String?> profiles = [];
 
   @override
   Future<void> listen(
     Object owner,
-    Future<void> Function(MethodCall) handler,
-  ) async {
+    Future<void> Function(MethodCall) handler, {
+    String? profile,
+  }) async {
+    profiles.add(profile);
     deliver = handler;
   }
 
@@ -221,6 +224,110 @@ void main() {
         ),
         isNull,
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'replacing SmartImportHost with a new profile isolates stale reads',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final (
+        root,
+        db1,
+        privacy1,
+        app1,
+        db2,
+        privacy2,
+        app2,
+      ) = (await tester.runAsync(() async {
+        final root = await Directory.systemTemp.createTemp('todorbit-profile-');
+        final db1 = AppDatabase(NativeDatabase.memory());
+        final privacy1 = _TestPrivacy(
+          PrivacyStore(File(path.join(root.path, 'privacy1.json'))),
+        );
+        final app1 = AppController(
+          LifeRepository(db1),
+          backupService: BackupService(
+            File(path.join(root.path, 'TodoPilot', 'workspace.sqlite')),
+          ),
+        );
+        final db2 = AppDatabase(NativeDatabase.memory());
+        final privacy2 = _TestPrivacy(
+          PrivacyStore(File(path.join(root.path, 'privacy2.json'))),
+        );
+        final app2 = AppController(
+          LifeRepository(db2),
+          backupService: BackupService(
+            File(path.join(root.path, 'Life Manager', 'workspace.sqlite')),
+          ),
+        );
+        return (root, db1, privacy1, app1, db2, privacy2, app2);
+      }))!;
+      final staleFiles = _Files();
+      addTearDown(() async {
+        await privacy1.shutdown();
+        privacy1.dispose();
+        app1.dispose();
+        await db1.close();
+        await privacy2.shutdown();
+        privacy2.dispose();
+        app2.dispose();
+        await db2.close();
+        await root.delete(recursive: true);
+      });
+      final routes = RouteObserver<ModalRoute<dynamic>>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [routes],
+          home: SmartImportHost(
+            key: ObjectKey(app1),
+            app: app1,
+            privacy: privacy1,
+            routes: routes,
+            files: staleFiles,
+            child: const Scaffold(body: Text('Original profile')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(staleFiles.takes, 1);
+      expect(staleFiles.readStarted.isCompleted, isTrue);
+      expect(
+        staleFiles.profiles.last,
+        '${path.join(root.path, 'TodoPilot')}#initial',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [routes],
+          home: SmartImportHost(
+            key: ObjectKey(app2),
+            app: app2,
+            privacy: privacy2,
+            routes: routes,
+            files: staleFiles,
+            child: const Scaffold(body: Text('Replacement profile')),
+          ),
+        ),
+      );
+      staleFiles.loaded.complete(
+        ImportDocument(
+          title: 'Stale profile import',
+          rows: [
+            ImportRow(ImportKind.task, 'stale', {'title': 'Must not leak'}),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        staleFiles.profiles.last,
+        '${path.join(root.path, 'Life Manager')}#initial',
+      );
+      expect(app2.smartImport!.current.stage, ImportDraftStage.empty);
+      expect(find.text('Stale profile import'), findsNothing);
+      expect(find.text('Replacement profile'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

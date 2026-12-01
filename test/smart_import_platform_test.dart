@@ -116,4 +116,38 @@ void main() {
       expect(validator['properties']['format']['const'], todorbitImportFormat);
     },
   );
+
+  test('Android activity-result and permission request codes stay distinct across main and flavor handlers', () {
+    final mainActivity = File(
+      'android/app/src/main/kotlin/io/github/hik4/todorbit/MainActivity.kt',
+    ).readAsStringSync();
+    final smartImportDelivery = File(
+      'android/app/src/main/kotlin/io/github/hik4/todorbit/SmartImportDelivery.kt',
+    ).readAsStringSync();
+    final githubUpdater = File(
+      'android/app/src/github/kotlin/io/github/hik4/todorbit/AndroidUpdater.kt',
+    ).readAsStringSync();
+
+    final pickerMatch = RegExp(r'SMART_IMPORT_PICKER\s*=\s*(\d+)')
+        .firstMatch(smartImportDelivery);
+    expect(pickerMatch, isNotNull);
+    final smartImportCode = int.parse(pickerMatch!.group(1)!);
+
+    final updaterCodes =
+        RegExp(
+              r'request\s*==\s*(\d+)|startActivityForResult\([^;]+?,\s*(\d+)\)',
+            )
+            .allMatches(githubUpdater)
+            .map((m) => int.parse((m.group(1) ?? m.group(2))!))
+            .toSet();
+    expect(updaterCodes, containsAll([703, 704]));
+    expect(updaterCodes, isNot(contains(smartImportCode)));
+
+    final mainCodes = RegExp(
+      r'(?:requestCode\s*[!=]=\s*|startActivityForResult\([^)]+?,\s*|startIntentSenderForResult\([^,]+,\s*|requestPermissions\([^,]+,\s*)(\d+)',
+    ).allMatches(mainActivity).map((m) => int.parse(m.group(1)!)).toSet();
+    expect(mainCodes, containsAll([700, 701, 702]));
+    expect(mainCodes, isNot(contains(smartImportCode)));
+    expect(mainCodes.intersection(updaterCodes), isEmpty);
+  });
 }
