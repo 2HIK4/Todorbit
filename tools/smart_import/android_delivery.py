@@ -80,6 +80,7 @@ class Emulator:
         if not re.fullmatch(r"emulator-\d+", device):
             raise Blocked("Select a disposable emulator with -Device emulator-N.")
         self.prefix = [adb, "-s", device]
+        self.launches = []
         self.dump = "/data/local/tmp/tdat-import-" + uuid.uuid4().hex + ".xml"
 
     def run(self, *args, timeout=10):
@@ -113,12 +114,16 @@ class Emulator:
 
     def start(self, component, *extras):
         details = self.run("shell", "am", "start", "-W", "-n", component, *extras, timeout=16)
+        self.launches.append(details.splitlines()[-10:])
         if "Status: ok" not in details:
             raise RuntimeError("Android rejected the activity launch.")
 
-    def ui_nodes(self):
+    def ui_xml(self):
         self.run("shell", "uiautomator", "dump", self.dump, timeout=6)
-        return observe_app_nodes(self.run("exec-out", "cat", self.dump, timeout=6), APP)
+        return self.run("exec-out", "cat", self.dump, timeout=6)
+
+    def ui_nodes(self):
+        return observe_app_nodes(self.ui_xml(), APP)
 
     def preview_tab(self, label, *, selected=False):
         deadline = time.monotonic() + 20
@@ -164,9 +169,11 @@ class Emulator:
         raise RuntimeError("Todorbit did not expose the synthetic import preview in its UI tree.")
 
     def failure_diagnostics(self):
-        details = {}
+        details = {"Launches": self.launches.copy()}
         try:
-            visible = self.ui_nodes()
+            xml = self.ui_xml()
+            details["VisiblePackages"] = sorted({node.get("package", "") for node in ET.fromstring(xml).iter("node")})
+            visible = observe_app_nodes(xml, APP)
             details["TodorbitLabels"] = [
                 node["text"] or node["content-desc"] for node in visible
                 if node["text"] or node["content-desc"]
@@ -174,9 +181,10 @@ class Emulator:
         except (RuntimeError, OSError, ET.ParseError, subprocess.SubprocessError) as error:
             details["UiError"] = str(error)
         try:
-            log = self.run("logcat", "-d", "-t", "300", "-s",
-                           "AndroidRuntime:E", "flutter:I", "ActivityTaskManager:I")
-            details["EmulatorLog"] = log.splitlines()[-45:]
+            log = self.run("logcat", "-b", "main,system,crash", "-d", "-s",
+                           "AndroidRuntime:E", "flutter:I", "ActivityTaskManager:I", "ActivityManager:I")
+            details["EmulatorLog"] = [line for line in log.splitlines()
+                                      if APP in line or "AndroidRuntime" in line or "flutter" in line][-80:]
         except (RuntimeError, OSError, subprocess.SubprocessError) as error:
             details["LogError"] = str(error)
         return details
@@ -192,6 +200,7 @@ class Emulator:
         return draft_checkpoint(slots)
 
     def verify(self, check):
+        self.launches.clear()
         self.clear()
         pid = None
         if check == "warm-view":
@@ -274,10 +283,12 @@ def main():
                 result["Checks"][check] = "FAIL"
                 try:
                     result["Observations"][check] = emulator.verify(check)
-                except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError):
-                    result["FailureDiagnostics"] = emulator.failure_diagnostics()
-                    raise
-                result["Checks"][check] = "PASS"
+                except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                    result.setdefault("FailureDiagnostics", {})[check] = {
+                        "Reason": str(error), **emulator.failure_diagnostics(),
+                    }
+                else:
+                    result["Checks"][check] = "PASS"
         finally:
             cleanup = True
             for package in reversed(installed):
@@ -293,7 +304,10 @@ def main():
                 result["Cleanup"] = "PASS" if cleanup else "FAIL"
             if not cleanup:
                 raise RuntimeError("Emulator cleanup failed. Reset only the disposable emulator.")
-        result["Status"] = "PASS"
+        if "FAIL" in result["Checks"].values():
+            result["Reason"] = "One or more Android scenarios failed. See FailureDiagnostics."
+        else:
+            result["Status"] = "PASS"
     except Blocked as error:
         result["Status"] = "BLOCKED"
         result["Reason"] = str(error)
