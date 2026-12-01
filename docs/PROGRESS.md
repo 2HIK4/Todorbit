@@ -2,12 +2,27 @@
 
 ## Smart Import hosted Android verification (2026-12-01)
 
-Pushed the isolated feature ref and ran the unprotected 16 KiB debug lane.
-Corrected the ADB driver and standalone fixture. Seven cases passed on a
-confirmed 16 KiB emulator across two runs using the same APK pair. Verified the published
-Android signing floor and restaged the manual offline Sandbox configuration.
-The [hosted checkpoint](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01)
-records observed Android results and remaining release gates.
+Pushed the isolated feature ref and completed Native Verification Closure on the
+16 KiB API 36 emulator (`f732f1c`):
+
+- Fixed the `AndroidUpdater` (`703`/`704`) vs `SMART_IMPORT_PICKER` (`705`) request-code
+  collision, added permanent regression checks in `test/smart_import_platform_test.dart`
+  and `tools/test_smart_import_runtime.py`, and recorded the rule in the engineering skill.
+- Bound `SmartImportFiles` and `SmartImportDelivery` pending/leased/picker state to
+  profile directory + restore generation so delayed callbacks from a prior profile
+  cannot leak into a replacement profile.
+- Replaced flaky emulator IME PIN typing in `app-lock` with deterministic lease
+  observation while locked, provider read completion while locked, and verified
+  Dart acknowledgement while `Todorbit is locked` stays visible with preserved
+  draft and zero SQLite writes.
+- All 6 `native` scenarios passed in [run 46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148),
+  and all 13 scenarios passed together reusing the exact APK pair in
+  [run 46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888).
+- Verified `tools/isolated-launcher` Roslyn Release build (`0` warnings/errors),
+  staged the prior `v1.0.19-beta.30` Drive-enabled wire-schema-29 peer alongside
+  `client-a`/`client-b`, and added `.buildlog/smart-import-live-sync/check-sync-peers.py`.
+- The [hosted checkpoint](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01)
+  records observed Android results, Drive pairing commands, and remaining owner-dependent gates.
 
 ## Smart Import final verification (2026-12-01)
 

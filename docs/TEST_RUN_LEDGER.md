@@ -2,6 +2,44 @@
 
 ## Smart Import hosted Android (2026-12-01)
 
+- **PASS (all 13 scenarios), hosted runtime at `f732f1c` reusing `46670504148` APKs**.
+  Candidate SHA-256 `a5af7f7c4e1f5118bbc5d04b545a372edc81d4dc149209db37137a2518d8e929`,
+  Test APK SHA-256 `6658bf57b1a377994d83d0d7b7c3516ed0cf18960555018461969a324dcbc35c`,
+  confirmed `PAGE_SIZE=16384` and `Cleanup=PASS`.
+  - [Run 46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148)
+    (`native`: `activity-recreation`, `grant-revocation`, `interrupted-lease`,
+    `profile-transition`, `delayed-picker`, `app-lock`) — all 6 **PASS**.
+    `app-lock` verified held lease observation (`content://io.tdat.fixtures.todorbit/locked`)
+    while locked, provider data open while locked, and Dart lease acknowledgement/clearing
+    while `Todorbit is locked` stayed visible with preserved draft and zero planner/journal/receipt rows.
+    `profile-transition` cloned `Life Manager/life_manager.sqlite`, launched picker under
+    `TodoPilot`, switched `legacy-profile.json` across `Activity.recreate()`, verified
+    `Life Manager` DB open, returned the delayed picker result, and proved zero `draft-*`
+    files and zero SQLite writes in `Life Manager` while `TodoPilot` preserved its original draft.
+    [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46670504148/artifacts/15502155418),
+    receipt `.buildlog/hosted-smart-import/46670504148/runtime.json`.
+  - [Run 46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888)
+    (`all`: all 13 scenarios reusing `46670504148` APKs) — all 13 **PASS**.
+    [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46673442888/artifacts/15502602714),
+    receipt `.buildlog/hosted-smart-import/46673442888/runtime.json`.
+- **PASS, local verification closure checks at `f732f1c`**.
+  `smart-import-runtime-self` (17 runtime tests including Android request-code uniqueness
+  and workflow/harness alignment, 9 Sandbox prepare tests, `git diff --check`),
+  `smart-import-android` (6 platform tests including request-code `700`–`705` separation,
+  2 intake tests including `SmartImportHost` profile replacement isolation),
+  `smart-import-ui` (preview wide/compact + intake tests), `Governance`
+  (`check-docs.py` 0 errors, 13 `test_dev_governance` tests),
+  `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`
+  (0 warnings, 0 errors), and `.\gradlew.bat :app:testGithubDebugUnitTest` (JDK 21, `BUILD SUCCESSFUL`).
+- **PARTIAL/FAIL intermediate diagnostic runs**:
+  - [46659561256](https://github.com/2HIK4/Todorbit/actions/runs/46659561256) (`82b0cfe`):
+    `delayed-picker` **PASS** after changing `SMART_IMPORT_PICKER` to `705`; `app-lock` **FAIL**
+    on emulator IME PIN entry (`Incorrect PIN.`, `12 characters remaining`).
+  - [46667937017](https://github.com/2HIK4/Todorbit/actions/runs/46667937017) (`1797c55`):
+    `activity-recreation`, `grant-revocation`, `interrupted-lease`, `delayed-picker`, and
+    `app-lock` **PASS**; `profile-transition` **FAIL** at setup because `cloneLegacyProfile()`
+    opened `TodoPilot/life_manager.sqlite` without `ENABLE_WRITE_AHEAD_LOGGING`.
+    Receipt `.buildlog/hosted-smart-import/46667937017/runtime.json`.
 - **PASS, host tooling**. TDAT ran 14 runtime and 9 Sandbox preparation
   tests, plus the diff check. Receipt
   `.buildlog/verify/20261201-150238-6313/result.json`. Governance and its

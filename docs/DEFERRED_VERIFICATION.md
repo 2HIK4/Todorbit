@@ -4,7 +4,7 @@
 
 | Gate | Remaining evidence or prerequisite |
 | --- | --- |
-| Android debug and OEM acceptance | Seven debug cases passed on the same APK pair across two hosted runs. Explicit mid-read revocation, activity recreation, delayed picker result, lease behavior and App Lock/profile changes require targeted native controls. Repeat file open/share/picker and recovery on a spare supported OEM device. |
+| Android debug and OEM acceptance | Hosted 16 KiB emulator verification passed all 13 debug cases on the `f732f1c` APK pair ([46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148), [46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888)), covering cold/warm VIEW, generic Share, duplicate/recovery/tabs/replacement, activity recreation, grant revocation, interrupted lease, profile transition, delayed picker (`705`) and App Lock. Repeat file open/share/picker and recovery on a spare supported physical OEM device. |
 | Windows installer and shell | In a clean guest, open the staged automated Sandbox and collect its JSON, then open the manual Sandbox for previous-installer upgrade and Explorer delivery. |
 | Signed Android upgrade | Review enabled Experimental signing and an above-floor version, obtain separate signing authorization and deployment approval, then verify the package, signer, version, migration/backup, data retention and upgrade on exact artifacts. |
 | Live Standard and Private Drive | Authorize disposable workspaces and sign in directly on the isolated Drive-enabled candidate clients. Collect paired exchange and Private recovery evidence. |

@@ -29,9 +29,13 @@ prior evidence and collect a fresh receipt for live scenarios.
 window takes focus. Use OS isolation for registry, shell and installer tests.
 For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace).
 For Android Smart Import, use a serial-bound, disposable 16 KiB emulator
-with a hash-checked application and test APK pair. Read per-case
-`FailureDiagnostics` before rerunning and reuse the same build for driver-only
-corrections. Follow the [Android runtime guide](../../../docs/SMART_IMPORT_VERIFICATION.md).
+with a hash-checked application and test APK pair (`lifecycle`, `native`,
+`foreground`, or `all`). Prefer deterministic native/instrumentation lease and
+profile barriers (`observe-lock`, `acknowledge-lock`, `legacy-profile.json` +
+`recreate()`) over flaky emulator soft-keyboard PIN entry, and always pair
+locked-UI assertions with independent persisted draft and SQLite table checks.
+Read per-case `FailureDiagnostics` before rerunning and reuse the same build
+for driver-only corrections. Follow the [Android runtime guide](../../../docs/SMART_IMPORT_VERIFICATION.md).
 
 The [Smart Import Profile mode](../../../docs/APPLICATION_AUTOMATION.md#measure-the-staged-course-fixtures)
 exercises synthetic file activation and draft work through Apply. TDAT

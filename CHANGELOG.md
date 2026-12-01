@@ -2,6 +2,12 @@
 
 ## Unreleased development
 
+- Separate Android `SMART_IMPORT_PICKER` (`705`) from `AndroidUpdater` (`703`/`704`),
+  bind `SmartImportDelivery`/`SmartImportFiles` callbacks to the active profile identity
+  across activity recreation and profile replacement, add permanent request-code and
+  profile-isolation regression tests, and pass all 13 hosted 16 KiB Android verification
+  scenarios (`activity-recreation`, `grant-revocation`, `interrupted-lease`,
+  `profile-transition`, `delayed-picker`, `app-lock`, and lifecycle checks).
 - Extend the hosted 16 KiB Smart Import debug harness with per-scenario
   receipts, draft lifecycle checks and exact APK reuse for driver corrections.
 

@@ -5,7 +5,11 @@
 Use the existing 16 KiB emulator workflow for a disposable Smart Import debug
 pair. For driver-only reruns, accept a completed run on the same branch
 after checking its source ancestry, build inputs and APK hashes. Collect
-per-scenario receipts on freshly reset synthetic profiles. Keep the signed APK verification independent and behind the existing
+per-scenario receipts on freshly reset synthetic profiles. Keep Android
+activity-result and permission request codes unique across `src/main` and all
+flavor handlers (`700`–`705` enforced by Dart and Python regression tests), and
+bind `SmartImportDelivery` pending/leased/picker callbacks to the originating
+profile identity across `Activity.recreate()` and host replacements. Keep the signed APK verification independent and behind the existing
 environment, signer checks and verification-only routing. Use the corrected
 portable bundle for laptop verification and reserve clean guest runs for
 installer and shell integration. Preserve the current capacity and resource

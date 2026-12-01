@@ -12,7 +12,7 @@ receipt and the hosted Android work. See the [later Windows gesture result](PROG
 | Windows portable upgrade, rollback and older binary protection | **PASS**, staged enabled Release portable. TDAT targeted the process's Flutter child window and invoked the named consent button through MSAA. It proved schema 29 before consent, schema 30 afterward, matching planner and Sync tables, the new receipt index and a compatible Before upgrade backup. The published older executable refused a migrated copy without changing its bytes and opened a separate copy restored from the backup. The current companion persisted a different theme on a schema-30 copy. The prior companion rejected that write on schema 30, preserved the bytes and could write on the restored schema-29 copy. |
 | Windows installer and Explorer | **BLOCKED** on a clean guest with enough memory. The offline guest payload is ready. Installed association/uninstall, Explorer delivery and the upgrade from the previous installer remain open. [Guest procedure](#windows-guest). |
 | Native Windows Calendar | **PARTIAL**, enabled Release portable. Windows SendInput resized a Week event from 10:00–11:30 to 10:00–13:00 and dropped it in Month from November 30 to 23. Undo and Redo restored both date states. Both retained draft slots passed checksum validation. Planner, journal and receipt writes were zero. Timed event-body moves in Day and Week made no observed edit with the single-stroke driver. A segmented move and active pointer cancellation remain open. [Native interaction and performance](#native-interaction-and-performance). |
-| Android URI delivery and signed upgrade | **OPEN**. Hosted runs confirmed a disposable 16 KiB runtime and installed the debug pair. See the latest [hosted results](#hosted-android-verification-2026-12-01) and [signed upgrade procedure](#android-remote-route). |
+| Android URI delivery and signed upgrade | **PARTIAL**. Hosted 16 KiB emulator verification passed all 13 debug scenarios on the `f732f1c` APK pair ([46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148), [46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888)). Physical spare-OEM acceptance and signed above-floor upgrade remain open. [Signed upgrade procedure](#android-remote-route). |
 | Actual Standard and Private Sync | **BLOCKED** on authorized disposable Drive workspaces and Drive-enabled builds. Existing TDAT Smart Import Sync evidence uses local production codecs and synthetic peers. [Paired Sync procedure](#paired-sync). |
 | Experimental integration | **PENDING OWNER AUTHORIZATION**. The remote `feature/todorbit-beta27-refinement` head and the checkout's merge base both resolve to `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. There were no intervening Experimental changes at the check. |
 
@@ -36,30 +36,51 @@ defect.
 
 ## Native verification closure (2026-12-01)
 
-The previous seven hosted receipts remain applicable to their tested APKs.
+The previous seven hosted receipts remain applicable to their earlier APKs.
 The TDAT `native` group adds actual activity recreation, URI revocation,
-interrupted lease recovery, delayed picker results and App Lock. Its
-`foreground` subgroup runs the last two. Each new case uses a disposable
-profile, compares the checksummed original draft and reads the planner, Sync
-journal and import receipt counts directly from SQLite.
+interrupted lease recovery, profile transition across `TodoPilot` and
+`Life Manager`, delayed picker results and App Lock. Its `foreground` subgroup
+runs the last two. Each new case uses a disposable profile, compares the
+checksummed original draft and reads the planner, Sync journal and import
+receipt counts directly from SQLite.
 
 | Hosted run | Evidence |
 | --- | --- |
 | [46656599912](https://github.com/2HIK4/Todorbit/actions/runs/46656599912) | `60f8d4e`. Android destroyed the original activity and created a new one from a saved Bundle in the same process. Revocation lacked permission-transition evidence due to the fixture's explicit-grant overload. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46656599912/artifacts/15493721147). |
 | [46657021774](https://github.com/2HIK4/Todorbit/actions/runs/46657021774) | `bcf0f06`. Activity recreation, live revocation during metadata query and interrupted lease recovery passed on 16,384-byte pages. The saved lease canceled the original query and reopened without another delivery. The delayed picker missed the preview. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46657021774/artifacts/15492927658). |
 | [46657745472](https://github.com/2HIK4/Todorbit/actions/runs/46657745472) | `478b3a5`. App Lock appeared before the fixture released the read. The file opened after release. The driver hit Incorrect PIN and missed the post-unlock assertion. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46657745472/artifacts/15494276164). |
+| [46659561256](https://github.com/2HIK4/Todorbit/actions/runs/46659561256) | `82b0cfe`. `delayed-picker` passed after separating `SMART_IMPORT_PICKER` (`705`) from `AndroidUpdater` (`703`/`704`). `app-lock` reached the lock screen and failed on emulator IME PIN entry (`Incorrect PIN.`), an automation driver issue rather than a lock bypass. |
+| [46667937017](https://github.com/2HIK4/Todorbit/actions/runs/46667937017) | `1797c55`. `activity-recreation`, `grant-revocation`, `interrupted-lease`, `delayed-picker` and `app-lock` passed (`16,384`-byte pages), confirming the held read was observed and acknowledged while App Lock stayed visible. `profile-transition` failed before intake because `cloneLegacyProfile()` opened SQLite without `ENABLE_WRITE_AHEAD_LOGGING`, triggering `PRAGMA journal_mode = WAL` lock contention. |
+| [46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148) | **PASS** (`native`: all 6 native scenarios) at `f732f1c`. Candidate SHA-256 `a5af7f7c4e1f5118bbc5d04b545a372edc81d4dc149209db37137a2518d8e929`, Test APK SHA-256 `6658bf57b1a377994d83d0d7b7c3516ed0cf18960555018461969a324dcbc35c`, `PAGE_SIZE=16384`, cleanup `PASS`. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46670504148/artifacts/15502155418). |
+| [46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888) | **PASS** (`all`: all 13 scenarios) reusing the exact `46670504148` APK pair (`f732f1c`). `cold-view`, `warm-view`, `generic-share`, `duplicate-view`, `process-recovery`, `preview-tabs`, `replacement-protection`, `activity-recreation`, `grant-revocation`, `interrupted-lease`, `profile-transition`, `delayed-picker` and `app-lock` all passed with `PAGE_SIZE=16384` and `Cleanup=PASS`. [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46673442888/artifacts/15502602714). |
 
-The GitHub updater and Smart Import shared request code 704. The updater
-consumed the picker response before the import handler. Smart Import now
-uses 705. The regression holds an Android picker result across activity
+The GitHub updater and Smart Import previously shared request code `704`. The
+updater consumed the picker response before the import handler. Smart Import now
+uses `705` (`700`–`705` uniqueness is covered permanently in
+`test/smart_import_platform_test.dart` and `tools/test_smart_import_runtime.py`).
+The `delayed-picker` regression holds an Android picker result across activity
 recreation and checks that the retained draft still requires confirmation.
 
-An Android in-app profile transition during pending delivery remains an
-independent case. Exercise a disposable backup/restore with a result held
-across Flutter host replacement. Prove the callback cannot create work or
-change the draft in the replacement profile. The Dart host test in
-`./dev verify feature smart-import-android` covers a stale completion
-after widget replacement. Hosted activity recreation retains the profile.
+`app-lock` seeds `privacy-settings.json`, starts a held `locked` provider read
+while unlocked, triggers App Lock through a real overlay activity transition,
+asserts the original lease remains active while locked, releases the provider
+read while locked, and verifies Dart acknowledges/clears the lease while
+`Todorbit is locked` stays visible with the original draft preserved and zero
+planner, Sync journal and import-receipt rows.
+
+`profile-transition` clones an empty schema-30 `Life Manager` database, creates
+a draft in `TodoPilot`, opens the fixture picker under `TodoPilot`, switches
+`TodoPilot/legacy-profile.json` to `todopilot-upgrade-v1`, recreates
+`MainActivity`, waits for Flutter to open `Life Manager/life_manager.sqlite`,
+and returns the delayed picker result. `SmartImportFiles` and
+`SmartImportDelivery` bind pending/leased/picker state to the active profile
+directory and restore generation, rejecting the stale picker callback so
+`Life Manager` stays on its workspace with zero `draft-*` files and zero SQLite
+writes while `TodoPilot`'s original draft remains intact. Note: this exercises
+the real `TodoPilot` → `Life Manager` `legacy-profile.json` transition across
+`Activity.recreate()`; in-engine `AppRestartScope` restore rejection is covered
+by `test/smart_import_intake_test.dart` (`replacing SmartImportHost with a new
+profile isolates stale reads`).
 
 ### Windows guest and physical timing
 
@@ -114,8 +135,17 @@ dotnet.exe run --project tools/isolated-launcher/isolated-launcher.csproj -- "$s
 Create an empty Standard workspace on client A and join it from B.
 Record sentinels, run the synthetic imports through Apply and check both
 peers and replay. For Private, launch a fresh pair with the same command
-omitting `--resume $receipt.Profile`. Keep Private recovery material with
-the operator. [Paired Sync acceptance](#paired-sync).
+omitting `--resume $receipt.Profile`. For mixed-version wire-schema-29
+verification, the published prior `v1.0.19-beta.30` Drive-enabled portable is
+also staged at `$stage/previous-beta30/Todorbit/Todorbit.exe` and can be
+launched in an isolated profile with the same `isolated-launcher` command.
+Keep Private recovery material with the operator. Use the read-only helper
+`python .buildlog/smart-import-live-sync/check-sync-peers.py <profileA> <profileB>`
+to inspect SQLite table counts (`tasks`, `fixed_events`, `work_sessions`,
+`task_checklist*`, `task_dependencies`, `sync_journal`, `sync_entity_heads`,
+`sync_remote_objects`, `smart_import_receipts`) and draft slot checksums
+before and after Apply and Sync without touching production data.
+[Paired Sync acceptance](#paired-sync).
 
 ### Experimental review, signing and the spare device
 
