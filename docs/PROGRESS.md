@@ -1,5 +1,10 @@
 # Progress
 
+## Smart Import release readiness inventory (2026-12-02)
+
+- Completed release readiness inventory from checkpoint `7520063`: all four live Drive Sync stages (Standard, mixed-version Standard, Private Encrypted, mixed-version Private) are closed and preserved; Windows Profile 25/100/250 receipts (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250`) and hosted 16 KiB Android debug (`46670504148`, `46673442888`) remain valid for their Smart Import scopes; Sandbox payload hashes in `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/payload/packages.json` all verified `true`.
+- Remaining owner-dependent gates recorded in [Deferred verification](DEFERRED_VERIFICATION.md#smart-import-release-readiness-checkpoint-2026-12-02): Windows Sandbox (`1.11 GiB` host free RAM), elevated WPR native GPU/composition capture + physical Android Profile, physical OEM Android acceptance + above-floor (`> 53`) signed upgrade, and Experimental integration/final candidate CI.
+
 ## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
 
 - Verified live Private Encrypted Sync and bidirectional mixed-version Private Sync across `private-client-a` (`Release-sync-fixed`), `private-client-b` (`Release-sync-fixed`), and `private-beta30` (`previous-beta30`, schema 29) on separate disposable workspace `628d9cb9-594e-40f6-9378-47593101b658` (`account_id = 02188732760954166424`).
