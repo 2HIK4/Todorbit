@@ -11,6 +11,10 @@ on:
       - 'config/google-drive.json'
       - 'test/profile_isolation_test.dart'
       - 'tools/dev/dev.ps1'
+      - 'tools/dev/verify.ps1'
+      - 'tools/dev/modules/Doctor.psm1'
+      - 'tools/dev/modules/Evidence.psm1'
+      - 'tools/dev/modules/Session.psm1'
       - 'tools/dev/linux-desktop*.sh'
       - '.github/workflows/linux-ci.yml'
   pull_request:
@@ -23,6 +27,10 @@ on:
       - 'config/google-drive.json'
       - 'test/profile_isolation_test.dart'
       - 'tools/dev/dev.ps1'
+      - 'tools/dev/verify.ps1'
+      - 'tools/dev/modules/Doctor.psm1'
+      - 'tools/dev/modules/Evidence.psm1'
+      - 'tools/dev/modules/Session.psm1'
       - 'tools/dev/linux-desktop*.sh'
       - '.github/workflows/linux-ci.yml'
   workflow_dispatch:
@@ -59,8 +67,10 @@ jobs:
       - name: Verify profile and settings paths using TDAT
         shell: pwsh
         run: |
-          ./tools/dev/verify.ps1 -Mode Quick -Plan -ChangedPaths lib -Tests test/profile_isolation_test.dart,test/settings_hub_test.dart
-          ./tools/dev/verify.ps1 -Mode Quick -ChangedPaths lib -Tests test/profile_isolation_test.dart,test/settings_hub_test.dart
+          $paths = @('lib/main.dart', 'lib/data/profile_paths.dart', 'lib/features/settings/settings_hub_dialog.dart', 'test/profile_isolation_test.dart')
+          $tests = @('test/profile_isolation_test.dart', 'test/settings_hub_test.dart')
+          ./tools/dev/verify.ps1 -Mode Quick -Plan -ChangedPaths $paths -Tests $tests
+          ./tools/dev/verify.ps1 -Mode Quick -ChangedPaths $paths -Tests $tests
       - name: Package and install the candidate
         shell: pwsh
         run: |
@@ -89,6 +99,7 @@ jobs:
             .buildlog/linux/*SHA256SUMS.txt
             .buildlog/linux/provenance.json
             .buildlog/linux/result.json
+            .buildlog/verify/*/result.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload bounded runtime evidence

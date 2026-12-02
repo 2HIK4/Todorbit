@@ -47,11 +47,11 @@ function Get-ToolchainHash {
 
     $flutterExe = if (Get-Command 'Resolve-TodorbitTool' -ErrorAction SilentlyContinue) {
         Resolve-TodorbitTool 'flutter'
-    } else { 'flutter.bat' }
+    } elseif ($IsLinux) { 'flutter' } else { 'flutter.bat' }
 
     $dartExe = if (Get-Command 'Resolve-TodorbitTool' -ErrorAction SilentlyContinue) {
         Resolve-TodorbitTool 'dart'
-    } else { 'dart.exe' }
+    } elseif ($IsLinux) { 'dart' } else { 'dart.exe' }
 
     $flutterVer = 'unknown'
     $dartVer = 'unknown'

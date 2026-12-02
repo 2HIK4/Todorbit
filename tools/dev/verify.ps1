@@ -198,6 +198,9 @@ try {
   Write-Receipt
 
   function Resolve-StepExecutable([string]$ToolName) {
+    if ($IsLinux) {
+      return (Get-Command $ToolName -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
     $resolvedTool = $ToolName
     $firstCmd = Get-Command $ToolName -ErrorAction SilentlyContinue
     if ($firstCmd -and $firstCmd.Extension -in @('.exe', '.bat', '.cmd', '.ps1')) {

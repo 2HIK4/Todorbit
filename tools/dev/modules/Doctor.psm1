@@ -6,6 +6,8 @@ function Ensure-TodorbitEnvironment {
     [CmdletBinding()]
     param()
 
+    if ($IsLinux) { return }
+
     # Flutter SDK auto-discovery and session PATH configuration
     $flutterCandidates = @(
         'C:\VScode\flutter\bin',
@@ -59,6 +61,9 @@ function Resolve-TodorbitTool {
         [Parameter(Mandatory=$true)][string]$ToolName
     )
     Ensure-TodorbitEnvironment
+    if ($IsLinux) {
+        return (Get-Command $ToolName -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
 
     switch ($ToolName.ToLowerInvariant()) {
         'flutter' {

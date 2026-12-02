@@ -501,11 +501,11 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     'runtime' {
-        Ensure-TodorbitEnvironment
         $targetPlatform = if ($Platform -and $Platform -ne 'None') { $Platform } elseif ($Subcommand) { $Subcommand } else { 'windows' }
         if ($targetPlatform -eq 'linux') {
             throw 'Use dev linux verify for an installed Linux desktop smoke check.'
         }
+        Ensure-TodorbitEnvironment
         if ($targetPlatform.ToLowerInvariant() -match 'android') {
             if (Get-Command 'Invoke-AndroidRuntimeAutomation' -ErrorAction SilentlyContinue) {
                 if ($Json) { Invoke-AndroidRuntimeAutomation -Json }
