@@ -19,8 +19,7 @@ Experimental version will be assigned at integration.
 | Google Drive | Candidate packages ship with Drive disabled. An authorized build can use the existing localhost OAuth flow, profile-keyed libsecret storage, synced format and Standard or Private recovery. Foreground Sync, native keyring behavior, restart and cross-device exchange require Linux-specific acceptance before enabling Drive. |
 | Platform features | Desktop widgets, the tray companion, scheduled notifications, alarms, launch on login, background Sync, and in-app Linux updates are outside this edition. Existing reminder rules are preserved when editing records. Use your package manager for updates. |
 
-The native runner uses GTK 3 and the existing Flutter Linux engine. The
-locked `flutter_secure_storage_linux` plugin uses libsecret over D-Bus.
+The native runner uses GTK 3 and the existing Flutter Linux engine. The locked `flutter_secure_storage_linux` plugin uses libsecret over D-Bus.
 `url_launcher_linux` uses the desktop opener. Drift and the bundled SQLite
 native asset use the existing repository and schema. Android jobs and native
 channels, the Win32 runner, the .NET companion, and the PowerShell updater
@@ -38,7 +37,7 @@ Drive test workspaces outside verification.
 
 Use Ubuntu 24.04 x86-64, Flutter **3.47.7 stable**, Dart **3.13.5** (bundled
 with Flutter), Python 3 and PowerShell 7 (`pwsh`). With Flutter and PowerShell
-on PATH, run:
+on PATH, build and package the committed candidate.
 
 ```bash
 sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev \
@@ -50,7 +49,7 @@ pwsh -NoProfile -NonInteractive -File tools/dev/dev.ps1 linux package
 The TDAT package route requires a clean committed beta checkout and uses the
 tracked disabled Drive configuration. The bundle can run directly with
 `./build/linux/x64/release/bundle/todorbit`. To iterate on uncommitted code
-against disposable data, use Flutter directly from the same checkout:
+against disposable data, use Flutter directly from the same checkout.
 
 ```bash
 flutter pub get --enforce-lockfile
@@ -94,10 +93,13 @@ handler. A locally exported SQLite file contains task data. Keep it private.
 The [Linux candidate workflow](https://github.com/2HIK4/Todorbit/actions/workflows/linux-ci.yml)
 runs on Ubuntu because the local Windows development host has no WSL.
 It builds with the locked SDK and dependencies, stages the Debian package and runs
-the installed binary in isolated Xvfb/X11. It uploads the candidate package,
+the installed binary in isolated Xvfb/X11 with Mesa Softpipe. This keeps
+the smoke check independent of the LLVMpipe process-exit crash observed on
+the hosted runner. Native GPU and default-driver behavior require the
+acceptance below. The workflow uploads the candidate package,
 SHA-256, provenance and an installed-app receipt after its checks pass. Its
 diagnostics archive contains screenshots and bounded logs. To reproduce the
-installed-app check on a disposable Ubuntu host:
+installed-app check on a disposable Ubuntu host, use TDAT.
 
 ```bash
 sudo apt-get install xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11
@@ -105,8 +107,17 @@ pwsh -NoProfile -NonInteractive -File tools/dev/dev.ps1 linux verify
 ```
 
 Before publication, validate the exact artifact with a native Ubuntu graphical
-session, preferably GNOME Wayland and an X11 session. Use a new profile. Create
-and edit a task, restart and reopen it, exercise Calendar navigation and
+session, preferably GNOME Wayland and an X11 session. Launch with a disposable
+profile. Run the same command again with the same profile to verify restart.
+
+```bash
+profile="$(mktemp -d)"
+env XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" \
+  XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state" \
+  dbus-run-session -- todorbit
+```
+
+Create and edit a task, restart and reopen it, exercise Calendar navigation and
 drag/resize, resize the window at 100% and scaled DPI, and check operation by
 keyboard. Export a snapshot and settings through the GTK picker. Cancel once,
 then import a verified snapshot into the disposable profile, accept the restart,
@@ -169,7 +180,8 @@ For r/linux, use a factual source-linked post only if the maintainer actively
 participates in the community, meets its 10% self-promotion limit and can respond to comments. Reserve broader
 posting until there is feedback or a materially different technical story.
 The reviewed r/opensource rules exclude AI-generated post text.
-[r/opensource rules](https://www.reddit.com/r/opensource/about/rules.json)
+Todorbit uses GitHub Issues for reproducible reports and r/Todorbit for
+discussion. [r/opensource rules](https://www.reddit.com/r/opensource/about/rules.json)
 The reviewed rules are [r/Todorbit](https://www.reddit.com/r/Todorbit/about/rules.json),
 [r/ShowYourApp](https://www.reddit.com/r/ShowYourApp/about/rules.json) and
 [r/linux](https://www.reddit.com/r/linux/about/rules.json).

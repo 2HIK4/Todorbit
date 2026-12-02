@@ -9,8 +9,45 @@
   TDAT Quick resolved Dart to a Windows batch script on Ubuntu. Package and
   installed runtime steps were skipped.
 - [Run 46902070014](https://github.com/2HIK4/Todorbit/actions/runs/46902070014)
-  exercises corrected native TDAT tool resolution at
-  `e310cf16ebe419ea71195a1cbb00913689ffbf61`.
+  at `e310cf16ebe419ea71195a1cbb00913689ffbf61` was superseded during its
+  dependency installation. The newer workflow bounds package acquisition and
+  adds task-edit, window-size and installed-bundle checks.
+- [Run 46903577534](https://github.com/2HIK4/Todorbit/actions/runs/46903577534)
+  passed the release build, static analysis, five profile tests and two
+  Settings tests on `15511890059d6f8ab75eeac581346b9dcf8a38a1`. Flutter added
+  its Linux analyzer exclusion after checkout, so the clean-source package
+  guard stopped staging. The subsequent apt command masked that exit status.
+- [Run 46904768818](https://github.com/2HIK4/Todorbit/actions/runs/46904768818)
+  timed out in Ubuntu's regional HTTP package mirror on
+  `bcec94b0d099a7398ceb7016076b98d13bd43492`. The release and package steps
+  were skipped. The workflow now uses Ubuntu's signed archives over HTTPS
+  from a runner-local sources file.
+- [Run 46906852419](https://github.com/2HIK4/Todorbit/actions/runs/46906852419)
+  installed dependencies from those archives, built the release, passed seven
+  targeted tests, installed the Debian package and compared its SHA-256 and
+  installed bundle on `dca661df5f9bf5c7acaab5bfe981de79abdeed28`. Xvfb rendered
+  Today, Calendar and an existing synthetic task in the editor. The Impeller
+  process then segfaulted before restart verification. Uninstall and the
+  candidate upload were skipped.
+  [Runtime evidence](https://github.com/2HIK4/Todorbit/actions/runs/46906852419/artifacts/15618278421)
+- [Run 46908105645](https://github.com/2HIK4/Todorbit/actions/runs/46908105645)
+  tested Skia on `33459ae2eda4e856d00777cd64ce8d3667b8414c`. Same-ID task
+  editing passed. The process still segfaulted at close after resize. The
+  native backtrace shows Mesa's software rendering thread compiling a shader
+  in LLVM while the main thread ran LLVM static destructors in `exit()`.
+  [Backtrace and screenshots](https://github.com/2HIK4/Todorbit/actions/runs/46908105645/artifacts/15620661115)
+- [Run 46911471118](https://github.com/2HIK4/Todorbit/actions/runs/46911471118)
+  verified same-ID task editing on `036bb570c51941e0f0c3ced36fefd54cb9411d0c`.
+  Explicit GTK window destruction retained the same LLVMpipe exit crash and
+  introduced an implicit-view removal warning. That code was reverted.
+  [Backtrace and screenshots](https://github.com/2HIK4/Todorbit/actions/runs/46911471118/artifacts/15622711806)
+- [Run 46913248008](https://github.com/2HIK4/Todorbit/actions/runs/46913248008)
+  exercises the normal packaged app on `6cc3efbb543846d9a967afaf513b0ca08b85cb82`
+  using Mesa Softpipe only in the Xvfb harness. The installed app uses the
+  desktop's normal graphics configuration outside this harness.
+- Hosted [website preview](https://github.com/2HIK4/Todorbit/actions/runs/46902877642)
+  passed. The local release fixture accepted the existing two-platform asset
+  set and the complete Linux pair, and rejected a missing Linux checksum.
 - Local shell syntax, documentation/catalogue, website structure and public
   asset preview, security hygiene, and Python CI, process invocation,
   architecture and public readiness checks passed. Hosted Linux cases are

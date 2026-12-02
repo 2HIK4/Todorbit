@@ -5,7 +5,7 @@ description: "Enforce Todorbit engineering standards, offline-first data safety,
 
 # Todorbit Engineering Quality & Maintainability
 
-Deliver robust, maintainable, data-safe, and performant capabilities for Todorbit on Windows 10/11 and Android. This skill owns architectural integrity, backend/persistence logic, platform integration, performance measurement, and coding-agent operational discipline.
+Deliver robust, maintainable, data-safe, and performant capabilities for Todorbit on Windows 10/11, Android and the Ubuntu 24.04 Linux Experimental baseline. This skill owns architectural integrity, backend/persistence logic, platform integration, performance measurement, and coding-agent operational discipline.
 
 passing builds or unverified test claims do not establish correctness. Never claim a defect is fixed, a performance problem solved, or a cross-platform feature complete without source-anchored evidence.
 

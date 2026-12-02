@@ -6,10 +6,12 @@ Dedicated branch `codex/linux-support` in
 `C:/Users/User/.codex/worktrees/linux-support/life_manager` from
 `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. Implementation `a63389c`
 adds GTK desktop support, XDG data roots, a Debian package and hosted smoke
-workflow. `e310cf1` corrects TDAT tool resolution. The first Ubuntu release
-bundle compiled. Current [verification](TEST_RUN_LEDGER.md#linux-experimental-candidate-2026-12-02)
+workflow. `6cc3efb` has the final scoped Xvfb configuration. Ubuntu built and
+installed earlier candidates and verified same-ID task editing. LLVMpipe
+crashed at process exit in Xvfb. Softpipe is limited to the hosted smoke.
+See [verification](TEST_RUN_LEDGER.md#linux-experimental-candidate-2026-12-02)
 and [release gates](DEFERRED_VERIFICATION.md#linux-experimental-release-2026-12-02)
-track package and runtime evidence. The [Linux guide](LINUX.md) contains
+for exact runtime outcomes and native acceptance. The [Linux guide](LINUX.md) contains
 installation commands and release notes. Public download activation follows
 a coordinated release after owner approval.
 

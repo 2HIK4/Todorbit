@@ -24,8 +24,9 @@ rebuild from the final candidate source. Require hosted installed-package
 evidence and native desktop acceptance before adding a Linux asset. The
 existing gates apply to every Windows or Android package in a coordinated
 release. After approval, publish the exact verified Linux package and matching
-checksum on the coordinated prerelease and reconcile the site and README
-with its asset list.
+checksum on the coordinated prerelease. Reconcile the site and README
+with the published asset list in a focused presentation change to `main`.
+Retain the official Reddit links already published from `main`.
 
 ## Public presentation after a release
 

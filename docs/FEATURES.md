@@ -10,6 +10,8 @@ an earlier application snapshot alongside the public documentation. This
 Experimental development branch may contain changes since Beta 30. The source
 and test links below are pinned to the release commit. Consult the
 [changelog](../CHANGELOG.md) before attributing later changes to a release.
+The [Linux Experimental guide](LINUX.md#compatibility) lists the Linux
+candidate's coverage and platform limits.
 
 ## How to read the catalogue
 
