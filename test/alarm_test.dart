@@ -198,7 +198,7 @@ void main() {
               .customSelect('PRAGMA user_version')
               .getSingle()
               .then((r) => r.data.values.single),
-          29,
+          AppDatabase.currentSchemaVersion,
         );
         expect(
           (await db.customSelect('PRAGMA foreign_key_check').get()),

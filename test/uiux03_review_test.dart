@@ -32,19 +32,24 @@ void main() {
         expect(await MigrationGate.olderSchema(file), 28);
         for (var i = 0; i < 2; i++) {
           db = AppDatabase(NativeDatabase(file));
-          expect((await LifeRepository(db).tasks()).single.id, task.id);
-          expect(
-            await db.customSelect('SELECT * FROM task_resource_subtasks').get(),
-            isEmpty,
-          );
-          expect(
-            (await db.customSelect('PRAGMA user_version').getSingle())
-                .data
-                .values
-                .single,
-            29,
-          );
-          await db.close();
+          try {
+            expect((await LifeRepository(db).tasks()).single.id, task.id);
+            expect(
+              await db
+                  .customSelect('SELECT * FROM task_resource_subtasks')
+                  .get(),
+              isEmpty,
+            );
+            expect(
+              (await db.customSelect('PRAGMA user_version').getSingle())
+                  .data
+                  .values
+                  .single,
+              AppDatabase.currentSchemaVersion,
+            );
+          } finally {
+            await db.close();
+          }
         }
       } finally {
         await root.delete(recursive: true);
