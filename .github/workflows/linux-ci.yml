@@ -69,9 +69,10 @@ jobs:
             /etc/apt/sources.list.d/ubuntu.sources > "$sources"
           options=(-o Acquire::Retries=1 -o Acquire::https::Timeout=25)
           ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+          command -v cmake
           sudo apt-get "${options[@]}" "${ubuntu[@]}" update
           sudo apt-get "${options[@]}" "${ubuntu[@]}" install -y --no-install-recommends --no-upgrade \
-            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
+            clang ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
             desktop-file-utils xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11 gdb
       - name: Build Linux release using TDAT
         shell: pwsh

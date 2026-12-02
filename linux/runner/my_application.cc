@@ -7,6 +7,7 @@
 
 struct _MyApplication {
   GtkApplication parent_instance;
+  GtkWindow* window;
   char** dart_entrypoint_arguments;
 };
 
@@ -152,16 +153,24 @@ static void on_first_frame(GtkWidget* window, FlView*) {
   gtk_widget_show(window);
 }
 
+static void on_window_destroy(GtkWidget*, MyApplication* self) {
+  self->window = nullptr;
+}
+
 static void my_application_activate(GApplication* application) {
-  auto* gtk_application = GTK_APPLICATION(application);
-  GtkWindow* existing = gtk_application_get_active_window(gtk_application);
-  if (existing != nullptr) {
-    if (gtk_widget_get_visible(GTK_WIDGET(existing))) gtk_window_present(existing);
+  auto* self = MY_APPLICATION(application);
+  if (self->window != nullptr) {
+    if (gtk_widget_get_visible(GTK_WIDGET(self->window))) {
+      gtk_window_present(self->window);
+    }
     return;
   }
 
-  auto* self = MY_APPLICATION(application);
-  auto* window = GTK_WINDOW(gtk_application_window_new(gtk_application));
+  auto* window =
+      GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
+  g_signal_connect_object(window, "destroy", G_CALLBACK(on_window_destroy),
+                          self, G_CONNECT_DEFAULT);
   gtk_window_set_title(window, "Todorbit");
   gtk_window_set_icon_name(window, APPLICATION_ID);
   gtk_window_set_default_size(window, 1280, 800);
@@ -169,9 +178,6 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect(window, "delete-event", G_CALLBACK(save_window_state), nullptr);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
-  // Keep the supported Skia backend while Flutter 3.47's Linux Impeller
-  // window transitions are affected by flutter/flutter#191775.
-  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
   FlView* view = fl_view_new(project);
@@ -210,6 +216,17 @@ static gboolean my_application_local_command_line(GApplication* application,
   return TRUE;
 }
 
+static void my_application_shutdown(GApplication* application) {
+  auto* self = MY_APPLICATION(application);
+  // Flutter's GTK quit path detaches the application from its windows.
+  // Destroy the remaining view before process exit so its GL context and
+  // renderer can shut down before graphics-library static destructors run.
+  if (self->window != nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(self->window));
+  }
+  G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
+}
+
 static void my_application_dispose(GObject* object) {
   auto* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
@@ -218,6 +235,7 @@ static void my_application_dispose(GObject* object) {
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
