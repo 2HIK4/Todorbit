@@ -3,8 +3,9 @@
 ## Linux Experimental release (2026-12-02)
 
 - Native Ubuntu acceptance needs the final candidate and a disposable profile.
-  Check Wayland and X11, task edit and restart, scaling, picker flows, snapshot
-  restore and PIN App Lock. Follow the [Linux guide](LINUX.md#verification-and-release-acceptance).
+  Check Wayland and X11 with the default graphics driver, especially resizing
+  and closing immediately after an edit. Verify scaling, accessibility,
+  picker flows, snapshot restore and PIN App Lock. Follow the [Linux guide](LINUX.md#verification-and-release-acceptance).
 - An enabled Drive candidate requires an approved OAuth configuration, a fresh
   test workspace, secure storage and restart evidence, and Standard and Private
   cross-platform tests.

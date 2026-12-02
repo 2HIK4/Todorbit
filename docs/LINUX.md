@@ -66,8 +66,8 @@ AppImage, Flatpak, Snap, RPM, ARM64 and other distro baselines are deferred.
 
 ## Install and uninstall
 
-Download the package and checksum together from the successful candidate run
-for internal testing. After approved publication, use the matching assets
+Download the [verified candidate package and checksum](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374)
+for native acceptance. After approved publication, use the matching assets
 from the [GitHub prerelease](https://github.com/2HIK4/Todorbit/releases).
 Run the following in their directory. Each wildcard should match one file.
 

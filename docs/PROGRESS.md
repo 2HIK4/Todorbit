@@ -6,12 +6,14 @@ Dedicated branch `codex/linux-support` in
 `C:/Users/User/.codex/worktrees/linux-support/life_manager` from
 `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. Implementation `a63389c`
 adds GTK desktop support, XDG data roots, a Debian package and hosted smoke
-workflow. `6cc3efb` has the final scoped Xvfb configuration. Ubuntu built and
-installed earlier candidates and verified same-ID task editing. LLVMpipe
-crashed at process exit in Xvfb. Softpipe is limited to the hosted smoke.
+workflow. Candidate source `95f90d46799f6c2efd61e2ce2ef4b28963670222`
+passed [hosted build, install, runtime and purge](https://github.com/2HIK4/Todorbit/actions/runs/46915909624).
+The matching .deb, checksum and provenance are in the
+[candidate artifact](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374).
+The checkout also has a verified copy under `.buildlog/linux/46915909624/candidate`.
 See [verification](TEST_RUN_LEDGER.md#linux-experimental-candidate-2026-12-02)
-and [release gates](DEFERRED_VERIFICATION.md#linux-experimental-release-2026-12-02)
-for exact runtime outcomes and native acceptance. The [Linux guide](LINUX.md) contains
+for the Softpipe scope and [release gates](DEFERRED_VERIFICATION.md#linux-experimental-release-2026-12-02)
+for native acceptance. The [Linux guide](LINUX.md) contains
 installation commands and release notes. Public download activation follows
 a coordinated release after owner approval.
 

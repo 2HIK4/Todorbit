@@ -42,9 +42,26 @@
   introduced an implicit-view removal warning. That code was reverted.
   [Backtrace and screenshots](https://github.com/2HIK4/Todorbit/actions/runs/46911471118/artifacts/15622711806)
 - [Run 46913248008](https://github.com/2HIK4/Todorbit/actions/runs/46913248008)
-  exercises the normal packaged app on `6cc3efbb543846d9a967afaf513b0ca08b85cb82`
-  using Mesa Softpipe only in the Xvfb harness. The installed app uses the
-  desktop's normal graphics configuration outside this harness.
+  used Mesa Softpipe on `6cc3efbb543846d9a967afaf513b0ca08b85cb82`. Launch
+  and creation passed. The search field remained empty in the screenshot
+  and the edit assertion timed out. The next run opens the visible task row.
+- [Run 46915909624](https://github.com/2HIK4/Todorbit/actions/runs/46915909624)
+  **passed** on `95f90d46799f6c2efd61e2ce2ef4b28963670222`. The Ubuntu
+  24.04.5 amd64 release build, targeted analysis and seven tests passed.
+  TDAT installed the Debian package, verified its installed bundle and
+  linked libraries, rendered the planner and Calendar, activated one
+  instance, edited the same task ID, and reopened it after resize and
+  restart with SQLite quick-check passing. Purge retained the isolated
+  profile sentinel. The reopened screenshot shows the edited task.
+  Softpipe logged two resize-frame timeouts and the private session lacked
+  an accessibility bus. Native GPU, compositor and accessibility checks
+  remain open.
+  [Package and receipt](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374) ·
+  [Screenshots, logs and TDAT Quick receipt](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009380).
+- Downloaded `Todorbit-1.0.19-beta.30-linux-amd64.deb` (11,018,982 bytes)
+  and matched its recomputed SHA-256 to the checksum file, provenance and
+  runtime receipt. SHA-256
+  `bbfa6bc3e7b3450df2ad457f6dff3a0e36359a84934886af019b2b3c4a371614`.
 - Hosted [website preview](https://github.com/2HIK4/Todorbit/actions/runs/46902877642)
   passed. The local release fixture accepted the existing two-platform asset
   set and the complete Linux pair, and rejected a missing Linux checksum.
