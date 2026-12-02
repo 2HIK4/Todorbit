@@ -8,7 +8,11 @@ export XDG_CONFIG_HOME="$profile/config"
 export XDG_CACHE_HOME="$profile/cache"
 export XDG_STATE_HOME="$profile/state"
 export XDG_RUNTIME_DIR="$profile/runtime"
+# Xvfb has no hardware GPU. Use the non-LLVM Mesa software driver so the
+# smoke run can check application shutdown independently of LLVMpipe teardown.
 export LIBGL_ALWAYS_SOFTWARE=1
+export GALLIUM_DRIVER=softpipe
+export DRAW_USE_LLVM=0
 mkdir -m 0700 "$XDG_RUNTIME_DIR"
 app_pid=
 wm_pid=

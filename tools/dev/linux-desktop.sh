@@ -142,7 +142,7 @@ if provenance["sha256"] != digest:
     sys.exit("The installed package does not match the provenance hash.")
 receipt = {
     "status": "pass",
-    "scope": "Ubuntu installed .deb, isolated Xvfb/X11 and D-Bus session",
+    "scope": "Ubuntu installed .deb, isolated Xvfb/X11, Mesa Softpipe and D-Bus",
     "sourceCommit": provenance["sourceCommit"],
     "artifact": provenance["artifact"],
     "sha256": provenance["sha256"],
