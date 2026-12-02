@@ -139,6 +139,7 @@ def main():
     upgraded_code = None
     upgrade_start = None
     calendar_mode_retained = False
+    migration_approved = False
     if previous.exists():
         tap(find('Calendar', 'previous-calendar-tab'))
         tap(find('Month', 'previous-calendar-mode'))
@@ -152,6 +153,24 @@ def main():
         upgrade_start = launch('candidate-upgrade')
         time.sleep(3)
         tree = screen('upgraded-home')
+        migration_button = next(
+            (n for n in tree.iter('node')
+             if n.get('content-desc') == 'Back up and upgrade database' and n.get('enabled') == 'true'),
+            None,
+        )
+        migration_approved = False
+        if migration_button is not None:
+            snapshot('upgraded-migration-prompt')
+            tap(migration_button)
+            migration_approved = True
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                time.sleep(2)
+                tree = screen('upgraded-migrated-home')
+                if not any(n.get('content-desc') == 'Back up and upgrade database' for n in tree.iter('node')):
+                    break
+            else:
+                raise AssertionError('Migration prompt remained visible after approval; see upgraded-migrated-home.xml')
         tab = next((n for n in tree.iter('node') if n.get('content-desc', '').startswith('Tasks\n')), None)
         if tab is not None:
             tap(tab)
@@ -190,6 +209,7 @@ def main():
         'previousVersionCode': previous_code, 'upgradedVersionCode': upgraded_code,
         'productionInPlaceUpgradeRetainedTask': previous.exists(),
         'productionInPlaceUpgradeRetainedCalendarMode': calendar_mode_retained,
+        'migrationGateApproved': migration_approved,
     }, indent=2) + '\n', encoding='utf-8')
     print('16 KiB artifact runtime passed:', digest)
 
