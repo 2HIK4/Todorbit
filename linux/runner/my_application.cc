@@ -169,6 +169,9 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect(window, "delete-event", G_CALLBACK(save_window_state), nullptr);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // Keep the supported Skia backend while Flutter 3.47's Linux Impeller
+  // window transitions are affected by flutter/flutter#191775.
+  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
   FlView* view = fl_view_new(project);

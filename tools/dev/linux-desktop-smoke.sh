@@ -74,6 +74,7 @@ window_size_is() {
   xdotool getwindowgeometry "$window" | grep -Fq "Geometry: $1"
 }
 
+printf 'Launching the installed app\n'
 launch
 test -f "$db"
 timeout 10 /usr/bin/todorbit
@@ -91,6 +92,8 @@ xdotool type "$task_title"
 xdotool key ctrl+s
 poll task_saved "$task_title"
 
+task_id="$(sqlite3 -readonly "$db" "SELECT id FROM tasks WHERE title = '$task_title';")"
+printf 'Created task. Editing its title\n'
 open_task "$task_title"
 timeout 10 import -window "$window" "$output/task.png"
 # The fixed viewport starts with the default side panel. Focus its title field.
@@ -100,12 +103,14 @@ xdotool key ctrl+a
 xdotool type "$edited_title"
 xdotool key ctrl+s
 poll task_saved "$edited_title"
-
+[[ "$(sqlite3 -readonly "$db" "SELECT id FROM tasks WHERE title = '$edited_title';")" == "$task_id" ]]
+printf 'Edited the same task. Resizing and closing the window\n'
 xdotool windowsize "$window" 1200 760
 poll window_size_is 1200x760
 stop
 test -s "$XDG_STATE_HOME/todorbit/window.ini"
 
+printf 'Reopening the isolated profile\n'
 launch
 poll window_size_is 1200x760
 poll task_saved "$edited_title"
