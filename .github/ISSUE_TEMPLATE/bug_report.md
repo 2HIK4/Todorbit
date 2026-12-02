@@ -7,7 +7,8 @@ about: Report a reproducible Todorbit problem
 
 - Todorbit version or source commit:
 - Platform and OS version:
-- Package (Windows installer, portable ZIP, Android GitHub APK, or source build):
+- Package (Windows installer, portable ZIP, Android GitHub APK, Linux Experimental DEB, or source build):
+- For Linux, include distribution, desktop environment, X11 or Wayland, and display scale.
 
 ### Steps to reproduce
 

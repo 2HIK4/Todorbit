@@ -12,6 +12,10 @@ recovery.
 | Windows x64 | `Todorbit-<version>-win-x64-setup.exe` or `Todorbit-<version>-win-x64-portable.zip` |
 | Android 8.0+ on ARM64 or x86-64 | `Todorbit-<version>-android-universal.apk` (or ABI-specific `android-arm64.apk` / `android-x64.apk`) |
 
+The [Linux Experimental candidate](LINUX.md#install-and-uninstall) documents
+the Ubuntu 24.04 amd64 package. The public Beta 30 Assets list covers Windows
+and Android.
+
 ## Verify the download
 
 Use the checksum for the exact filename you downloaded (`SHA256SUMS.txt` for

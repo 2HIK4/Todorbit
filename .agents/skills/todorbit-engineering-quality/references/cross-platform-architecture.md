@@ -34,6 +34,14 @@ Platform.isAndroid || widget.mobileLayout
 
 ---
 
+## Linux GTK runner
+
+Linux shares the desktop `Workspace`, profile stores and SQLite schema.
+The GTK runner owns native file dialogs and window state. Use the [Linux
+desktop guide](../../../../docs/LINUX.md) for XDG roots, the release path and
+capability boundaries. Keep Windows companion calls and Android jobs behind
+their existing platform guards.
+
 ## 2. Windows Native Architecture & Companion Host
 
 Windows desktop functionality relies on two main components:

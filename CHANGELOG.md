@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add a Linux x86-64 Experimental candidate for Ubuntu 24.04 with the shared
+  desktop workspace, GTK file dialogs, per-user storage and a Debian package.
+  See [Linux desktop](docs/LINUX.md) for package status and feature coverage.
+
 ## 1.0.19-beta.30+53
 
 - Fix Windows native Tasks & Calendar widget Light/Dark translucent contrast (`WidgetSurfaces.cs`, `WidgetText.cs` including `"taskRow"` underlay parity), hover alpha blending, and Tasks/Calendar `DateToday` & midnight scroll reset, eliminating boxy halos behind text over dark and mixed wallpapers.

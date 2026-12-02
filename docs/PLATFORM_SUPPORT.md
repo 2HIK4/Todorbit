@@ -21,6 +21,9 @@ on configuration, account access, and the chosen mode. See the
 | Shared files inbox | Included via managed file attachments & external file links in `TaskDetailsView`. | Included. Native `ShareReceiverActivity` ingestion into Shared Inbox (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`). |
 | Software updates | Included. GitHub release discovery, SHA-256 verification, and installer/portable updates. | Included in the GitHub APK build with native `ApkVerifier` / PackageManager checks. |
 
+[Linux desktop](LINUX.md) describes the separate Experimental candidate,
+its Ubuntu 24.04 baseline and platform-specific feature coverage.
+
 Windows 11 is the primary test platform. Windows 10 acceptance is limited.
 The public Android build uses GitHub APK distribution; Google Play publishing
 remains separate, and the repository's iOS scaffold is outside the supported

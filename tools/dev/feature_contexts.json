@@ -1,4 +1,20 @@
 {
+  "linux-desktop": {
+    "summary": "Ubuntu 24.04 x86-64 GTK desktop runner and Experimental Debian candidate.",
+    "primaryRequirements": ["Use disposable XDG roots and a separate D-Bus session.", "Keep hosted Xvfb evidence separate from native Wayland and DPI acceptance."],
+    "entryPoints": {
+      "native": ["linux/runner/my_application.cc"],
+      "storage": ["lib/data/profile_paths.dart"],
+      "dialogs": ["lib/platform/platform_resource_dialog.dart"],
+      "packaging": ["tools/dev/linux-desktop.sh", ".github/workflows/linux-ci.yml"]
+    },
+    "architectureBoundaries": ["Reuse the desktop Workspace and SQLite profile format.", "Use GTK dialogs on the existing file channel."],
+    "designSystemTokens": ["Use the shared desktop editor controls and theme."],
+    "historicalInvariants": ["Preserve reminder data and use an OS keyring for enabled Drive builds."],
+    "applicableSkills": [".agents/skills/todorbit-engineering-quality/SKILL.md", ".agents/skills/todorbit-regression/SKILL.md"],
+    "documentation": ["docs/LINUX.md"],
+    "fixtures": ["empty"]
+  },
   "calendar": {
     "summary": "Interactive calendar with day, week, month, and agenda views, time-grid event placement, drag-and-drop rescheduling, multi-event recurrence, and safe event drafting.",
     "primaryRequirements": [

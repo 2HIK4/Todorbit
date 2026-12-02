@@ -5,6 +5,8 @@ and its Definition of Done. Coding agents start with [AGENTS.md](AGENTS.md).
 
 Welcome! Todorbit is an open-source, local-first planner for Windows and Android. Start with the [contributor task list](docs/CONTRIBUTOR_TASKS.md) or open an issue through [GitHub Issues](https://github.com/2HIK4/Todorbit/issues/new/choose) to discuss larger behavior changes before making a focused pull request. Keep Windows desktop behavior, Android parity, and existing data compatibility intact. Preserve the optional Drive snapshot integration and incremental sync; new cloud services, synchronization, accounts, telemetry and executable theme plugins require an explicit product decision. Never use production data in tests.
 
+For Linux development, follow the [Linux desktop guide](docs/LINUX.md#build-from-source).
+
 ### Quick Onboarding Checklist
 
 1. Browse implemented capabilities in [Features](docs/FEATURES.md) and locate entry points in [Architecture Map](docs/ARCHITECTURE_MAP.md).

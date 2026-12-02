@@ -6,7 +6,7 @@ repository and subsystem requirements.
 
 ## Scope and safety
 
-- Todorbit is a local-first Flutter productivity app targeting Windows 10/11 and Android. Windows 11 remains the primary desktop test platform. Preserve the Windows release while developing Android; see [Android acceptance and parity](docs/ANDROID.md). Keep the iOS scaffold outside this task.
+- Todorbit is a local-first Flutter productivity app targeting Windows 10/11 and Android. Windows 11 remains the primary desktop test platform. Ubuntu 24.04 x86-64 is the [Linux Experimental candidate](docs/LINUX.md) baseline. Preserve the Windows release while developing Android; see [Android acceptance and parity](docs/ANDROID.md). Keep the iOS scaffold outside this task.
 - Google Drive snapshot backup/restore and incremental synchronization are approved product directions. Preserve both and keep their UX distinct; follow [Sync safety and current behavior](docs/GOOGLE_DRIVE_SYNC.md). Standard Sync and optional private encryption must retain their actual recovery requirements. Do not add unrelated cloud services, accounts, telemetry, destructive migrations or unreviewed cloud/key/ownership architecture changes.
 - Preserve tasks, events, preferences, backups and widget configurations. Never reset/delete data as an error fallback. Use compatible forward migrations and transactions for multi-record edits.
 - Keep planned dates, deadlines, sessions, actual work and fixed events separate. Never auto-complete or silently reschedule tasks.

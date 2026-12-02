@@ -15,6 +15,18 @@ checkpoint (`21bae9a3407d6e23b82408f36a6e75b286187d64`, build 51) are preserved 
 their verification records. Stable and earlier releases retain their
 classification and assets.
 
+## Linux Experimental candidate
+
+[Linux desktop](LINUX.md) owns the Ubuntu 24.04 amd64 package recipe and
+acceptance checklist. Its workflow stages branch artifacts with SHA-256 and
+provenance. Assign the next shared Experimental version after integration and
+rebuild from the final candidate source. Require hosted installed-package
+evidence and native desktop acceptance before adding a Linux asset. The
+existing gates apply to every Windows or Android package in a coordinated
+release. After approval, publish the exact verified Linux package and matching
+checksum on the coordinated prerelease and reconcile the site and README
+with its asset list.
+
 ## Public presentation after a release
 
 When shipping a new public Experimental release or changing user-facing features,

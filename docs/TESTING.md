@@ -4,6 +4,15 @@ Run commands from the repository root in PowerShell. Resolve dependencies with
 `flutter pub get` after checkout/dependency changes. `--no-pub` below assumes that
 has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 
+## Linux desktop candidate
+
+Use [TDAT Linux commands](LINUX.md#build-from-source) for the release bundle,
+Debian packaging and isolated installed-app verification. The hosted Ubuntu
+job captures artifact identity, library checks and Xvfb runtime evidence.
+Verify GTK dialogs, native Wayland, DPI, backup restore and App Lock on a real
+desktop before the first public Linux release. Apply existing Windows and
+Android gates when those artifacts are part of the same release.
+
 ## Choose checks by changed boundary
 
 Before testing, read the repository instructions and relevant feature guidance,

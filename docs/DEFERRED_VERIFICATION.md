@@ -1,5 +1,16 @@
 # Deferred Verification Backlog
 
+## Linux Experimental release (2026-12-02)
+
+- Native Ubuntu acceptance needs the final candidate and a disposable profile.
+  Check Wayland and X11, task edit and restart, scaling, picker flows, snapshot
+  restore and PIN App Lock. Follow the [Linux guide](LINUX.md#verification-and-release-acceptance).
+- An enabled Drive candidate requires an approved OAuth configuration, a fresh
+  test workspace, secure storage and restart evidence, and Standard and Private
+  cross-platform tests.
+- Confirm integration, version assignment and publication with the owner once
+  the Linux candidate and Smart Import integration are ready.
+
 ## Android signing workflow follow-up (2026-11-29)
 
 The [protected signing audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md)

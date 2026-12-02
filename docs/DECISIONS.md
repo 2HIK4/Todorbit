@@ -1,5 +1,12 @@
 # Decisions
 
+## 2026-12-02 Linux Experimental baseline
+
+Use the shared Flutter desktop workspace with GTK 3. Ubuntu 24.04 amd64
+is the first target. A Debian package lets apt resolve system libraries and
+handle removal. Keep Drive disabled pending Linux keyring and OAuth acceptance.
+Assign the public beta number at integration. See [Linux desktop](LINUX.md).
+
 ## 2026-11-29 Todorbit Permanent Engineering Protocol
 
 Use a single [engineering protocol](TODORBIT_ENGINEERING_PROTOCOL.md) and one

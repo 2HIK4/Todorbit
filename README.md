@@ -104,6 +104,12 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 
 ---
 
+### Linux desktop (Experimental candidate)
+
+The Linux x86-64 candidate targets Ubuntu 24.04. See [Linux desktop](docs/LINUX.md)
+for source builds, the Debian package, and current limitations. Public downloads
+will appear on the release page after approval.
+
 ## Building, Testing & TDAT (`.\dev`)
 
 ### Prerequisites

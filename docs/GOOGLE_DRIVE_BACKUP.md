@@ -1,5 +1,8 @@
 # Google Drive backup and restore
 
+Linux Experimental packages ship with Drive disabled. See the [Linux desktop
+guide](LINUX.md#verification-and-release-acceptance) before enabling it.
+
 Todorbit's experimental Windows and Android downloads offer optional
 encrypted Google Drive backups. Use **Settings > Backups & Cloud** on Windows or **Settings > Backups and Google Drive** on Android to
 connect a compatible Google account and create a full SQLite snapshot or a

@@ -94,6 +94,7 @@ function Build-TestRegistry {
         $platforms = @('Windows', 'Android')
         if ($relPath -match 'android') { $platforms = @('Android') }
         elseif ($relPath -match 'windows') { $platforms = @('Windows') }
+        if ($associatedFeatures.Contains('linux-desktop')) { $platforms += 'Linux' }
 
         $testsList.Add([pscustomobject]@{
             Id = $id

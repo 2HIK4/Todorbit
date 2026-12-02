@@ -11,7 +11,11 @@ The native Android surfaces consume bounded projections; they never write or
 migrate SQLite. [Android parity, setup and acceptance](ANDROID.md) tracks device
 evidence separately from Windows and widget-test results.
 
-Windows Calendar uses `CalendarView` with interactive time columns. Android
+Linux uses the shared desktop `Workspace`. The GTK runner owns window state
+and the native file channel. SQLite, backups and preferences remain owned by
+the shared data layer. See [Linux desktop](LINUX.md#compatibility).
+
+Windows and Linux Calendar use `CalendarView` with interactive time columns. Android
 Calendar uses `MobileCalendar` with a date selector and agenda. Both use
 `EventEditor` and display formatters in `calendar_presentation.dart`.
 Presentation has no ownership over recurrence, timeline placement or writes.
@@ -23,7 +27,7 @@ Its display tick and the compact timer tick rebuild their own surfaces.
 and work accounting. Shared Habits and Goals views project the existing
 recurrence and progress owners through `AppController`.
 
-Settings uses the Windows hub and the Android settings route with shared forms.
+Settings uses the desktop hub and the Android settings route with shared forms.
 Sync status presents the controller snapshot. The repository's resolution
 projection owns both the conflict count and the review contents. The
 Windows widget and Android RemoteViews render their published palettes,

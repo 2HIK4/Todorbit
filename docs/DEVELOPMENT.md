@@ -1,5 +1,7 @@
 # Development
 
+[Linux desktop](LINUX.md#build-from-source) covers the pinned Ubuntu toolchain and TDAT commands.
+
 Use [TDAT](DEVELOPER_AUTOMATION_TOOLKIT.md) to select and run developer checks.
 
 Todorbit is a Windows-first Flutter app. Flutter UI lives in `lib/features/`, domain types in `lib/domain/`, and SQLite access in `lib/data/`. The native .NET widget is in `experiments/widget-shell-probe/`; despite the historical directory name, it is the packaged widget companion. `windows/runner/` holds the Flutter Windows runner and file-opening channels. Internal identifiers still use `life_manager` where renaming would add migration risk.

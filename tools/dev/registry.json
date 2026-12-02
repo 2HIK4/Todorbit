@@ -1,6 +1,6 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-29T19:46:17.9046971+03:00",
+    "GeneratedAt":  "2026-12-02T17:25:51.3592874+03:00",
     "TotalTests":  236,
     "Metrics":  {
                     "TotalExecutableSuites":  236,
@@ -8,7 +8,7 @@
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  20,
                     "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1325
+                    "EstimatedIndividualTestCases":  1326
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -1881,11 +1881,13 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/profile_isolation_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "linux-desktop",
                                        "settings"
                                    ],
                       "Platforms":  [
                                         "Windows",
-                                        "Android"
+                                        "Android",
+                                        "Linux"
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: profile_isolation_test",
@@ -2544,13 +2546,15 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/settings_hub_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "linux-desktop",
                                        "settings-ui",
                                        "settings",
                                        "hotkeys"
                                    ],
                       "Platforms":  [
                                         "Windows",
-                                        "Android"
+                                        "Android",
+                                        "Linux"
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: settings_hub_test",

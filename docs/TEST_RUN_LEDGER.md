@@ -1,5 +1,22 @@
 # Persistent test run ledger
 
+## Linux Experimental candidate (2026-12-02)
+
+- Base `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` includes the engineering
+  protocol and passing [Lightweight CI](https://github.com/2HIK4/Todorbit/actions/runs/46286579534).
+- [Run 46901170844](https://github.com/2HIK4/Todorbit/actions/runs/46901170844)
+  built the Linux release bundle at `a63389c120600e5d71281e1ac6e26b7fe972c766`.
+  TDAT Quick resolved Dart to a Windows batch script on Ubuntu. Package and
+  installed runtime steps were skipped.
+- [Run 46902070014](https://github.com/2HIK4/Todorbit/actions/runs/46902070014)
+  exercises corrected native TDAT tool resolution at
+  `e310cf16ebe419ea71195a1cbb00913689ffbf61`.
+- Local shell syntax, documentation/catalogue, website structure and public
+  asset preview, security hygiene, and Python CI, process invocation,
+  architecture and public readiness checks passed. Hosted Linux cases are
+  separate from native Wayland and physical acceptance. Windows, Android,
+  Smart Import and broad Sync suites were excluded from this Linux branch check.
+
 ## Todorbit engineering protocol (2026-11-29)
 
 ### Experimental integration

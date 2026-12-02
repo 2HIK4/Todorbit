@@ -27,6 +27,9 @@ Paths are repository relative. `tools/dev/features.json` owns runnable host-test
 | Preferences / portable settings | `lib/features/settings/settings_hub_dialog.dart`, `settings_transfer.dart` in that directory | Profile stores in `lib/data/`; controller coordinates changes | `test/settings_transfer_test.dart`, `test/profile_isolation_test.dart`; `settings` |
 | SQLite / startup / restore | `lib/main.dart` | `lib/data/app_database.dart`, `migration_gate.dart`, `backup_service.dart`, `profile_fingerprint.dart` in that directory | `test/database_initialization_test.dart`, `test/migration_gate_test.dart`; `database` |
 
+The [Linux desktop boundary](LINUX.md#compatibility) uses the same desktop
+`Workspace`. Its GTK runner owns window management and native file dialogs.
+
 ## Dependency direction
 
 Presentation calls the shared `AppController`, repository and existing services.

@@ -59,6 +59,12 @@ def latest_coordinated_release(releases):
         assets = {asset["name"]: asset for asset in release["assets"]}
         required = set(checksums).union(*checksums.values())
         if required <= assets.keys():
+            linux_sums = f"Todorbit-{version}-LINUX-SHA256SUMS.txt"
+            linux_package = f"Todorbit-{version}-linux-amd64.deb"
+            linux_assets = {linux_sums, linux_package}
+            if linux_assets & assets.keys():
+                assert linux_assets <= assets.keys(), f"Linux package and checksum must ship together for {tag}"
+                checksums[linux_sums] = [linux_package]
             return tag, checksums, assets
     raise AssertionError("No published pre-release with both Windows and Android packages and checksums")
 

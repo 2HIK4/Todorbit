@@ -1,5 +1,8 @@
 # Google Drive sync
 
+Linux Experimental packages ship with Drive disabled. See the [Linux desktop
+guide](LINUX.md#verification-and-release-acceptance) before enabling it.
+
 Todorbit's experimental Windows and Android downloads can exchange planner
 changes through a compatible Google account. Core planning works offline.
 Sync runs independently of [encrypted snapshot backup](GOOGLE_DRIVE_BACKUP.md).

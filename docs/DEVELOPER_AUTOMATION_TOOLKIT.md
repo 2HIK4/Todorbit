@@ -69,6 +69,7 @@ dev self-test
 | Command | Subcommand / Options | Description |
 | :--- | :--- | :--- |
 | `dev help` | | Displays discoverable command help and syntax examples. |
+| `dev linux` | `<build\|package\|verify>` | Build the Experimental Linux x64 bundle, package it, or verify the installed package and capture an isolated Xvfb receipt. Requires Ubuntu 24.04 and the tools in [Linux desktop](LINUX.md). |
 | `dev doctor` | `[--repair] [--json]` | Audits Flutter 3.47.7, Dart 3.13.5, MSVC Community 2022, Windows 10 SDK, Android SDK, JDK 21, `.dart_tool/package_config.json` bootstrap, RAM/disk limits, lock contention, and runs safe repair (`flutter.bat pub get --enforce-lockfile` + plugin junctions). |
 | `dev status` | `[--json]` | Displays active Git branch, commit, dirty status, free RAM, free disk, and active session ID. |
 | `dev context` | `<feature> [--json]` | Generates concise, deterministic feature context pack (summary, requirements, entry points, architecture boundaries, design tokens, tests, invariants, skills, fixtures). |
