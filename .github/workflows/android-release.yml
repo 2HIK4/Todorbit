@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       smart_import:
-        description: Enable Smart Import for verification-only GitHub APKs
+        description: Enable Smart Import for Experimental GitHub APKs (prerelease versions only)
         required: false
         type: boolean
         default: false
@@ -60,10 +60,16 @@ jobs:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - name: Check Smart Import verification mode
-        if: inputs.smart_import && !inputs.verify_only
+      - name: Check Smart Import prerelease gate
+        if: inputs.smart_import
         shell: pwsh
-        run: throw 'Smart Import opt-in in this workflow requires verification-only mode.'
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement') {
+            throw 'Smart Import opt-in is restricted to the Experimental branch.'
+          }
+          if ((Get-Content -Raw pubspec.yaml) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
+            throw 'Smart Import opt-in is restricted to prerelease versions.'
+          }
       - name: Materialize protected signing credentials
         shell: pwsh
         env:

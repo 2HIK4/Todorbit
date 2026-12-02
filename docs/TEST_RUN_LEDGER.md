@@ -1,5 +1,20 @@
 # Persistent test run ledger
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge release-readiness verification (2026-12-02)
+
+- **PASS, pre-merge verification on `codex/smart-import-phase-zero` (`1.0.19-beta.31+54` candidate tree)**:
+  - **Static analysis & analyzers**: `flutter analyze --no-pub` (`No issues found! (ran in 70.6s)`); `dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest` (`0 Warning(s), 0 Error(s)`); isolated `TodorbitWidget.exe --self-test` exit `0` (`FileVersion=1.0.19.54`, `ProductVersion=1.0.19-beta.31+54`); `:app:testGithubDebugUnitTest --no-daemon --max-workers=2` (`BUILD SUCCESSFUL in 3m 39s`).
+  - **Python tooling, workflow, governance & security suites**:
+    - `test_prepare_android_release.py`: `Ran 23 tests` (`OK (skipped=1)` — `test_cleanup_runs_the_workflow_script_with_disposable_files` skipped without `pwsh`; `test_smart_import_opt_in_is_guarded_before_signing` ran via Windows PowerShell verifying Experimental + prerelease accept and non-Experimental / non-prerelease failures).
+    - `test_registry_sync.py` (`4`), `test_public_readiness_hygiene.py` (`6`), `test_architecture_boundaries.py` (`39`), `test_windows_sandbox_prepare.py` (`10`), `test_smart_import_runtime.py` (`20`), `.buildlog/smart-import-schema-venv/Scripts/python.exe` `test_smart_import_schema.py` (`3`): all **PASS**.
+    - `python tools/check_security_hygiene.py`: **PASS**; `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\dev.ps1 verify governance`: **PASS** (`check-docs.py` `0` errors, `tools.test_dev_governance` `13` tests `OK`, `git diff --check HEAD` exit `0`). (`test_ci_workflows.py` earlier `4` passed, `2` bash-skipped; `check_dependency_vulnerabilities.py` earlier `0` vulnerabilities across `128` online + `2` local packages on `79818c5`.)
+  - **Affected Dart suites (`flutter test --no-pub --concurrency=1`)**:
+    - Batch A (`test/smart_import_migration_test.dart`, `test/migration_gate_test.dart`, `test/database_initialization_test.dart`, `test/smart_import_safety_test.dart`, `test/smart_import_platform_test.dart`, `test/smart_import_intake_test.dart`, `test/smart_import_preview_test.dart`, `test/todorbit_protocol_test.dart`): **PASS (`51` passed)**.
+    - Batch B (`test/repository_test.dart`, `test/backup_service_test.dart`, `test/sync_apply_repository_test.dart`, `test/cloud/sync_engine_test.dart`, `test/sync_controller_test.dart`, `test/appearance_preference_store_test.dart`): **PASS (`87` passed)**.
+  - **Evidence reuse & invalidation decisions**:
+    - **Reused (valid)**: Hosted 16 KiB Android debug (`46670504148`, `46673442888` at `f732f1c`, `13/13` scenarios — Android Kotlin/manifest/intake code unchanged since `f732f1c`); live Drive Sync & mixed-version runs (`c35cb86`, `4e215f2`, `7520063` on `Release-sync-fixed` with `c2c10dc`); Windows Profile 25/100/250 UI benchmarks (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250` on `9a18e68` — `c2c10dc` + Beta 31 bump touched Sync/AppController/version/workflows/docs only, though mandatory elevated WPR + physical Android Profile + final integrated-candidate checks remain open).
+    - **Invalidated (must regenerate on integrated `1.0.19-beta.31+54` commit)**: `.buildlog/phase-final-windows/` (`9a18e68`, `1.0.19-beta.30+53`) and `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/` (predate `c2c10dc` Sync fixes and Beta 31 bump).
+
 ## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
 
 - **PASS, live Private Encrypted Sync & bidirectional mixed-version Private Sync (`private-client-a`, `private-client-b` schema 30 ↔ `private-beta30` schema 29, workspace `628d9cb9-594e-40f6-9378-47593101b658`, separate disposable account `02188732760954166424`)**:

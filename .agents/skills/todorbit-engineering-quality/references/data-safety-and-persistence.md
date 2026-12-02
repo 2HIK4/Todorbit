@@ -121,3 +121,10 @@ transaction; actual work and task identity survive. Cover these contracts using
   - Refresh `SyncController.snapshot` immediately after pairing commit and never
     emit untouched factory-default values into `portable_preferences` during
     `AppController.initialize()`.
+- Smart Import Schema `30` & commit-handoff boundaries:
+  - Keep `smart_import_receipts` strictly local (zero `sync_capture_*` triggers)
+    and keep `AppDatabase.syncRecordSchemaVersion = 29` while
+    `AppDatabase.currentSchemaVersion = 30`.
+  - Guarded multi-table commits (`SmartImportRepository.commitConfirmedImport`)
+    must execute through `db.transactionWithCommitGuard` so App Lock access
+    is rechecked after Sync bookkeeping and before the outer Drift commit.

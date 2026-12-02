@@ -1,5 +1,11 @@
 # Progress
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge preparation (2026-12-02)
+
+- Completed pre-merge checks, independent read-only adversarial release-readiness review (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8`: `0 Blocker`, `0 High`, `0 Medium`, `3 Low` resolved), and Beta 31 candidate preparation (`1.0.19-beta.31+54` in `pubspec.yaml` and `widget-shell-probe.csproj`).
+- Fixed process-tree cleanup in `tools/test_smart_import_runtime.py` (`taskkill /PID ... /T /F`), added `-SmartImport` payload/ProgID support to `tools/prepare-windows-sandbox-acceptance.ps1` and `tools/windows-sandbox-acceptance.ps1`, added prerelease Experimental opt-in gating to `.github/workflows/android-release.yml` and `.github/workflows/windows-ci.yml`, updated `tools/test_prepare_android_release.py`, and created `docs/TODORBIT_BETA_31_RELEASE_NOTES.md` and `docs/ANDROID_BETA_31_RELEASE_NOTES.md`.
+- Passed pre-merge static analysis, Python/governance/security checks (`82` tests + `13` governance tests + `0` doc errors), native `widget-shell-probe` Release build + isolated `--self-test` (`FileVersion=1.0.19.54`), `51` Smart Import/migration/protocol Dart tests, `87` Sync/repository/backup/preference Dart tests, and `:app:testGithubDebugUnitTest`. Ready for PR integration into `feature/todorbit-beta27-refinement` followed by exact-candidate Windows Release/installer/portable/Sandbox artifact generation.
+
 ## Smart Import release readiness inventory (2026-12-02)
 
 - Completed release readiness inventory from checkpoint `7520063`: all four live Drive Sync stages (Standard, mixed-version Standard, Private Encrypted, mixed-version Private) are closed and preserved; Windows Profile 25/100/250 receipts (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250`) and hosted 16 KiB Android debug (`46670504148`, `46673442888`) remain valid for their Smart Import scopes; Sandbox payload hashes in `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/payload/packages.json` all verified `true`.

@@ -36,7 +36,7 @@ try {
     return ($registration.GetValueNames() -ccontains $progId) -and
         ($command -ceq ('"{0}" --import-file "%1"' -f (Join-Path $installed 'Todorbit.exe')))
   }
-  if ($manifest.verificationOnly) {
+  if ($manifest.verificationOnly -or $manifest.smartImport) {
     if (!(Test-SmartImportAssociation)) { throw 'Smart Import Open with registration did not match the installed app.' }
     $checks.Add('Enabled installer registers the correct Open with program and quoted delivery command')
   }
@@ -128,7 +128,7 @@ public static class SandboxSQLite {
   $checks.Add('In-place setup preserves a populated database byte-for-byte and retains its sentinel task')
   $uninstall = Start-Process -FilePath (Join-Path $installed 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru -WindowStyle Hidden
   if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath $key) -or (Get-FileHash -LiteralPath $installedDb -Algorithm SHA256).Hash -ne $before) { throw 'Uninstall/profile preservation check failed.' }
-  if ($manifest.verificationOnly) {
+  if ($manifest.verificationOnly -or $manifest.smartImport) {
     if ((Test-Path -LiteralPath $progIdKey) -or
         ((Test-Path -LiteralPath $extensionKey) -and (Get-Item -LiteralPath $extensionKey).GetValueNames() -ccontains $progId)) {
       throw 'Uninstall retained Smart Import registration.'

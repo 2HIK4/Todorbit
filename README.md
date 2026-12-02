@@ -47,8 +47,10 @@ The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities acros
 ---
 
 The [.todorbit v1 specification and examples](docs/import-protocol/README.md)
-document the unreleased Smart Import checkpoint for developers and AI file
-generation. The published Beta 30 feature list describes the current release.
+document the opt-in Smart Import feature prepared for Experimental Beta 31
+(`1.0.19-beta.31+54`, SQLite schema `30`, Sync wire schema `29`). The published
+Beta 30 feature list describes the latest public prerelease until Beta 31 is
+published.
 
 ## Architecture & Engineering Principles
 
@@ -85,7 +87,7 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 | Channel / Line | Version / Commit | SQLite / Sync | Notes |
 | --- | --- | --- | --- |
 | **Latest Public Prerelease** | [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`253f4ed`) | Schema `29` / Protocol `2` | Windows x64 installer (`setup.exe`), portable ZIP, and production-signed Android APKs (`universal`, `arm64`, `x86-64`) with desktop widget contrast/pixel-scroll fixes, embedded **Settings > Hotkeys**, and PR #3 hardening. |
-| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.30+53` line) | Schema `29` / Protocol `2` | Active Experimental release and stabilization branch (`Stable` remains separate). |
+| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.31+54` candidate) | Schema `30` / Protocol `2` (wire `29`) | Active Experimental stabilization and Beta 31 Smart Import candidate branch (`Stable` remains separate; `smartImportEnabled` is opt-in prerelease only). |
 | **Public Default (`main`)** | Older Windows source and public project pages | — | Public documentation and website updates target `main`. |
 
 - **Disclosures**: Windows binaries are unsigned (Windows 11 primary; Windows 10 limited). Google Drive OAuth branding verification and broad public compliance remain unresolved (disabled by default in source builds until OAuth parameters are supplied). Trademark review remains open ([docs/NAMING_REVIEW.md](docs/NAMING_REVIEW.md)).

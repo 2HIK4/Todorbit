@@ -2,6 +2,8 @@
 
 ## Unreleased development
 
+## 1.0.19-beta.31+54 (Candidate)
+
 - Fix Sync apply-loop starvation past the 128-group cycle budget when blocked `recordConflict` groups coexist with unblocked groups, schedule automatic `SyncEngine` continuation after `_running` release without dropping `localOnly` watcher timers, propagate live `waiting` counts and immediate pairing UI states (`Setting up sync` / `Initial sync in progress`), and prevent untouched fresh profiles from emitting factory-default `portable_preferences` roots on workspace join.
 
 - Separate Android `SMART_IMPORT_PICKER` (`705`) from `AndroidUpdater` (`703`/`704`),

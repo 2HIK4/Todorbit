@@ -11,9 +11,12 @@ Experimental development branch may contain changes since Beta 30. The source
 and test links below are pinned to the release commit. Consult the
 [changelog](../CHANGELOG.md) before attributing later changes to a release.
 
-An unpublished development checkpoint implements experimental .todorbit v1
-intake and preview behind a build opt-in. See the [format resources](import-protocol/README.md)
-and [verification scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover).
+An Experimental Beta 31 candidate (`1.0.19-beta.31+54`, SQLite schema 30, Sync
+wire schema 29) integrates opt-in `.todorbit` v1 Smart Import intake, preview,
+and atomic Apply plus Sync continuation and clean-profile preference fixes.
+See the [format resources](import-protocol/README.md),
+[Beta 31 candidate notes](TODORBIT_BETA_31_RELEASE_NOTES.md), and
+[verification scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover).
 
 ## How to read the catalogue
 
@@ -228,3 +231,8 @@ coverage references. Their individual runtime behavior remains unverified here.
 points, select focused checks, generate synthetic fixtures, and record isolated
 runtime or screenshot evidence. See the [toolkit source](https://github.com/2HIK4/Todorbit/tree/253f4ed560018bfbb9acc9f1e110c823c77041d1/tools/dev)
 and [toolkit guide](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/docs/DEVELOPER_AUTOMATION_TOOLKIT.md).
+
+## Experimental Beta 31 candidate additions (pending publication)
+
+- **Smart Import (`.todorbit` v1, prerelease opt-in `TODORBIT_SMART_IMPORT_ENABLED=true`)**: Reads local UTF-8 JSON `.todorbit` v1 documents (up to `1 MiB` / `250` items / `1,000` references) via Windows file association / Explorer drop or Android `content://` `VIEW` / picker, stages one dual-slot local draft with List & Calendar previews and Undo/Redo, and commits create-only records atomically with App Lock commit-handoff guarding and device-local `smart_import_receipts` (`SQLite schema 30`).
+- **Sync reliability & clean-profile defaults (`wire schema 29`)**: Preserves bidirectional schema-29 / schema-30 Standard and Private Encrypted Sync interoperability (verified live), fixes `SyncApplyRepository` 128-group apply-loop starvation (`recordConflict` key-scoped `recordSig`), hardens `SyncEngine` continuation scheduling and pairing UI progress, and avoids seeding factory defaults into `portable_preferences` on untouched fresh profiles.

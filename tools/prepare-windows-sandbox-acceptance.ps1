@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$PackagesDirectory,
   [switch]$VerificationOnly,
+  [switch]$SmartImport,
   [string]$PreviousSetup,
   [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousSetupSha256
 )
@@ -53,7 +54,7 @@ if ($PreviousSetup) {
   Copy-Item -LiteralPath $previous -Destination (Join-Path $payload 'previous-setup.exe')
   $hashes['previous-setup.exe'] = $previousHash
 }
-if ($VerificationOnly) {
+if ($VerificationOnly -or $SmartImport) {
   foreach ($name in @('minimal.todorbit','unicode.todorbit')) {
     $fixture = Join-Path $repo "docs/import-protocol/examples/$name"
     Copy-Item -LiteralPath $fixture -Destination $payload
@@ -73,7 +74,7 @@ $tableCount = switch ($schemaVersion) {
   30 { 56 }
   default { throw "Review the Sandbox table count for schema $schemaVersion." }
 }
-@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; artifactSource=$artifactReceipt.source} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
+@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; smartImport=[bool]($VerificationOnly -or $SmartImport); artifactSource=$artifactReceipt.source} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-sandbox-acceptance.ps1') -Destination $payload
 # Map only the two packages and this runner; never map the repository, Desktop
 # OAuth JSON, profile roots, private build configuration or token storage.

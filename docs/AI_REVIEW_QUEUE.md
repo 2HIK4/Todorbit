@@ -1,12 +1,9 @@
 # AI Review Queue
 
-## Smart Import Phase 4 native harness review (2026-11-30)
+## Next integrated release / Sandbox acceptance review
 
-Fixture, SQLite safety, migration and benchmark assertions received a scoped
-independent review. Have the next native acceptance reviewer examine the
-Windows argv and Android test-APK runners against the actual staged artifacts,
-including process ownership, package cleanup and evidence scope. See the
-[handover](SMART_IMPORT_VERIFICATION.md).
+- No open blocking review findings remain on `codex/smart-import-phase-zero` for the `1.0.19-beta.31+54` Experimental integration PR (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8` completed independent read-only adversarial release-readiness review: 0 Blocker / 0 High / 0 Medium; all Low items resolved in pre-merge docs/commit cleanup).
+- Have the next acceptance reviewer verify live `Todorbit-Acceptance.wsb` / `Todorbit-Manual.wsb` Windows Sandbox telemetry and post-signing Android `release/android-candidate` artifacts against the integrated `1.0.19-beta.31+54` build. See [Smart Import Phase 5B](SMART_IMPORT_PHASE5B.md) and [Deferred Verification](DEFERRED_VERIFICATION.md).
 
 ## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 

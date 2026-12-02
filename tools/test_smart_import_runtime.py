@@ -316,6 +316,17 @@ class AndroidEvidenceTest(unittest.TestCase):
             self.skipTest("Requires Windows, dotnet, and staged .buildlog Release Todorbit.exe")
         profile = None
         pid = None
+        def stop_pid(pid):
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True, timeout=10,
+            )
+            subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 f"Wait-Process -Id {pid} -Timeout 5 -ErrorAction SilentlyContinue"],
+                capture_output=True, timeout=10,
+            )
+
         try:
             completed = subprocess.run(
                 [
@@ -336,11 +347,7 @@ class AndroidEvidenceTest(unittest.TestCase):
             self.assertEqual(probe.stdout.strip(), str(pid))
         finally:
             if pid is not None:
-                subprocess.run(
-                    ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                     f"Stop-Process -Id {pid} -ErrorAction SilentlyContinue"],
-                    capture_output=True, timeout=10,
-                )
+                stop_pid(pid)
             if profile is not None and profile.exists():
                 shutil.rmtree(profile, ignore_errors=True)
 
@@ -358,8 +365,11 @@ class AndroidEvidenceTest(unittest.TestCase):
 
         def stop_pid(pid):
             subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True, timeout=10,
+            )
+            subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                 f"Stop-Process -Id {pid} -ErrorAction SilentlyContinue; "
                  f"Wait-Process -Id {pid} -Timeout 5 -ErrorAction SilentlyContinue"],
                 capture_output=True, timeout=10,
             )

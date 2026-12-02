@@ -1,6 +1,6 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-01T18:09:09.3936806+03:00",
+    "GeneratedAt":  "2026-12-02T18:03:07.2176386+03:00",
     "TotalTests":  251,
     "Metrics":  {
                     "TotalExecutableSuites":  247,
@@ -9,7 +9,7 @@
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  23,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1398
+                    "EstimatedIndividualTestCases":  1418
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -5020,29 +5020,10 @@
                                         "Windows"
                                     ],
                       "EvidenceReuse":  "Ineligible",
-                      "Description":  "app automation (temporary scenarios and persistent TDAT sessions)",
+                      "Description":  "app automation",
                       "Prerequisites":  [
                                             "python",
                                             "windows_release_bundle"
-                                        ]
-                  },
-                  {
-                      "Id":  "tool:isolated_launcher",
-                      "Type":  "developer_tool",
-                      "Path":  "tools/isolated-launcher/Program.cs",
-                      "Command":  "dotnet run --project tools/isolated-launcher/isolated-launcher.csproj -c Release -- <exe> [--persistent --name <id> | --resume <target>]",
-                      "Tier":  "Level1_Fast",
-                      "Features":  [
-                                       "app-automation",
-                                       "dev-tools"
-                                   ],
-                      "Platforms":  [
-                                        "Windows"
-                                    ],
-                      "EvidenceReuse":  "Ineligible",
-                      "Description":  "Non-blocking isolated Windows launcher supporting temporary %TEMP% and persistent %LOCALAPPDATA%\\TodorbitDev\\TDAT\\profiles sessions with strict ownership and duplicate-instance validation",
-                      "Prerequisites":  [
-                                            "dotnet"
                                         ]
                   },
                   {

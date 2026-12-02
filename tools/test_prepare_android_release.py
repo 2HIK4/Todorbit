@@ -3,6 +3,7 @@ import importlib.util
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import textwrap
@@ -310,11 +311,43 @@ class SigningWorkflowTests(unittest.TestCase):
 
     def test_smart_import_opt_in_is_guarded_before_signing(self):
         text = self.workflow.read_text(encoding='utf-8')
-        guard = text.index('if: inputs.smart_import && !inputs.verify_only')
-        self.assertLess(guard, text.index('- name: Materialize protected signing credentials'))
+        input_block = text.split('      smart_import:\n', 1)[1].split('\npermissions:', 1)[0]
+        self.assertIn('default: false', input_block)
+        guard_step = text.split('      - name: Check Smart Import prerelease gate\n', 1)[1].split(
+            '\n      - name: Materialize protected signing credentials', 1)[0]
+        self.assertIn('if: inputs.smart_import', guard_step)
+        self.assertIn("refs/heads/feature/todorbit-beta27-refinement", guard_step)
+        self.assertIn('Smart Import opt-in is restricted to prerelease versions.', guard_step)
         self.assertIn('-Distribution github -SplitPerAbi -SmartImport:$enable', text)
         self.assertIn('-Mode Release -Distribution play -Bundle', text)
         self.assertNotIn('-Distribution play -Bundle -SmartImport', text)
+
+        shell_bin = shutil.which('pwsh') or shutil.which('powershell')
+        if not shell_bin:
+            self.skipTest('PowerShell is required to execute the Smart Import gate step')
+        gate_script = textwrap.dedent(guard_step.split('        run: |\n', 1)[1])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            script = root / 'smart-import-gate.ps1'
+            script.write_text("$ErrorActionPreference = 'Stop'\n" + gate_script, encoding='utf-8')
+            args = [shell_bin, '-NoProfile', '-NonInteractive', '-File', str(script)]
+
+            (root / 'pubspec.yaml').write_text('name: life_manager\nversion: 1.0.19-beta.31+54\n', encoding='utf-8')
+            env = os.environ.copy()
+            env['GITHUB_REF'] = 'refs/heads/feature/todorbit-beta27-refinement'
+            ok = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+
+            wrong_branch_env = os.environ.copy()
+            wrong_branch_env['GITHUB_REF'] = 'refs/heads/main'
+            wrong_branch = subprocess.run(args, cwd=root, env=wrong_branch_env, capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(wrong_branch.returncode, 0)
+            self.assertIn('Experimental branch', wrong_branch.stderr)
+
+            (root / 'pubspec.yaml').write_text('name: life_manager\nversion: 1.0.19+54\n', encoding='utf-8')
+            stable_ver = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(stable_ver.returncode, 0)
+            self.assertIn('prerelease versions', stable_ver.stderr)
 
     def test_cleanup_runs_the_workflow_script_with_disposable_files(self):
         pwsh = shutil.which('pwsh')

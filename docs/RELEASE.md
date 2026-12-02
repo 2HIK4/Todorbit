@@ -2,18 +2,25 @@
 
 ## Current status
 
-**[v1.0.19-beta.30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)**
-is the current Windows x64 and Android experimental prerelease, build 53, Schema
-29, Sync protocol 2. Its tag points to `253f4ed560018bfbb9acc9f1e110c823c77041d1`.
-See the [Beta 30 verification record](TODORBIT_BETA_30_CANDIDATE.md) for
-exact-source CI, package identity, signed 16 KiB and Windows portable upgrades,
-public asset verification, and remaining manual acceptance steps. The prior
-**[v1.0.19-beta.29](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.29)**
-checkpoint (`bd9d3375d03964377110943eb7b7a0acd0acc691`, build 52) and
-**[v1.0.19-beta.28](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.28)**
-checkpoint (`21bae9a3407d6e23b82408f36a6e75b286187d64`, build 51) are preserved in
-their verification records. Stable and earlier releases retain their
-classification and assets.
+- **[v1.0.19-beta.30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)**
+  is the current published Windows x64 and Android experimental prerelease, build 53, Schema
+  29, Sync protocol 2. Its tag points to `253f4ed560018bfbb9acc9f1e110c823c77041d1`.
+  See the [Beta 30 verification record](TODORBIT_BETA_30_CANDIDATE.md) for
+  exact-source CI, package identity, signed 16 KiB and Windows portable upgrades,
+  public asset verification, and remaining manual acceptance steps.
+- **`1.0.19-beta.31+54` (Candidate)**: Integrated Smart Import + Sync reliability
+  release candidate (`SQLite schema 30`, `Sync wire schema 29`) on
+  `feature/todorbit-beta27-refinement`, with [Beta 31 draft release notes](TODORBIT_BETA_31_RELEASE_NOTES.md).
+  `windows-ci.yml` keeps Smart Import disabled by default unless dispatched with
+  `-f smart_import=true` on `feature/todorbit-beta27-refinement` for prerelease
+  packaging. Use `./tools/prepare-windows-sandbox-acceptance.ps1 -SmartImport`
+  for enabled candidate Sandbox payloads. The prior
+  **[v1.0.19-beta.29](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.29)**
+  checkpoint (`bd9d3375d03964377110943eb7b7a0acd0acc691`, build 52) and
+  **[v1.0.19-beta.28](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.28)**
+  checkpoint (`21bae9a3407d6e23b82408f36a6e75b286187d64`, build 51) are preserved in
+  their verification records. Stable and earlier releases retain their
+  classification and assets.
 
 ## Public presentation after a release
 
