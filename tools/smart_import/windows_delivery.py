@@ -328,7 +328,8 @@ def main():
         BUILDLOG.mkdir(exist_ok=True)
         if BUILDLOG.resolve() != BUILDLOG:
             raise ValueError("The isolated .buildlog root must be inside this checkout.")
-        with tempfile.TemporaryDirectory(prefix="smart-import-", dir=BUILDLOG) as temporary:
+        temporary = tempfile.mkdtemp(prefix="smart-import-", dir=BUILDLOG)
+        try:
             result["Cleanup"] = "PENDING"
             root = Path(temporary)
             fixture = root / "Synthétique course 日本.todorbit"
@@ -343,6 +344,16 @@ def main():
                 else:
                     portable_upgrade(binary, root / check, previous, hashes)
                 result["Checks"][check] = "PASS"
+        finally:
+            if Path(temporary).exists():
+                for attempt in range(20):
+                    try:
+                        shutil.rmtree(temporary)
+                        break
+                    except PermissionError:
+                        if attempt == 19:
+                            raise
+                        time.sleep(0.15)
         result["Cleanup"] = "PASS"
         result["Status"] = "PASS"
     except Blocked as error:

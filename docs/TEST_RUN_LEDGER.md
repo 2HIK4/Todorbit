@@ -1,5 +1,19 @@
 # Persistent test run ledger
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) integrated Windows candidate verification (2026-12-02)
+
+- **PASS, exact-candidate `1.0.19-beta.31+54` Windows Release build, packaging, runtime upgrade/cold/warm/restart, and Sandbox payload staging on Experimental commit `f1ab0aa931fe19fe79c47bc753827eb6934bdcac` ([PR #29](https://github.com/2HIK4/Todorbit/pull/29))**:
+  - **PR #29 merge & CI**: `CI Gate` (`4s`), `Android Validation Checks / android` (`10m5s`), `Android Validation Checks / android-workflow` (`8m35s`), `Desktop Widget Analyzers & Self-Test` (`52s`), `Fast Cross-Platform Checks` (`2m42s`), `Docs, Contracts and Security Hygiene` (`1m3s`), `CodeQL` (`actions`, `csharp`, `java-kotlin`, `python`), and `validate` all passed before clean merge (no admin bypass).
+  - **Windows Release build & receipts**: `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\tools\build-windows-release.ps1 -SmartImport` (`236.8s`), `test-windows-crt.ps1` (PASS), `dev.ps1 package Windows -RequireArtifacts` (**PASS**, `9` binaries audited), isolated `TodorbitWidget.exe --self-test` (exit `0`), `python tools/test-background-sync.py --executable build/windows/x64/runner/Release/Todorbit.exe` (**PASS** across `missing`, `migration`, `protected`, `restore` barriers). Staged provenance under `.buildlog/phase-beta31-windows/`:
+    - `todorbit-build.json`: `googleDriveEnabled = true`, `smartImportEnabled = true`, `privateDriveTest = false`, `mainSha256 = B502EF8E223F0BEAB360A59CB72F084B183CA1ECB17F89092E97BA958BC864F8`, `aotSha256 = 14A0AE95DF29FA412470AD64DA72BB6891684AB3A5F83038CC001CFFA5E36642`, companion `7dfa8089c90988c5dddac7202d40a2f1cbd57d4764d541c75c9967d11add4494`.
+    - `Todorbit-1.0.19-beta.31-win-x64-setup.exe` (`48,199,602` bytes, SHA-256 `995cc3e5ac1601e05402fdf041c8c8702b357ff7f686d6130cb7e32b1d65c6c6`).
+    - `Todorbit-1.0.19-beta.31-win-x64-portable.zip` (`63,801,059` bytes, SHA-256 `a6c53035672ab3f2e32f6526a1b0fe1523e137c8885caaa3e4ab1059addd306d`).
+    - `Todorbit-1.0.19-beta.31-sbom.spdx.json` (`113,764` bytes, SHA-256 `3ec843691854a8fd772a98e933756d95943160267395eed02845b0bfd3fcebf4`).
+  - **Windows runtime delivery & Beta 30 → Beta 31 portable upgrade**:
+    - `dev runtime windows upgrade -Scenario smart-import` (`.buildlog/phase5/previous-v1.0.19-beta.30/Todorbit-1.0.19-beta.30-win-x64-portable.zip` SHA-256 `7421ca6d61a84c32e9c1462490732d0356d7a2a11d745b4a7f365cb31055a7d2` → `.buildlog/phase-beta31-windows/portable/Todorbit/Todorbit.exe`): **PASS** (`smart-import-windows-2bd5f878d3a04baebcfc5a88497e23aa`).
+    - Added bounded `PermissionError` teardown retry in `tools/smart_import/windows_delivery.py` (earlier `smart-import-windows-f4dd5e23a8b64480b07c4efe961337b2` passed `cold` and `warm` before hitting `[WinError 32]` on temp deletion), verified `test_smart_import_runtime.py` (`20` tests PASS), and passed `dev runtime windows all -Scenario smart-import` (`smart-import-windows-2f7bf2129f344e2e8e0520f3a0a546c9`: `cold = PASS`, `warm = PASS`, `Cleanup = PASS`) and `dev runtime windows restart -Scenario smart-import` (`smart-import-windows-cd692244dbc34fa69125daa87c41aac5`: `restart = PASS`, `Cleanup = PASS`).
+  - **Fresh Beta 31 Windows Sandbox payload staged (not executed)**: `.buildlog/sandbox-acceptance-2c9f80b4b374445589756a4e2050f428/` (`Todorbit-Acceptance.wsb`, `Todorbit-Manual.wsb`, `smartImport: true`, `verificationOnly: false`, `version: 1.0.19-beta.31`, `tableCount: 56`, `schemaVersion: 30`, `previous-setup.exe` SHA-256 `2be7370a17432451a3ce2967386ea5fc686ba95bededd5bea20edeba3b96cca0`).
+
 ## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge release-readiness verification (2026-12-02)
 
 - **PASS, pre-merge verification on `codex/smart-import-phase-zero` (`1.0.19-beta.31+54` candidate tree)**:
