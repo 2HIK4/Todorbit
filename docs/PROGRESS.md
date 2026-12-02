@@ -1,5 +1,11 @@
 # Progress
 
+## Mixed-version Standard Sync & Private Sync preparation (2026-12-02)
+
+- Verified bidirectional mixed-version Standard Sync between `sync-beta30-standard` (`previous-beta30`, schema 29) and `sync-client-a` / `sync-client-b` (`Release-sync-fixed`, schema 30) on workspace `e3aaec56-ff99-50da-8479-9ad972823330`: exact row-level parity across all 9 planner tables (`categories = 2`, `projects = 2`, `tasks = 21`, `task_parent_links = 15`, `task_dependencies = 4`, `task_checklist_groups = 2`, `task_checklist = 2`, `fixed_events = 1`, `work_sessions = 2`), old-to-current completion of `Review the drawings` (`a5e1a282-232d-4882-bbf0-d3e7680958c9`) converged across all 3 peers after restart with zero duplicates, and `smart_import_receipts` remained local-only.
+- Confirmed via `lib/data/cloud/sync_generation.dart` that one Google account supports one active workspace tip (`tips.length > 1` triggers `Concurrent sync replacements`), so Private Sync requires a separate disposable Google account.
+- Prepared clean persistent Private Sync profiles (`private-client-a`, `private-client-b`, `private-beta30`) under `%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\` and stopped for owner-authorized Google sign-in + recovery setup.
+
 ## Live Standard Sync Smart Import verification (2026-12-02)
 
 - Verified Google authorization survival across close/reopen on persistent TDAT sessions `sync-client-a` and `sync-client-b` (new Standard workspace `e3aaec56-ff99-50da-8479-9ad972823330`, distinct from production and the Nov workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc`).

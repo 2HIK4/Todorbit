@@ -1,5 +1,12 @@
 # Persistent test run ledger
 
+## Mixed-version Standard Sync verification (2026-12-02)
+
+- **PASS, bidirectional mixed-version Standard Sync (`sync-beta30-standard` schema 29 ↔ `sync-client-a` & `sync-client-b` schema 30, workspace `e3aaec56-ff99-50da-8479-9ad972823330`)**:
+  - **Current-to-old**: `sync-beta30-standard` (`previous-beta30/Todorbit/Todorbit.exe`, `mainSha256: C9AD80EE14A33D36E62FD7E6CF3A2AFC77B2C685532FFF2073F91FD176855A22`, `TodorbitWidget.exe --self-test` exit `0`) synced all Smart Import entities with zero row differences across `categories` (`2`), `projects` (`2`), `tasks` (`21`), `task_parent_links` (`15`), `task_dependencies` (`4`), `task_checklist_groups` (`2`), `task_checklist` (`2`), `fixed_events` (`1`), and `work_sessions` (`2`), while `smart_import_receipts` remained absent on schema 29 (`3` on `sync-client-a`, `0` on `sync-client-b`).
+  - **Old-to-current + restart recovery**: Resumed `sync-beta30-standard`, completed `Review the drawings` (`a5e1a282-232d-4882-bbf0-d3e7680958c9`, `completed_at = 2026-12-02T14:17:46.059795Z`) via scoped MSAA `Task actions` → `Complete`, synced to `sync-client-a` and `sync-client-b`, and restarted `sync-beta30-standard`. All 3 peers converged with `status = 'completed'`, identical `completed_at`, and zero duplicate records (`tasks = 21`).
+  - **Coexistence check (`SyncGeneration`)**: `lib/data/cloud/sync_generation.dart` enforces one active workspace tip per Google account (`tips.length > 1` raises `Concurrent sync replacements` conflict). A separate disposable Google account is required for Private Sync so `e3aaec56-ff99-50da-8479-9ad972823330` is preserved.
+
 ## Live Standard Sync Smart Import verification (2026-12-02)
 
 - **PASS, live Standard Sync Smart Import verification on persistent `sync-client-a` & `sync-client-b` (`workspace_id = e3aaec56-ff99-50da-8479-9ad972823330`, `Release-sync-fixed`)**:
