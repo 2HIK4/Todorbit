@@ -28,6 +28,7 @@ class CalendarWeekView extends StatefulWidget {
     this.alarmRules = const [],
     this.colorResolver,
     this.onInteractionFinished,
+    this.onTaskDropped,
     this.onNavigateWeek,
   });
 
@@ -43,6 +44,7 @@ class CalendarWeekView extends StatefulWidget {
   final List<AlarmRule> alarmRules;
   final Color Function(CalendarItem item)? colorResolver;
   final Future<void> Function()? onInteractionFinished;
+  final void Function(CalendarItem, DateTime)? onTaskDropped;
   final void Function(int direction)? onNavigateWeek;
 
   @override
@@ -477,6 +479,7 @@ class _CalendarWeekViewState extends State<CalendarWeekView> {
                                           ),
                                         ),
                                         child: TimelineDayColumn(
+                                          onTaskDropped: widget.onTaskDropped,
                                           dayDate: days[i],
                                           items:
                                               widget.itemsByDay[days[i]] ??
@@ -638,9 +641,9 @@ class _CalendarWeekViewState extends State<CalendarWeekView> {
             height: lineHeight,
             child: Tooltip(
               message:
-                  '${item.allDay ? 'All day' : item.subtitle ?? 'Planned task'} · ${item.title}',
+                  '${item.allDay ? 'All day' : item.subtitle ?? 'Planned task'} · ${item.displayTitle}',
               child: InkWell(
-                onTap: () => widget.onItemTap(item),
+                onTap: item.readOnly ? null : () => widget.onItemTap(item),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.small,
@@ -659,7 +662,7 @@ class _CalendarWeekViewState extends State<CalendarWeekView> {
                       const SizedBox(width: AppSpacing.small),
                       Expanded(
                         child: Text(
-                          item.title,
+                          item.displayTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(

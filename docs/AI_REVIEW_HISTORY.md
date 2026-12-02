@@ -1,5 +1,76 @@
 # Independent AI review history
 
+## Smart Import Beta 31 release-readiness review (2026-12-02)
+
+Independent read-only adversarial review (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8`) inspected the full diff against `origin/feature/todorbit-beta27-refinement` (`4b5e360`) plus working-tree candidate changes (`1.0.19-beta.31+54`). Result: **0 Blocker, 0 High, 0 Medium, 3 Low**. Confirmed App Lock commit guard rollback safety, dual-slot `ImportDraftStore` locking/hashing, SQLite schema 30 / Sync wire 29 compatibility, `c2c10dc` Sync starvation/continuation/pairing/fresh-profile preference fixes, default-off Smart Import gating on Dart/Android/Windows, and `taskkill /T /F` test cleanup. Low items resolved: stale `pubspec.yaml` reference in [Deferred Verification](DEFERRED_VERIFICATION.md), committing untracked Beta 31 release-note files, and documenting direct `windows-ci.yml -f smart_import=true` dispatch vs default-off `android-release.yml` Windows regression.
+
+## Smart Import Phase 5B review status (2026-11-30)
+
+Scoped self-review covered the TDAT consent selector and process boundary,
+disposable copies for prior binary refusal and rollback, and the guest
+package hash and registry checks. The previous independent production-code
+review remains in scope for unchanged production code. Guest execution and
+the integrated release review remain open. See the [handover](SMART_IMPORT_PHASE5B.md).
+
+## Smart Import Phase 5 (2026-11-30)
+
+Independent review found a revocation window while the transaction awaited
+Sync finalization. A controlled Drift barrier reproduced the commit after
+revocation. The correction checks access after finalization, and a focused
+re-review flagged nested snapshot callers. Guarded writes now reject that
+nesting and the safety suite checks both cases. The reviewer also inspected
+the compact label and input replacement tests. Native hardware and package
+evidence are tracked in the [Phase 5 assessment](SMART_IMPORT_PHASE5.md).
+
+## Smart Import Phase 4 (2026-11-30)
+
+A separate read-only reviewer checked fixture admission, SQLite isolation,
+migration and benchmark assertions. Corrections require authorization at the
+publication boundary, prove Undo and Redo independently, exercise receipt
+index/use after migration, and isolate the aggregate reference cap with a
+direct reference. Benchmark metadata labels process peak RSS as cumulative.
+Actual native platform acceptance is tracked in the deferred backlog.
+
+## Smart Import Phase 3 (2026-11-30)
+
+Independent source review traced parsing, Android provider delivery,
+Windows activation and packaging, and the App Lock/Apply boundary.
+It identified a lost in-flight Android grant on recreation, stale launch
+replay, a no-name provider MIME fallback gap, Gradle comparison syntax
+and Inno option ordering. The correction added a bounded lease with
+acknowledgment, restored delivery state without replaying a prior launch,
+retained the vendor MIME hint, and corrected build option handling.
+The follow-up confirmed the external recreation fixes and found that a
+SAF picker result could outlive its Flutter callback. The delivery queue
+now accepts that result. Windows path guidance documents mapped-drive
+and junction behavior.
+The reviewer found no automatic Apply path. Platform acceptance remains
+in the [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+
+## Smart Import Phase 2 (2026-11-30)
+
+Independent source review traced App Lock, child navigation, persisted
+draft edits, projected existing commitments, shared gesture dispatch and
+the Apply transaction. It identified delayed checkpoint writes and discard
+after revocation. Route access now reaches the final checkpoint publication
+and destructive discard boundary as well as SQLite Apply. A separate
+implementation pass covered view state, supported actions and shared
+renderers. See the [Phase 2 handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
+for remaining acceptance scope.
+
+## Smart Import Phase 1 (2026-11-29)
+
+An independent read-only reviewer inspected the proposed implementation
+from the Phase 0 checkpoint `32a49b9`. Findings covered unbound backup
+restore, stale Sync destinations, mapped project collisions, unreadable
+draft discard, source digest retention, elapsed sessions and changed
+exception titles. The implementation was corrected in those boundaries
+and narrowed recurring exception reads. The reviewer then identified a
+race between confirmation and restore scheduling and rechecked the final
+shared lock order. No remaining high-priority normal-path issue was
+identified in that source review. Its scope did not include physical or
+packaged execution. [Implementation and evidence scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover).
+
 ## Todorbit engineering protocol (2026-11-29)
 
 A separate reviewer independently tested the proposed governance change from

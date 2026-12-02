@@ -1,0 +1,37 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Synthetic astronomy course",
+  "categories": [
+    {
+      "id": "study",
+      "title": "Study examples"
+    }
+  ],
+  "projects": [
+    {
+      "id": "course",
+      "title": "Introductory astronomy",
+      "categoryId": "study"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "orbits",
+      "title": "Section 1: Orbits",
+      "projectId": "course"
+    },
+    {
+      "id": "gravity",
+      "title": "Lecture: Gravity",
+      "parentId": "orbits",
+      "projectId": "course"
+    },
+    {
+      "id": "shapes",
+      "title": "Lecture: Orbit shapes",
+      "parentId": "orbits",
+      "projectId": "course"
+    }
+  ]
+}

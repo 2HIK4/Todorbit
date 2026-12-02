@@ -106,6 +106,17 @@ signature, native alignment and checksums, and emits:
 
 The preparation check also verifies the exact project third-party notice inside each package. Use a fresh candidate output directory so files from an earlier build cannot be mistaken for the current candidate.
 
+For Smart Import, `android-release.yml` accepts `-f smart_import=true` on
+`feature/todorbit-beta27-refinement` strictly for prerelease versions
+(`^\d+\.\d+\.\d+-[0-9A-Za-z]`), keeping `smart_import` disabled by default and
+leaving the Play AAB build (`-Distribution play`) disabled by default.
+Use `verify_only=true` only at or below the published version floor (`<= 53`);
+use `verify_only=false -f smart_import=true -f notes_path=docs/ANDROID_BETA_31_RELEASE_NOTES.md`
+for an above-floor Experimental Beta 31 signed candidate (`1.0.19-beta.31+54`),
+preserving the existing signer, package ID, notices, and version-floor checks.
+See the [Android handover](SMART_IMPORT_PHASE5B.md#android-remote-route) for
+hosted 16 KiB verification.
+
 ### Protected environment status (`android-signing`)
 
 The owner configured all four secrets and the certificate variable on

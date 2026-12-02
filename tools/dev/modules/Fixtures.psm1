@@ -64,4 +64,24 @@ function Invoke-GenerateFixture {
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
 
-Export-ModuleMember -Function Invoke-GenerateFixture
+function Invoke-SmartImportFixture {
+    param([string]$Case, [int]$Seed, [Nullable[int]]$Items, [switch]$Json)
+
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+    if ($Case -notmatch '^[A-Za-z0-9-]+$') { throw 'Invalid fixture case.' }
+    $arguments = @('tools/smart_import/generate.dart', $Case,
+        (Join-Path $repoRoot '.buildlog/fixtures/smart-import'), [string]$Seed)
+    if ($null -ne $Items) { $arguments += [string]$Items }
+    $result = Invoke-BoundedProcess -FilePath (Resolve-TodorbitTool 'dart') `
+        -Arguments $arguments -WorkingDirectory $repoRoot -RepoRoot $repoRoot `
+        -TimeoutSeconds 30 -InactivityTimeoutSeconds 25
+    if ($result.ExitCode -ne 0) {
+        throw "Smart Import fixture generation failed (exit $($result.ExitCode)). Log: $($result.LogFile)"
+    }
+    $fixture = $result.Output | ConvertFrom-Json
+    if ($Json) { return ($fixture | ConvertTo-Json -Depth 4) }
+    Write-Host "$($fixture.Fixture): $($fixture.ExpectedOutcome), $($fixture.Bytes) bytes, SHA-256 $($fixture.Sha256)"
+    Write-Host $fixture.Path
+}
+
+Export-ModuleMember -Function Invoke-GenerateFixture, Invoke-SmartImportFixture

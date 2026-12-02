@@ -46,6 +46,12 @@ The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities acros
 
 ---
 
+The [.todorbit v1 specification and examples](docs/import-protocol/README.md)
+document the opt-in Smart Import feature prepared for Experimental Beta 31
+(`1.0.19-beta.31+54`, SQLite schema `30`, Sync wire schema `29`). The published
+Beta 30 feature list describes the latest public prerelease until Beta 31 is
+published.
+
 ## Architecture & Engineering Principles
 
 Todorbit enforces a strict 4-tier architecture validated automatically on CI by `python tools/test_architecture_boundaries.py`:
@@ -81,7 +87,7 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 | Channel / Line | Version / Commit | SQLite / Sync | Notes |
 | --- | --- | --- | --- |
 | **Latest Public Prerelease** | [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`253f4ed`) | Schema `29` / Protocol `2` | Windows x64 installer (`setup.exe`), portable ZIP, and production-signed Android APKs (`universal`, `arm64`, `x86-64`) with desktop widget contrast/pixel-scroll fixes, embedded **Settings > Hotkeys**, and PR #3 hardening. |
-| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.30+53` line) | Schema `29` / Protocol `2` | Active Experimental release and stabilization branch (`Stable` remains separate). |
+| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.31+54` candidate) | Schema `30` / Protocol `2` (wire `29`) | Active Experimental stabilization and Beta 31 Smart Import candidate branch (`Stable` remains separate; `smartImportEnabled` is opt-in prerelease only). |
 | **Public Default (`main`)** | Older Windows source and public project pages | — | Public documentation and website updates target `main`. |
 
 - **Disclosures**: Windows binaries are unsigned (Windows 11 primary; Windows 10 limited). Google Drive OAuth branding verification and broad public compliance remain unresolved (disabled by default in source builds until OAuth parameters are supplied). Trademark review remains open ([docs/NAMING_REVIEW.md](docs/NAMING_REVIEW.md)).
@@ -106,6 +112,9 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 
 ## Building, Testing & TDAT (`.\dev`)
 
+Run live Windows contributor scenarios through `./dev app list`.
+[Isolated application automation](docs/APPLICATION_AUTOMATION.md)
+
 ### Prerequisites
 
 - **Flutter** `3.47.7` (Dart `3.13.5`) with Windows desktop enabled
@@ -128,6 +137,7 @@ powershell -ExecutionPolicy Bypass -File tools/dev/prepare-windows-plugins.ps1
 # 4. Run architecture boundary checks and documentation verification
 python tools/test_architecture_boundaries.py
 python tools/dev/check-docs.py
+python -m pip install -r tools/smart_import/requirements.txt
 python -m unittest discover -s tools -p "test_*.py"
 
 # 5. Build and run native Windows widget companion self-tests & benchmark
@@ -142,7 +152,8 @@ dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release
 .\dev runtime windows -LiveApp -BuildLiveApp
 ```
 
-Explore [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md), [Testing](docs/TESTING.md), and [Development](docs/DEVELOPMENT.md).
+Explore [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md), [Testing](docs/TESTING.md), [Smart Import verification](docs/SMART_IMPORT_VERIFICATION.md), and [Development](docs/DEVELOPMENT.md).
+For the opt-in Smart Import build, see the [hosted Android and release-gate checkpoint](docs/SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01).
 
 ---
 

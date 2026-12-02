@@ -33,6 +33,18 @@ release reason, not an ordinary UI edit. Record unexecuted Level 3 and Level 4 g
 [Deferred verification](DEFERRED_VERIFICATION.md). Diagnose a failed environment before
 retrying it; change one relevant condition or collect new diagnostic evidence.
 
+### Smart Import verification
+
+For live Windows scenario selection, failure receipts and the host self-test,
+use [TDAT application automation](APPLICATION_AUTOMATION.md). The
+`app-automation` suite validates ownership and false-positive controls.
+Windows gestures use an opted-in desktop. Hosted CI runs the host controls.
+
+Use the [Smart Import scope and evidence matrix](SMART_IMPORT_VERIFICATION.md)
+for protocol, data integrity, preview, performance, compatibility and platform
+checks. Keep native receipts separate from host passes and supplement package
+validation with release acceptance against the exact candidate.
+
 ### Signed Android update and preference verification
 
 The official API 36 16 KiB artifact gate uses the signed x64 candidate and
@@ -73,6 +85,8 @@ invariant changes. Reuse valid four-fingerprint evidence before any invocation.
 |---|---|---|
 | **Tasks & Editor** (`lib/features/workspace/`, `lib/domain/models.dart`) | `test/workspace_test.dart`, `test/task_editor_schedule_layout_test.dart` | `test/repository_test.dart`, `test/task_revision_concurrency_test.dart` |
 | **Calendar & Events** (`lib/features/calendar/`, `lib/domain/recurrence.dart`) | `test/calendar_test.dart`, `test/calendar_improvements_test.dart`, `test/calendar_card_contrast_test.dart` | `test/event_recurrence_test.dart`, `test/calendar_event_move_recurrence_test.dart`, `test/calendar_series_integrity_review_test.dart`, `test/calendar_undo_redo_test.dart` |
+| **Smart Import** (`lib/features/smart_import/`) | `smart-import` selector for real draft rendering, shared edits, and lock revocation | Verify rollback before receipt, revocation before checkpoint publication, and Phase 1 transaction/Sync boundaries when affected. Full workflow acceptance follows the [deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest). |
+| **.todorbit protocol and intake** | `test/todorbit_protocol_test.dart`, `test/smart_import_intake_test.dart` and `tools/validate_todorbit.dart` | Keep parser/schema agreement, input caps, grant lifetime, profile revocation and the [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest) in view. |
 | **Calendar presentation** (`lib/features/calendar/`, `lib/features/mobile/mobile_calendar.dart`) | `calendar-ui` selector for Windows grid, Android agenda, date-only visibility, contrast, IME and draft layout | Run the affected move, resize, recurrence and undo cases for changes inside interactive renderers. Sample physical input separately. |
 | **Focus, Habits and Goals** | `task-timers`, `habits`, `goals` by scope; `habit_goal_editor_layout_test.dart` for 320 dp and simulated IME | Check timer lifecycle and recovery if controls change. For check-in or progress actions, verify the existing recurrence, linked updates and storage path. |
 | **Settings, Sync, and remaining UI** | `settings-ui` for settings navigation, Sync feedback, Shared Files and Archive/Trash | Check repository conflict reconciliation when the count or review path changes. Native palettes and touch geometry require native builds and isolated renderer checks. |

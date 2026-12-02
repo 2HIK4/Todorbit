@@ -85,6 +85,16 @@ its original recovery path. No database replacement or live cloud acceptance is
 implied. See [Sync](GOOGLE_DRIVE_SYNC.md) and [current limits](SYNC_OPTIONAL_ENCRYPTION.md),
 including unavailable mode conversion and device acceptance still required.
 
+## Smart Import in the unreleased Experimental checkpoint
+
+An enabled build offers **Open .todorbit file**, **Resume import draft**
+and offline instructions from Workspace actions. A provider using
+`application/vnd.todorbit.import+json` can offer Todorbit for external **Open**.
+Providers using generic MIME can use the existing **Share to Todorbit**
+destination or the in-app picker. If a provider revokes access, select
+the file again. See [format and examples](import-protocol/README.md)
+and the [Android delivery scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover).
+
 ## Build and signing
 
 Keep signing keys and passwords outside Git. Debug APKs are development builds,

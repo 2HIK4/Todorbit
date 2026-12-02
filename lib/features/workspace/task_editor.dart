@@ -1,3 +1,4 @@
+import '../shared/editor_title_field.dart';
 import 'planned_session_delete.dart';
 import '../../data/alarm_device_store.dart';
 import '../shared/app_motion.dart';
@@ -1371,21 +1372,11 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                         Row(
                           children: [
                             Expanded(
-                              child: TextField(
-                                key: const ValueKey('task-title-field'),
+                              child: EditorTitleField(
+                                fieldKey: const ValueKey('task-title-field'),
                                 controller: title,
                                 autofocus: widget.task == null,
-                                minLines: 1,
-                                maxLines: 3,
-                                keyboardType: TextInputType.text,
-                                textInputAction: TextInputAction.done,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.singleLineFormatter,
-                                ],
-                                decoration: InputDecoration(
-                                  labelText: 'Title *',
-                                  errorText: titleError,
-                                ),
+                                errorText: titleError,
                               ),
                             ),
                             const SizedBox(width: AppSpacing.gap),
@@ -2020,8 +2011,9 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                           initiallyExpanded:
                               status != TaskStatus.notStarted || priority != 0,
                           title: 'Status and priority',
-                          description:
-                              widget.task == null ? 'Optional for a new task' : null,
+                          description: widget.task == null
+                              ? 'Optional for a new task'
+                              : null,
                           children: [
                             AnchoredSelectField<TaskStatus>(
                               key: ValueKey('status:$status:$recurrenceKind'),
@@ -2140,13 +2132,18 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                           SettingsSection(
                             divider: true,
                             title: 'Prerequisites',
-                            description: controller
+                            description:
+                                controller
                                     .unmetPrerequisites(widget.task!.id)
                                     .isEmpty
                                 ? 'No unmet prerequisites'
                                 : 'Blocked by ${controller.unmetPrerequisites(widget.task!.id).length} task(s)',
-                            contentPadding:
-                                const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                            contentPadding: const EdgeInsets.fromLTRB(
+                              8,
+                              0,
+                              8,
+                              16,
+                            ),
                             children: [
                               const Text(
                                 'A task can appear in any project. Sequence order is separate.',

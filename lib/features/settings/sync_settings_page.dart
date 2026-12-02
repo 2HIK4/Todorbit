@@ -299,7 +299,12 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage>
         controller.message ??
         (controller.needsRecoveryCode ? null : controller.status.notice);
     final state = busy
-        ? controller.resetStage ?? 'Synchronizing'
+        ? controller.resetStage ??
+              (controller.pairingInProgress
+                  ? 'Setting up sync'
+                  : paired && last == null
+                  ? 'Initial sync in progress'
+                  : 'Synchronizing')
         : controller.label;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -333,11 +338,23 @@ class _SyncSettingsPageState extends ConsumerState<SyncSettingsPage>
               SettingsHelperText(
                 'Pending changes: ${controller.status.pending}',
               ),
+              if (!busy &&
+                  conflicts == 0 &&
+                  (controller.status.phase == SyncPhase.disconnected
+                          ? (controller.snapshot?.waiting ?? 0)
+                          : controller.status.waiting) >
+                      0)
+                SettingsHelperText(
+                  'Waiting to apply: ${controller.status.phase == SyncPhase.disconnected ? controller.snapshot!.waiting : controller.status.waiting}',
+                ),
             ],
           ),
         ],
         const SizedBox(height: AppSpacing.content),
-        if (connected && !paired && !unlockRequired) ...[
+        if (connected &&
+            !paired &&
+            !controller.pairingInProgress &&
+            !unlockRequired) ...[
           const StatusNotice(
             title: 'Standard Sync ready',
             message: 'Google Drive is connected. Default setup uses Standard Sync (no extra password required). To use client-side encryption instead, expand Encryption options below.',

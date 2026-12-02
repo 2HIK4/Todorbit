@@ -1,5 +1,93 @@
 # Deferred Verification Backlog
 
+## Smart Import release readiness checkpoint (2026-12-02)
+
+- **Closed (live Drive Sync & mixed-version)**: Standard Sync (`sync-client-a` / `sync-client-b`, `e3aaec56-ff99-50da-8479-9ad972823330`), mixed-version Standard Sync (`sync-beta30-standard` schema 29 ↔ schema 30), Private Encrypted Sync (`private-client-a` / `private-client-b`, `628d9cb9-594e-40f6-9378-47593101b658`), and mixed-version Private Sync (`private-beta30` ↔ schema 30) all passed (`7520063`).
+- **Valid reused receipts**: Windows Profile 25/100/250 (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250`, all `PASS` on `9a18e68`; `c2c10dc` touched only Sync/AppController), Windows portable upgrade/rollback (`smart-import-windows-9b109b0caee347deb425aaa7d3fed318`), and hosted 16 KiB Android debug (`46670504148`, `46673442888` at `f732f1c`, all 13 scenarios `PASS`).
+- **Remaining owner-dependent / blocked gates**:
+  1. **Windows installer & Explorer (Sandbox)**: Needs fresh `1.0.19-beta.31+54` Release candidate payload staged under `.buildlog/sandbox-acceptance-beta31/` (replaces pre-`c2c10dc` Beta 30 payload `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/`) and interactive `WinSta0\Default` execution (`Todorbit-Acceptance.wsb`, then `Todorbit-Manual.wsb`) once host free RAM exceeds Sandbox minimum (~4 GiB).
+  2. **Physical timing & memory**: Elevated-desktop `wpr.exe -start GPU -start DesktopComposition -filemode` + `./dev app run smart-import-calendar-native -InteractiveInput` on Windows, and Android Profile on a physical device.
+  3. **Android release & OEM acceptance**: Version bump (`1.0.19-beta.31+54`) staged above `+53` floor; remaining gates are physical spare-OEM file open/share/picker/recovery, owner-authorized `android-release.yml` dispatch (with `smart_import=true`, `notes_path=docs/ANDROID_BETA_31_RELEASE_NOTES.md`; note `windows-ci.yml` must be dispatched separately with `smart_import=true` for an enabled Windows CI build) → unpublished draft release → `android-16k-runtime.yml` above-floor upgrade.
+  4. **Experimental integration & exact-candidate CI**: Owner-authorized PR integration into `feature/todorbit-beta27-refinement`, aggregate CI Gate, and final enabled + default-off candidate verification on the combined tree.
+
+## Smart Import hosted continuation and release gates (2026-12-01)
+
+| Gate | Remaining evidence or prerequisite |
+| --- | --- |
+| Android debug and OEM acceptance | Hosted 16 KiB emulator verification passed all 13 debug cases on the `f732f1c` APK pair ([46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148), [46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888)), covering cold/warm VIEW, generic Share, duplicate/recovery/tabs/replacement, activity recreation, grant revocation, interrupted lease, profile transition, delayed picker (`705`) and App Lock. Repeat file open/share/picker and recovery on a spare supported physical OEM device. |
+| Windows installer and shell | In a clean guest, open the staged automated Sandbox and collect its JSON, then open the manual Sandbox for previous-installer upgrade and Explorer delivery. |
+| Signed Android upgrade | Review enabled Experimental signing and an above-floor version, obtain separate signing authorization and deployment approval, then verify the package, signer, version, migration/backup, data retention and upgrade on exact artifacts. |
+| Live Standard and Private Drive | Authorize disposable workspaces and sign in directly on the isolated Drive-enabled candidate clients. Collect paired exchange and Private recovery evidence. |
+| Physical timing and memory | Capture native Windows drag/resize frame attribution and presentation evidence, plus Android Profile on a supported test device. Review Windows history p95 against the measured refresh budget. |
+| Experimental integration and release | Obtain integration authorization. Require an up-to-date PR, aggregate CI Gate and resolved review threads. Regenerate enabled and default-off candidate evidence on the reviewed combined tree. |
+
+[Exact owner actions and evidence](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01).
+
+## Smart Import final release preparation (2026-12-01)
+
+The corrected Windows verification-only packages and offline Sandbox stage
+are ready. The [final handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+has the exact launch and remote Android commands. Install/association/Explorer,
+higher-code signed upgrade from code 53, Android extended lifecycle and OEM
+acceptance, live Standard/Private Drive pairing and exact integrated-candidate
+gates remain outstanding. Native Windows drag/resize frame attribution and
+Android Profile remain separate from the isolated Windows Flutter Driver
+measurements and the Windows Release gesture receipts.
+
+## TDAT application automation follow-up (2026-12-01)
+
+The isolated Windows portable cases can run directly on the laptop. Keep
+exact integrated-candidate reruns, other DPI/window sizes, Android native
+identifier mapping, Profile UI/raster and memory traces, installer/Explorer
+in a clean guest, Android 16 KiB plus signed upgrade, physical OEM acceptance
+and authorized Drive pairing open. Windows MSAA reports a stale timed-card
+scroll offset on this artifact. The registered Calendar scenario verifies
+its measured viewport and exact resulting draft times.
+[Scenario and trust boundary](APPLICATION_AUTOMATION.md)
+[Owner-dependent platform prerequisites](SMART_IMPORT_PHASE5B.md)
+
+## Smart Import Phase 5B release gates (2026-11-30)
+
+The [Phase 5B handover](SMART_IMPORT_PHASE5B.md) closes staged Windows portable
+consent, upgrade, restored-copy rollback and prior main binary protection.
+Installed upgrade, Explorer and uninstall, Android 16 KiB and signed
+upgrade, paired Standard/Private Sync, the remaining native gesture and
+interruption cases, and native frame traces remain pre-publication gates.
+Regenerate affected evidence against the integrated candidate.
+
+## Smart Import Phase 4 handover (2026-11-30)
+
+The [coverage matrix](SMART_IMPORT_VERIFICATION.md#reuse-and-coverage-matrix)
+tracks the automated scopes and remaining harness work. Native argv/provider
+execution, physical interactions, installer and signed candidate upgrade,
+Profile UI traces and real paired Sync remained outstanding at Phase 4. Its
+compact capture recorded the search-label defect corrected in Phase 5.
+
+## Smart Import Phase 3 acceptance (2026-11-30)
+
+The [Phase 3 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest)
+defines the permanent TDAT extension for protocol, draft safety, Windows
+and Android delivery, UX, performance and packaged compatibility. Retain
+Phase 1 and Phase 2 coverage below. Physical devices, native input,
+installed association, migration and paired Sync require separate
+acceptance before publication.
+
+## Smart Import Phase 2 acceptance (2026-11-30)
+
+The [Phase 2 manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest)
+defines future workflow, accessibility, platform, privacy, large-import,
+performance and regression checks. Execute after file intake and TDAT
+scenario support land. The Phase 1 checks below also remain open.
+
+## Smart Import deferred verification (2026-11-29)
+
+Phase 1 implements the unreleased engine, private draft, local receipt and
+storage migration. [Phase 1 acceptance cases](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-deferred-verification-manifest)
+own the fixtures and independent acceptance criteria for comprehensive TDAT.
+Packaged compatibility, physical recovery, performance and real paired Sync
+remain open. Platform ingress, interactive preview and the public format
+will add their own required checks when implemented.
+
 ## Android signing workflow follow-up (2026-11-29)
 
 The [protected signing audit](ANDROID_SIGNING_VERIFICATION_2026_11_29.md)

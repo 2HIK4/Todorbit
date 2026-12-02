@@ -1,5 +1,16 @@
 # Todorbit Design System
 
+External file intake belongs in the existing workspace actions. Offer
+draft recovery and actionable errors without exposing source paths or
+payloads. Keep instructions available offline.
+[Smart Import intake](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
+**Draft previews.** Keep view context across List and Calendar. Distinguish
+proposed and existing rows with spoken and visible labels. Use standard
+editor fields with a draft-specific save command and keep existing
+commitments readable with muted semantic surfaces. See the
+[Smart Import preview decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-preview-design-decision).
+
 ## The Today workspace
 
 Todorbit uses neutral surfaces and a restrained teal accent. The date anchors
@@ -118,6 +129,9 @@ Todorbit retains its own schedule, timer and navigation contracts.
   actions menu when the compact Calendar header needs the space. Keep
   filtered state named and clearable, with 48 dp action targets.
   Verify the final agenda row and all actions above the navigation bar.
+- In a titled compact sheet, let the title name the scope and keep the
+  search field label short. Verify label fit and search behavior at 320 dp,
+  150% text and with a keyboard inset.
 - Use the shared modal shell, date/time buttons, disclosure sections and
   action bar for events. Keep editable titles wrapped with a single-line
   value. Keep Close and Save reachable with an IME. The Windows side panel
@@ -217,6 +231,12 @@ Flutter contributors should use the existing color, spacing and component
 contracts before extending them. Keep file formats and storage keys compatible.
 
 ## Rollout and checks
+
+Use a stable, non-personal identifier for important repeated controls.
+Retain visible and screen-reader labels. Flutter widget keys serve widget
+tests. Use `Semantics.identifier` where a native semantic node is appropriate,
+and verify the identity and action in the target platform tree before relying
+on it. [Application automation](APPLICATION_AUTOMATION.md)
 
 Protect editor drafts on navigation, keep planned dates and deadlines separate,
 and let existing controllers own persistence and scheduling. Inspect real

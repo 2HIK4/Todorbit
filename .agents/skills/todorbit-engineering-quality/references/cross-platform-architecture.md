@@ -1,5 +1,11 @@
 # Cross-Platform Architecture: Windows & Android
 
+External file intake must cap the stream before parsing, bind delayed
+results to the same profile and unlock session, and route accepted
+documents through the feature's existing preview and transaction.
+Keep grants transient and test cold and warm delivery separately.
+See the [Smart Import delivery decision](../../../../docs/proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
 Todorbit is a unified local-first Flutter application targeting Windows 10/11 and Android (API 26+). This reference defines subsystem boundaries, platform-specific adapters, and the desktop vs mobile navigation architecture.
 
 ---
@@ -77,6 +83,7 @@ Android functionality resides under `lib/platform/android/` (Dart) and `android/
    - If Flutter engine is warm, notifies `MainActivity` via MethodChannel `sharedInboxUpdated` to update UI immediately.
 
 ### Android Native Rules:
+- **Activity-Result & Permission Request Codes**: Keep every `startActivityForResult`, `startIntentSenderForResult`, and `requestPermissions` request code unique across `src/main` and all flavor source sets (`src/github`, `src/play`) when routing through `MainActivity.onActivityResult` / `onRequestPermissionsResult`. Currently reserved codes: `700` (`POST_NOTIFICATIONS`), `701` (`importDocument`/`exportDocument`), `702` (`googleAuthorize`), `703` (`AndroidUpdater` install), `704` (`AndroidUpdater` unknown-apps permission), and `705` (`SMART_IMPORT_PICKER`). Verify uniqueness via `test/smart_import_platform_test.dart` and `tools/test_smart_import_runtime.py` whenever adding a new Android activity-result or permission caller, and bind delayed `onActivityResult` callbacks to the initiating profile identity so an in-flight picker cannot cross a profile replacement.
 - **16 KiB Page Size Compatibility**: Android native shared libraries (.so) in arm64-v8a and x86_64 must be 16 KiB page-aligned. Verify with `python tools/verify-android-artifact.py`.
 - **Target API 36 / Minimum API 26**: Respect runtime permissions (e.g. `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`).
 - **Battery & Doze**: Do not spawn persistent foreground services. Use serialized work jobs and alarm intent receivers.

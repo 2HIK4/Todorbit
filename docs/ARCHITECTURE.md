@@ -105,6 +105,14 @@ Todorbit enforces strict separation of concerns across four primary software lay
   - `LifeRepository.addTaskWithComposition`: atomically creates task rows, initial checklists, child tasks, and resources.
   - `LifeRepository.addRecurringTaskWithComposition`: atomically binds recurring rules, progressive plans, checklist groups, and attachments.
   - `LifeRepository.addGoalWithComposition`: atomically saves goals and binds entity links.
+  - `LifeRepository.commitConfirmedImport`: revalidates the reviewed create-only
+    plan under the writer transaction, writes normal planner and capture rows,
+    and commits a device-local retry receipt. The [Smart Import coordinator](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover)
+    owns isolated draft edits and post-commit refresh. The [preview route](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover)
+    attaches both panes to that coordinator and supplies foreground access to
+    draft checkpoint writes and the confirmed transaction. The [v1 intake boundary](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover)
+    normalizes bounded files offline and binds delivery to the active,
+    unlocked profile before opening the preview.
 - `LifeRepository.db` is strictly marked `@visibleForTesting`.
 - Database closing for updater execution is encapsulated behind `LifeRepository.close()` and `AppController.closeDatabase()`.
 
@@ -125,6 +133,10 @@ Todorbit enforces strict separation of concerns across four primary software lay
 ---
 
 ## Subsystem Catalog
+
+Developer runtime automation lives in TDAT outside the app. It drives a trusted
+isolated artifact through OS accessibility or explicit foreground input, and
+reads synthetic profile evidence directly. [Application automation](APPLICATION_AUTOMATION.md)
 
 | Subsystem / purpose | Main implementation and dependencies | Tests / constraints |
 | --- | --- | --- |

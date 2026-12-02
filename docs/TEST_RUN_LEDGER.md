@@ -1,5 +1,348 @@
 # Persistent test run ledger
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge release-readiness verification (2026-12-02)
+
+- **PASS, pre-merge verification on `codex/smart-import-phase-zero` (`1.0.19-beta.31+54` candidate tree)**:
+  - **Static analysis & analyzers**: `flutter analyze --no-pub` (`No issues found! (ran in 70.6s)`); `dotnet build experiments/widget-shell-probe/widget-shell-probe.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest` (`0 Warning(s), 0 Error(s)`); isolated `TodorbitWidget.exe --self-test` exit `0` (`FileVersion=1.0.19.54`, `ProductVersion=1.0.19-beta.31+54`); `:app:testGithubDebugUnitTest --no-daemon --max-workers=2` (`BUILD SUCCESSFUL in 3m 39s`).
+  - **Python tooling, workflow, governance & security suites**:
+    - `test_prepare_android_release.py`: `Ran 23 tests` (`OK (skipped=1)` — `test_cleanup_runs_the_workflow_script_with_disposable_files` skipped without `pwsh`; `test_smart_import_opt_in_is_guarded_before_signing` ran via Windows PowerShell verifying Experimental + prerelease accept and non-Experimental / non-prerelease failures).
+    - `test_registry_sync.py` (`4`), `test_public_readiness_hygiene.py` (`6`), `test_architecture_boundaries.py` (`39`), `test_windows_sandbox_prepare.py` (`10`), `test_smart_import_runtime.py` (`20`), `.buildlog/smart-import-schema-venv/Scripts/python.exe` `test_smart_import_schema.py` (`3`): all **PASS**.
+    - `python tools/check_security_hygiene.py`: **PASS**; `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\dev.ps1 verify governance`: **PASS** (`check-docs.py` `0` errors, `tools.test_dev_governance` `13` tests `OK`, `git diff --check HEAD` exit `0`). (`test_ci_workflows.py` earlier `4` passed, `2` bash-skipped; `check_dependency_vulnerabilities.py` earlier `0` vulnerabilities across `128` online + `2` local packages on `79818c5`.)
+  - **Affected Dart suites (`flutter test --no-pub --concurrency=1`)**:
+    - Batch A (`test/smart_import_migration_test.dart`, `test/migration_gate_test.dart`, `test/database_initialization_test.dart`, `test/smart_import_safety_test.dart`, `test/smart_import_platform_test.dart`, `test/smart_import_intake_test.dart`, `test/smart_import_preview_test.dart`, `test/todorbit_protocol_test.dart`): **PASS (`51` passed)**.
+    - Batch B (`test/repository_test.dart`, `test/backup_service_test.dart`, `test/sync_apply_repository_test.dart`, `test/cloud/sync_engine_test.dart`, `test/sync_controller_test.dart`, `test/appearance_preference_store_test.dart`): **PASS (`87` passed)**.
+  - **Evidence reuse & invalidation decisions**:
+    - **Reused (valid)**: Hosted 16 KiB Android debug (`46670504148`, `46673442888` at `f732f1c`, `13/13` scenarios — Android Kotlin/manifest/intake code unchanged since `f732f1c`); live Drive Sync & mixed-version runs (`c35cb86`, `4e215f2`, `7520063` on `Release-sync-fixed` with `c2c10dc`); Windows Profile 25/100/250 UI benchmarks (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250` on `9a18e68` — `c2c10dc` + Beta 31 bump touched Sync/AppController/version/workflows/docs only, though mandatory elevated WPR + physical Android Profile + final integrated-candidate checks remain open).
+    - **Invalidated (must regenerate on integrated `1.0.19-beta.31+54` commit)**: `.buildlog/phase-final-windows/` (`9a18e68`, `1.0.19-beta.30+53`) and `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/` (predate `c2c10dc` Sync fixes and Beta 31 bump).
+
+## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
+
+- **PASS, live Private Encrypted Sync & bidirectional mixed-version Private Sync (`private-client-a`, `private-client-b` schema 30 ↔ `private-beta30` schema 29, workspace `628d9cb9-594e-40f6-9378-47593101b658`, separate disposable account `02188732760954166424`)**:
+  - **Auth & key persistence across restart**: Resumed all 3 closed Private profiles; all authenticated and decrypted (`Sync · Up to date` / `Changes pending`) without re-entering credentials or recovery material.
+  - **Zero planner mutations before Apply**: Delivering `course.todorbit` to `private-client-a` wrote `draft-1.json` (`sequence = 1`, `digestValid = true`) locally while all 9 planner tables and `smart_import_receipts` remained `0`.
+  - **Encrypted cloud payloads**: Verified `sync_batches.payload` on `private-client-a` uses `todorbit-sync:1:aes256gcm` (`['ciphertext', 'format', 'nonce', 'tag']`, `hasPlaintextTitles = False`).
+  - **Atomic Apply + 3-way convergence (`course.todorbit`, `mixed.todorbit`, `dependencies.todorbit`)**: All 3 peers converged with zero row differences across `categories` (`2`), `projects` (`2`), `tasks` (`21`), `task_parent_links` (`15`), `task_dependencies` (`4`), `task_checklist_groups` (`2`), `task_checklist` (`2`), `fixed_events` (`1`), and `work_sessions` (`2`).
+  - **Duplicate protection & local-only receipts**: Re-delivering `course.todorbit` to `private-client-a` flagged duplicate category/task titles with zero duplicate mutations; `smart_import_receipts` remained `3` on `private-client-a`, `0` on `private-client-b`, and absent on schema-29 `private-beta30`.
+  - **Bidirectional old-to-current & workspace preservation**: Completing `Review the drawings` (`4d405e86-a0cc-40de-9adb-b36f96571760`, `completed_at = 2026-12-02T14:32:16.874054Z`) on `private-beta30` synced across all 3 peers after restart with identical domain fields and zero duplicates; Standard Sync workspace `e3aaec56-ff99-50da-8479-9ad972823330` (`sync-client-a`, `21` tasks, `3` receipts) remained untouched.
+
+## Mixed-version Standard Sync verification (2026-12-02)
+
+- **PASS, bidirectional mixed-version Standard Sync (`sync-beta30-standard` schema 29 ↔ `sync-client-a` & `sync-client-b` schema 30, workspace `e3aaec56-ff99-50da-8479-9ad972823330`)**:
+  - **Current-to-old**: `sync-beta30-standard` (`previous-beta30/Todorbit/Todorbit.exe`, `mainSha256: C9AD80EE14A33D36E62FD7E6CF3A2AFC77B2C685532FFF2073F91FD176855A22`, `TodorbitWidget.exe --self-test` exit `0`) synced all Smart Import entities with zero row differences across `categories` (`2`), `projects` (`2`), `tasks` (`21`), `task_parent_links` (`15`), `task_dependencies` (`4`), `task_checklist_groups` (`2`), `task_checklist` (`2`), `fixed_events` (`1`), and `work_sessions` (`2`), while `smart_import_receipts` remained absent on schema 29 (`3` on `sync-client-a`, `0` on `sync-client-b`).
+  - **Old-to-current + restart recovery**: Resumed `sync-beta30-standard`, completed `Review the drawings` (`a5e1a282-232d-4882-bbf0-d3e7680958c9`, `completed_at = 2026-12-02T14:17:46.059795Z`) via scoped MSAA `Task actions` → `Complete`, synced to `sync-client-a` and `sync-client-b`, and restarted `sync-beta30-standard`. All 3 peers converged with `status = 'completed'`, identical `completed_at`, and zero duplicate records (`tasks = 21`).
+  - **Coexistence check (`SyncGeneration`)**: `lib/data/cloud/sync_generation.dart` enforces one active workspace tip per Google account (`tips.length > 1` raises `Concurrent sync replacements` conflict). A separate disposable Google account is required for Private Sync so `e3aaec56-ff99-50da-8479-9ad972823330` is preserved.
+
+## Live Standard Sync Smart Import verification (2026-12-02)
+
+- **PASS, live Standard Sync Smart Import verification on persistent `sync-client-a` & `sync-client-b` (`workspace_id = e3aaec56-ff99-50da-8479-9ad972823330`, `Release-sync-fixed`)**:
+  - **Auth survival across close/resume**: Resumed both clients via `./dev app session-resume` (`sync-client-a`, `sync-client-b`); both authenticated with Drive (`last_sync_at` updated `13:55:42Z` → `13:56:24Z`/`13:56:30Z`, `Up to date` in MSAA UI) with zero errors.
+  - **Zero Sync mutations before Apply**: Delivering `course.todorbit` wrote `draft-1.json` (`sequence = 1`, `digestValid = true`) locally while all planner & sync tables remained `0`.
+  - **Atomic Apply + cross-client convergence (`course.todorbit`, `mixed.todorbit`, `dependencies.todorbit`)**: After applying all three fixtures on `sync-client-a` and restarting `sync-client-b`, both converged to identical schema-30 counts (`categories = 2`, `projects = 2`, `tasks = 21`, `fixed_events = 1`, `work_sessions = 2`, `task_parent_links = 15`, `task_checklist_groups = 2`, `task_checklist = 2`, `task_dependencies = 4`, `sync_journal = 51`, `sync_entity_heads = 51`, `sync_remote_objects = 3`).
+  - **Duplicate/replay protection**: Re-delivering `course.todorbit` to `sync-client-a` flagged duplicate category/task titles in UI (`"Choose an existing destination or change the proposed name."`, `"An existing task has the same title."`) with zero duplicate SQLite/journal mutations.
+  - **Local-only receipts & unrelated record preservation**: `smart_import_receipts` remained `3` on `sync-client-a` and `0` on `sync-client-b`; `course.todorbit` records remained intact after applying `mixed.todorbit` and `dependencies.todorbit`.
+  - **Pending owner-authorized live gates**: Live Drive Private Sync (requires owner-held encryption recovery material) and live Drive mixed-version `previous-beta30` peer sign-in on `WinSta0\Default`.
+
+## TDAT persistent session lifecycle & isolated-launcher hardening (2026-12-02)
+
+- **PASS, `tools/isolated-launcher` persistent lifecycle, TDAT session management, and `sync-client-a`/`sync-client-b` verification**:
+  - `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`: **PASS (`0` warnings, `0` errors)**.
+  - `python -m unittest discover -s tools -p test_app_automation.py`: **PASS (`19` tests passed)**, including persistent root non-`%TEMP%` isolation, production-path rejection, `.buildlog` binary validation, and temporary-vs-persistent cleanup separation.
+  - `python -m unittest discover -s tools -p test_smart_import_runtime.py`: **PASS (`20` tests passed in `15.005s`)**, including `test_isolated_launcher_persistent_lifecycle_and_protections` (bounded create/launch, duplicate-instance rejection, active cleanup refusal, close & persistence, resume with same executable, wrong-executable rejection, production-profile rejection, missing `launcher-owner.txt` rejection, incomplete profile diagnostic, and controlled stopped cleanup).
+  - Validated `.buildlog/smart-import-live-sync/Release-sync-fixed/Todorbit.exe` provenance (`mainSha256` & `aotSha256` match `todorbit-build.json`, `googleDriveEnabled: true`, `smartImportEnabled: true`, `privateDriveTest: false`, `TodorbitWidget.exe --self-test` exit `0`).
+  - Created and verified two clean persistent schema-30 isolated profiles (`sync-client-a`, `sync-client-b`) under `%LOCALAPPDATA%\TodorbitDev\TDAT\profiles`, proving launch -> close -> resume -> close and `tasks = 0`, `sync_journal = 0`, `fixed_events = 0`, `smart_import_receipts = 0` via `./dev app session-show`.
+
+## Sync starvation, pairing state & fresh-profile preference verification (2026-12-01)
+
+- **PASS, Sync starvation, stale pairing UI, and fresh-profile preference fixes**:
+  - `dart.bat format --output=none --set-exit-if-changed` on all 11 touched Dart files: PASS (`0` changed).
+  - `flutter.bat analyze --no-pub`: PASS (`No issues found!`).
+  - `flutter.bat test --no-pub --concurrency=1` across 20+ Sync, schema, controller, UI, and Smart Import suites (`test/sync_journal_test.dart`, `test/sync_exchange_schema_test.dart`, `test/sync_visibility_schema_test.dart`, `test/sync_exchange_repository_test.dart`, `test/sync_incoming_repository_test.dart`, `test/sync_crash_recovery_test.dart`, `test/sync_lease_repository_test.dart`, `test/sync_apply_repository_test.dart`, `test/sync_apply_crash_recovery_test.dart`, `test/domain/sync`, `test/cloud/`, `test/sync_restore_repository_test.dart`, `test/sync_device_schema_test.dart`, `test/sync_conflicts_dialog_test.dart`, `test/sync_controller_test.dart`, `test/smart_sync_controller_test.dart`, `test/appearance_preference_store_test.dart`, `test/theme_customization_test.dart`, `test/sync_status_button_test.dart`, `test/uiux03_sync_test.dart`, `test/smart_import_intake_test.dart`, `test/smart_import_platform_test.dart`): **PASS (`278` tests passed)**.
+  - Rebuilt Drive+SmartImport Release bundle (`powershell.exe -NoProfile -NonInteractive -File tools/build-windows-release.ps1 -SmartImport`), staged at `.buildlog/smart-import-live-sync/Release-sync-fixed` (`mainSha256: BDE0ED9949D3363FA7C18EA3E4D6CD4CDC4DC27F31EC914EB57E6595B484C69B`, `aotSha256: 14A0AE95DF29FA412470AD64DA72BB6891684AB3A5F83038CC001CFFA5E36642`, `googleDriveEnabled: true`, `smartImportEnabled: true`, `privateDriveTest: false`), verified via `Assert-GoogleDriveReleaseBundle`, `TodorbitWidget.exe --self-test` (exit `0`), and `python -m unittest tools/test_smart_import_runtime.py` (`19` tests passed).
+  - Created and verified two fresh unpaired schema-30 isolated profiles (`client-a-clean`, `client-b-clean`) with `TodorbitIsolatedLauncher.exe` (including `--resume`), confirming `tasks = 0`, `sync_journal = 0`, and `portable_preferences = []` via `check-sync-peers.py` while leaving Nov 6–7 profiles untouched.
+
+## TDAT isolated launcher non-blocking readiness (2026-12-01)
+
+- **PASS, `tools/isolated-launcher` pipe-inheritance fix and regression coverage**.
+  Replaced `Process.Start` handle inheritance in `tools/isolated-launcher/Program.cs`
+  with Win32 `CreateProcessW` (`bInheritHandles = false`, `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT`),
+  bounded `WaitForInputIdle(5000)` + `HasExited` startup liveness check, and JSON receipt output.
+  - `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`:
+    0 warnings, 0 errors.
+  - `python -m unittest discover -s tools -p test_smart_import_runtime.py`:
+    19 tests passed in 6.920s (includes `test_isolated_launcher_detaches_child_stdio_and_checks_startup_liveness`
+    and `test_isolated_launcher_returns_promptly_while_todorbit_stays_running` with strict 30s timeout).
+  - `python -m unittest discover -s tools -p test_workspace_paths.py`: 2 tests passed in 3.556s.
+  - `powershell.exe -NoProfile -NonInteractive -File tools/dev/verify.ps1 -Mode Governance`:
+    PASS (`check-docs.py` 0 errors, `tools.test_dev_governance` OK, `git diff --check HEAD` OK).
+
+## Smart Import hosted Android (2026-12-01)
+
+- **PASS (all 13 scenarios), hosted runtime at `f732f1c` reusing `46670504148` APKs**.
+  Candidate SHA-256 `a5af7f7c4e1f5118bbc5d04b545a372edc81d4dc149209db37137a2518d8e929`,
+  Test APK SHA-256 `6658bf57b1a377994d83d0d7b7c3516ed0cf18960555018461969a324dcbc35c`,
+  confirmed `PAGE_SIZE=16384` and `Cleanup=PASS`.
+  - [Run 46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148)
+    (`native`: `activity-recreation`, `grant-revocation`, `interrupted-lease`,
+    `profile-transition`, `delayed-picker`, `app-lock`) — all 6 **PASS**.
+    `app-lock` verified held lease observation (`content://io.tdat.fixtures.todorbit/locked`)
+    while locked, provider data open while locked, and Dart lease acknowledgement/clearing
+    while `Todorbit is locked` stayed visible with preserved draft and zero planner/journal/receipt rows.
+    `profile-transition` cloned `Life Manager/life_manager.sqlite`, launched picker under
+    `TodoPilot`, switched `legacy-profile.json` across `Activity.recreate()`, verified
+    `Life Manager` DB open, returned the delayed picker result, and proved zero `draft-*`
+    files and zero SQLite writes in `Life Manager` while `TodoPilot` preserved its original draft.
+    [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46670504148/artifacts/15502155418),
+    receipt `.buildlog/hosted-smart-import/46670504148/runtime.json`.
+  - [Run 46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888)
+    (`all`: all 13 scenarios reusing `46670504148` APKs) — all 13 **PASS**.
+    [Artifact](https://github.com/2HIK4/Todorbit/actions/runs/46673442888/artifacts/15502602714),
+    receipt `.buildlog/hosted-smart-import/46673442888/runtime.json`.
+- **PASS, local verification closure checks at `f732f1c`**.
+  `smart-import-runtime-self` (17 runtime tests including Android request-code uniqueness
+  and workflow/harness alignment, 9 Sandbox prepare tests, `git diff --check`),
+  `smart-import-android` (6 platform tests including request-code `700`–`705` separation,
+  2 intake tests including `SmartImportHost` profile replacement isolation),
+  `smart-import-ui` (preview wide/compact + intake tests), `Governance`
+  (`check-docs.py` 0 errors, 13 `test_dev_governance` tests),
+  `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`
+  (0 warnings, 0 errors), and `.\gradlew.bat :app:testGithubDebugUnitTest` (JDK 21, `BUILD SUCCESSFUL`).
+- **PARTIAL/FAIL intermediate diagnostic runs**:
+  - [46659561256](https://github.com/2HIK4/Todorbit/actions/runs/46659561256) (`82b0cfe`):
+    `delayed-picker` **PASS** after changing `SMART_IMPORT_PICKER` to `705`; `app-lock` **FAIL**
+    on emulator IME PIN entry (`Incorrect PIN.`, `12 characters remaining`).
+  - [46667937017](https://github.com/2HIK4/Todorbit/actions/runs/46667937017) (`1797c55`):
+    `activity-recreation`, `grant-revocation`, `interrupted-lease`, `delayed-picker`, and
+    `app-lock` **PASS**; `profile-transition` **FAIL** at setup because `cloneLegacyProfile()`
+    opened `TodoPilot/life_manager.sqlite` without `ENABLE_WRITE_AHEAD_LOGGING`.
+    Receipt `.buildlog/hosted-smart-import/46667937017/runtime.json`.
+- **PASS, host tooling**. TDAT ran 14 runtime and 9 Sandbox preparation
+  tests, plus the diff check. Receipt
+  `.buildlog/verify/20261201-150238-6313/result.json`. Governance and its
+  documentation checks passed in
+  `.buildlog/verify/20261201-145631-0196/result.json`. The standalone Java
+  fixture compiled locally against the Android 36 SDK.
+- **FAIL, hosted runtime at `4f34635` using APK source `a8fc6ae`**.
+  All seven scenarios recorded an initial preview failure on the actual
+  16,384-byte emulator. The fixture process died before delivery because
+  its standalone APK lacked Kotlin runtime classes. Native postconditions
+  beyond the first preview did not execute. Cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46638991831/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46638991831/artifacts/15484720959).
+- **PARTIAL, hosted runtime at `9ba0925`**. Generic MIME Share, forced
+  process recovery and List/Calendar selection passed. The reported repeat
+  VIEW result needed independent proof of the second dispatch. Shell wait
+  rejected cold and warm startup before the first frame. The original
+  replacement case could not exercise the retained-draft prompt. Cleanup
+  passed. Receipt `.buildlog/hosted-smart-import/46640257263/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46640257263/artifacts/15484483898).
+- **PASS for six cases, hosted runtime at `0b600dd` using APK source
+  `9ba0925`**. Cold/warm vendor VIEW, generic MIME Share, repeat VIEW,
+  process recovery and List/Calendar selection passed. Device page size
+  was 16,384. Two Android dispatch records corroborated repeated VIEW and
+  process recovery. Warm and repeat VIEW kept the same PID. Recovery used a
+  new PID with the exact draft checkpoint. Replacement reached both
+  confirmation controls and failed an inaccessible heading assertion.
+  Cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46642159408/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46642159408/artifacts/15486134084).
+- **PASS, focused replacement at `8816618` using the identical APKs**.
+  Recorded both Android dispatches, the two visible confirmation controls
+  and exact preserved draft ID, revision, sequence and digest. Page size
+  was 16,384 and cleanup passed. Receipt
+  `.buildlog/hosted-smart-import/46643222575/runtime.json`.
+  [Run and packaged evidence](https://github.com/2HIK4/Todorbit/actions/runs/46643222575/artifacts/15487620002).
+
+## Smart Import final verification (2026-12-01)
+
+- **PASS, Windows Profile**. All three seed-42 fixtures passed the warm
+  activation, preview, scroll, search, Calendar navigation, history and
+  Apply journey. Raw traces and build/fixture hashes live under
+  `.buildlog/refinement/smart-import-profile-v3-{25,100,250}`.
+  Independent read-only SQLite receipt
+  `.buildlog/refinement/smart-import-final-persisted.json`.
+  Earlier driver attempts exposed the need for scoped preview tab selectors
+  and an explicit saved-state wait before review. The full results and
+  capacity recommendation are in the [handover](SMART_IMPORT_PHASE5B.md#windows-profile-results).
+- **PASS, verification-only Windows packaging and offline Sandbox preparation**.
+  Verified refreshed package hashes and compared the zipped EXE and AOT to
+  the corrected Release bundle. Manifests
+  `.buildlog/phase-final-windows/windows-artifacts.json` and
+  `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/payload/packages.json`.
+  Registered installer and Explorer verification remain open.
+- **PASS, corrected Release portable upgrade and rollback**. TDAT used the
+  corrected opt-in binary and the published prior ZIP, verified consent,
+  schema 30, data and backup preservation, and prior main/companion behavior.
+  Receipt `.buildlog/verify/smart-import-windows-5169a2859c754e8d9a54775f733ddcfd/result.json`.
+  Earlier runs exposed a companion teardown race and an unnecessary second
+  directory swap. The migration harness now reuses TDAT Job ownership and
+  launches the prior binary from its existing scratch copy for rollback.
+- **PASS, Android workflow local validation**. The Android signing suite
+  and Governance wrote `.buildlog/verify/20261201-082429-8208/result.json`
+  and `.buildlog/verify/20261201-082435-8163/result.json`. Actionlint
+  validated both modified workflows. Hosted dispatch and protected signing
+  remain pending authorization. Local ADB listed no device.
+
+## TDAT application automation (2026-12-01)
+
+| Scope | Outcome and identity |
+| --- | --- |
+| Tooling | **PASS**, 15 app automation and six native-reader tests. Exercise missing, ambiguous and truncated selectors, wrong result, stale bundle, wrong HWND/lost-focus and held-button release, profile binding, Job child cleanup, and unsafe cleanup. Receipt `.buildlog/verify/20261201-012158-5347/result.json`. |
+| Production preview regression | **PASS**, two preview variants and one intake test with formatting and analysis. The active gesture test failed before the focus fix. Receipt `.buildlog/verify/20261130-210228-2282/result.json`. |
+| Windows runtime | **PASS**, rebuilt Release Windows portable `1.0.19-beta.30+53` with Smart Import enabled, Drive disabled, 1264 × 681 client at 96 DPI. EXE `bde0ed99…`, AOT `6cc0742e…`, companion `eff8f1de…`. Original Phase 5 portable visibly proposed a Week move and committed after Escape (`.buildlog/app/run-3w2qbbic/result.json`). The fixed artifact preserved the active cancellation, moved Day and Week, resized Week end, dropped in Month, undid/redid, carried the draft through List and restart, and preserved the SQLite snapshot including zero tasks/events/sessions/journal/receipts (`.buildlog/app/run-61b66gty/result.json` and `.buildlog/app/run-hdo93u6g/result.json`). A batch failure exposed an unlabelled MSAA tree after returning to List. TDAT now rejects unlabelled trees for absence checks. Both providers could temporarily lose this view after programmatic navigation. A foreground click on the observed List control preserved the accessible List row and the durable draft in the final run. |
+| Main workspace | **PASS**, generic workspace smoke without an import fixture, schema 30 and empty planner, actual native tree and client capture. `.buildlog/app/run-hgk3xuev/result.json`. |
+| Windows native text | **PASS**, selected the search field, typed synthetic query, asserted the expected row disappeared and restored it with Ctrl+A and Backspace. The draft was unchanged. `.buildlog/app/run-zk4og240/result.json`. |
+| Course readiness | **PASS**, seed 42 staged 25/100/250-item files, exact durable row counts, visible List/Calendar transitions and zero pre-Apply writes. `.buildlog/app/run-tn9ygor_/result.json`, `.buildlog/app/run-fsh_1vu0/result.json`, `.buildlog/app/run-e1febvdm/result.json`. Start-to-window-and-profile took 3974/3699/3819 ms in these single samples. Profile frame/heap and native Apply timing were **NOT RUN**. |
+| Backend and selectors | **PASS**, WinApp v0.8.0 found 23 elements and invoked Calendar using the owned Flutter child. The added Flutter semantics IDs resolved in widget tests, with Windows AutomationId **unsupported on the tested bundle** and Android mapping **NOT RUN**. `.buildlog/app-backend-poc/`. |
+| Additional verification | **PASS**, Governance (`.buildlog/verify/20261201-012202-8241/result.json`), 22 TDAT self-tests, 16 registry/CI/invocation checks, security hygiene, opt-in Windows Release build, isolated Flutter debug hot reload and legacy TDAT portable restart (`.buildlog/verify/smart-import-windows-a5383d5ecc3a4b05adffa718025f8439/result.json`). Gemini CLI discovered the canonical project skill. |
+| Android and installer | Android parser **PASS** on host samples. ADB device list empty. Native URI/upgrade, physical acceptance, guest installer and Drive pairing remain **BLOCKED** on their scoped prerequisites. |
+
+An independent read-only review found bounded-capture, user-registry scope,
+slot-reader and assertion issues. The driver now bounds capture and records
+the registry trust boundary, validates nested durable fields and parity, and
+uses exact baseline comparisons. Windows activation can be declined. A
+separate foreground probe recorded that failure and sent no native input.
+
+## Smart Import Phase 5B (2026-11-30)
+
+| Scope | Result and evidence |
+| --- | --- |
+| Published to candidate portable | PASS. Actual consent, schema 29→30, retained graph and Sync metadata, receipt index, compatible snapshot, prior binary refusal and restored-copy startup. The companion command also proved positive writes on supported schemas and byte preservation on refusal. Receipt `.buildlog/verify/smart-import-windows-9b109b0caee347deb425aaa7d3fed318/result.json`. |
+| Windows native pointer | PARTIAL. Staged enabled Release portable, Week end resize, Month date drop and Undo/Redo through SendInput. Verified durable draft checksums and zero pre-Apply writes. Timed move inconclusive, active cancellation and frame timing open. Receipt `.buildlog/phase5b-calendar-skashlkp/result.json`. |
+| TDAT and governance | PASS. Runtime self (14 tests), `.buildlog/verify/20261130-200823-1733/result.json`. Governance (13 tests and documentation checks), `.buildlog/verify/20261130-200647-8654/result.json`. Registry validated at 249 registered tests. |
+| Package preparation | PASS, offline Sandbox stage and both debug APK SHA-256 checks. Guest and Android runtime remain blocked. The [handover](SMART_IMPORT_PHASE5B.md) owns the staged paths, owner procedures and open release gates. |
+
+## Smart Import Phase 5 (2026-11-30)
+
+Started from `080c6ff` in the isolated Smart Import worktree. Windows host
+used Flutter 3.47.7 and Dart 3.13.5. The artifact source checkpoint is
+`b28e2c67c0e9b5368a3658ae590e9a657fe80cae`. All profiles and imports
+were synthetic.
+
+| Scope | Result and evidence |
+| --- | --- |
+| Protocol and resource caps | Production decoder (5) and corpus (52) passed in `.buildlog/verify/20261130-150457-7569/`. The overall run stopped later at the intake harness, whose corrected result is recorded separately. |
+| Public schema | Three independent schema checks passed. Receipt `.buildlog/verify/20261130-150516-8603/result.json`. |
+| Intake and source gate | Malformed bytes preserve the saved draft, replacement requires confirmation and the five platform-policy checks passed. Receipt `.buildlog/verify/20261130-150820-9957/result.json`. |
+| Access, safety, migration and Sync | The negative control `.buildlog/phase5/pre-fix-revocation.log` recorded Apply committing after revocation during Sync finalization. The corrected receipt `.buildlog/verify/20261130-151121-6729/result.json` passed 10 safety, 10 journal, 1 Smart Import migration, 13 repository and 34 Sync apply tests. The two new local transfer cases cover wire schema 29 in Standard and Private modes. |
+| Compact and wide preview | Captures and geometry/filter assertions passed plus shared draft and lock closure. Receipt `.buildlog/lab/screenshots/smart-import-fa964ccabaa549619508365086a67071/result.json`. |
+| Host performance | Twelve samples passed, including three runs at each valid size and oversized rejections. Raw measurements are in the benchmark step log under `.buildlog/verify/20261130-150457-7569/`. |
+| Windows verification-only artifacts | Release portable ZIP and installer built. TDAT PE/CRT/package checks passed. Portable cold/warm and forced restart passed with process tree cleanup. Upgrade from the published schema-29 portable was BLOCKED at the migration UI Automation step. See `.buildlog/phase5/windows-*.log`. |
+| Android verification-only artifacts | The app and test APKs built. Compiled alias, test-only provider placement and native alignment passed. Execution BLOCKED because no disposable 16 KiB emulator was connected. Receipt `.buildlog/verify/smart-import-android-79770f4af6ef4033b04dbac2229d5e31/result.json`. |
+| Final host checks | Database initialization (23) and migration gate (2) passed in `.buildlog/verify/20261130-193441-0556/`. Its later preview step exposed the test runner’s fallback font. The capture and ordinary widget options now use the same fonts. The two preview tests and the intake test passed in `.buildlog/verify/20261130-193843-4720/result.json`. |
+| Final toolkit checks | Native reader self-tests, registry validation and Governance passed. Receipts `.buildlog/verify/20261130-193412-1181/result.json` and `.buildlog/verify/20261130-193417-7290/result.json`. |
+
+The [Phase 5 assessment](SMART_IMPORT_PHASE5.md) owns the platform artifact
+results, remaining gates and release readiness judgment.
+
+## Smart Import Phase 4 (2026-11-30)
+
+Base `db66ce1500e159c7a39abdd5274547968a44ee81` on
+`codex/smart-import-phase-zero`. Used synthetic data and disposable SQLite
+profiles on Windows 11 with Flutter 3.47.7 and Dart 3.13.5.
+
+| Check | Observed evidence |
+| --- | --- |
+| TDAT Quick | 57 parser and corpus checks passed, including an intentionally wrong expectation caught by the harness. Formatting and analysis passed. Receipt `.buildlog/verify/20261130-144158-6421/result.json`. |
+| SQLite data safety and host benchmark | Eight safety checks and six course-size probes passed. The three SQL trigger injections reached their named stages and SQLite/journal comparisons passed. Corrupt and incompatible drafts required explicit recovery. Receipt `.buildlog/verify/20261130-145050-4509/result.json`. |
+| Host migration and platform policy | Migration and five platform contract tests passed in `.buildlog/verify/20261130-144337-2284/`. The preview step in that earlier run failed in the new harness and has a later standalone capture pass. |
+| JSON Schema and runtime negative controls | Three independent schema checks and four native reader/isolation negative controls passed. No native delivery occurred during these tests. |
+| Preview | Wide/light and 320 dp/dark/150% offscreen journeys passed. Seven capture pairs cover List, Calendar, editor and compact Unscheduled with a simulated keyboard. Receipt `.buildlog/lab/screenshots/smart-import-d57c8c0b20374f82aebe2a29b526ba27/result.json`. |
+| Native preflight | Windows and Android missing-artifact invocations returned BLOCKED and wrote receipts under `.buildlog/verify/smart-import-*/`. Kotlin test fixtures compiled against Android SDK 36 with JVM target 17. No Android runtime or packaged Windows process ran. |
+| Toolkit self-test | 21 passed, including fixture hash/reproduction and fail-closed native reader checks. Log `.buildlog/verify/smart-import-phase4-self-test.log`. Registry validation passed with 249 entries. |
+| Governance | Developer instruction routes, links, catalog and governance checks passed. Receipt `.buildlog/verify/20261130-145326-9543/result.json`. |
+
+The single host benchmark series is descriptive. At 250 items it recorded
+about 15 ms for synchronous parse/normalization, 21 ms for draft creation
+with persistence, and 482 ms for the Apply transaction. Cumulative peak RSS
+was 235 MB. The same runtime rejected 500, 1,000 and 5,000 items. This does
+not establish UI responsiveness or support a production cap change.
+Comprehensive acceptance, installed packages, physical device interaction,
+and paired Standard/Private Sync are outstanding. See the
+[verification handover](SMART_IMPORT_VERIFICATION.md).
+
+## Smart Import Phase 3 (2026-11-30)
+
+Base `2a7124fc7de803f8a485ac522d07f9d7bdedac42` on
+`codex/smart-import-phase-zero`. The audited Experimental head was still
+`4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`. Checks used synthetic files,
+disposable profiles, and Flutter 3.47.7 / Dart 3.13.5 on Windows.
+
+| Check | Observed result |
+| --- | --- |
+| TDAT Quick | Formatting and analysis passed. Five protocol, one foreground intake and 13 repository tests passed. The intake journey covers App Lock while reading, fresh file routing to the actual preview, and zero planner writes before Apply. Receipt `.buildlog/verify/20261130-081147-7821/result.json`. |
+| Phase 2 preview regression | The two targeted wide/light and compact/dark Smart Import widget journeys passed on the final Dart source. |
+| Public resources | All eight files passed the production offline CLI. Independent Draft 2020-12 meta-schema and format-enabled example checks also passed. The parser suite checks schema field and status agreement, caps, encoding, escaped duplicate keys and reparable domain errors. |
+| Windows runner and installer | MSVC `/Zs /W4 /WX` passed for the three changed runner translation units against the Flutter headers. Inno Setup compiled enabled and disabled registry variants with disposable synthetic files. These checks did not install or run the application. |
+| Android bridge | Kotlin compiled `SmartImportDelivery.kt` against Android SDK 36, JVM target 17 and the Flutter embedding with a stub build flag. The manifest parsed and its alias matches the native opt-in and vendor MIME. This did not build, launch or sign an APK. |
+| Documentation and governance | Documentation links and feature catalogue passed, along with 39 architecture, four registry, six public-readiness and six security-hygiene tests. |
+
+The first intake harness run stalled while the fake test zone held a
+fixture dependency. The final test initializes the disposable profile
+with real asynchronous I/O and verifies a valid delivery after the
+revoked one. There was no isolated DTD target for hot reload. Local
+Windows Developer Mode was disabled, and the host had limited free RAM.
+Actual Explorer association, Android content providers and recreation,
+packaged upgrade/rollback, physical interactions, performance and paired
+Sync acceptance remain in the [deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+
+## Smart Import Phase 2 (2026-11-30)
+
+Base `d26d97709ceb1aeb6c4d8f21cc683fcac28d16f2` on
+`codex/smart-import-phase-zero`. Verification used synthetic records and
+isolated temporary profiles on the Windows Flutter host.
+
+| Check | Observed result and scope |
+| --- | --- |
+| Bounded TDAT Quick, seven selected suites | 64 passed across repository (13), mobile workspace (28), Calendar interaction (4), mobile Calendar date following (10), event editor (4), task scheduling form (1) and task editor consistency (4). Includes a revoked discard keeping its prior checkpoint and rollback of planner rows and receipt. Flutter analyzer and Git whitespace checks passed. Receipt `.buildlog/verify/20261130-014149-2885/result.json`. |
+| Final focused Smart Import widget rerun and Dart analysis | Both real preview journeys passed after adding removal from the editor and keyboard clearance in the Unscheduled sheet. Wide/light at 1260×840 covers a List edit projected to Calendar, removal cancellation and route/draft editor closure on App Lock. Compact/dark at 320×700 and 150% text covers the date grid, agenda, existing context, a 260 dp keyboard inset and nested editor revocation. Final analysis of all 25 changed Dart files reported zero issues. |
+| Documentation, architecture and registry | Developer documentation and feature catalogue validation passed. The architecture checker passed 39 tests and the registry checker passed four. |
+
+The compact journey caught a Calendar overflow, which was corrected by
+placing the toolbar in the agenda scroll. No isolated DTD app was running for
+hot reload. Native pointer interaction, physical Android, packaged execution,
+performance, backup upgrade and paired Sync remain in the
+[deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-deferred-verification-manifest).
+
+## Smart Import Phase 1 (2026-11-29)
+
+Experimental source baseline `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6`,
+Phase 0 checkpoint `32a49b9`, branch `codex/smart-import-phase-zero`.
+Windows host with Flutter 3.47.7 and Dart 3.13.5. All planner and native
+checks used synthetic data and disposable test profiles. No TDAT registry
+or runner changes were needed for these focused checks.
+
+| Check | Observed result and scope |
+| --- | --- |
+| TDAT Quick with final Dart paths and seven explicitly selected suites | Format and focused analysis passed with zero findings. 56 tests passed across repository (11), backup (13), Sync exchange (11), incoming (8), restore (1), event recurrence (7), and Standard mode (5). Includes retry idempotency, draft restart, exact-source warning after edits, stale overlap, the shared restore lock, recovery after full restore, UTC/civil values and older wire batches. Receipt `.buildlog/verify/20261129-211041-8670/result.json`. |
+| Earlier focused SQLite and Sync integrity run | Database initialization (23), Sync journal (10) and Sync remote apply (32) passed. Includes the 29→30 unchanged portable definitions check, full rollback on receipt failure, one complete journal group, and re-review after binding change. Receipt `.buildlog/verify/20261129-210335-8927/result.json`. The runner then stopped on three stale PRAGMA expectations in Sync exchange. The assertion uses the storage version after the fix, while codec tests use the wire version. Earlier initialization likewise exposed and then corrected the old table count. The late restore-lock change was covered by final backup, Sync restore and repository tests. |
+| `python tools/test_architecture_boundaries.py` | 39 tests passed. |
+| Bounded standalone Windows companion Release build and existing `--self-test` | Built with zero warnings or errors and passed the isolated native self-test. Logs `.buildlog/verify/smart-import-native/{build,self-test}.log`. This is not a packaged application upgrade or a physical live schema-30 profile check. |
+| Repository documentation links and Git whitespace | Passed. |
+
+Dependency resolution produced the package configuration. Flutter's plugin
+symlink step reported Windows Developer Mode disabled. Host checks ran
+with `--no-pub`. No active isolated DTD target was available for hot
+reload. Full app, packaged Windows and Android lifecycle, physical UI,
+performance, and real paired Standard/Private Sync remain in the
+[deferred manifest](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-deferred-verification-manifest).
+
+## Smart Import Phase 0 (2026-11-29)
+
+Source `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` on isolated branch
+`codex/smart-import-phase-zero` with only planning documentation edits.
+[Audit and handover](proposals/SMART_IMPORT_ARCHITECTURE.md).
+
+| Check | Result and scope |
+| --- | --- |
+| `.\dev doctor` and `.\dev context` | Context packs returned for tasks, calendar, mobile, database and Sync. Shared Inbox has no pack. Doctor reported the fresh checkout lacks a package configuration, Windows Developer Mode is disabled, free RAM was low and a Dart process was active. No repair was needed for source and docs inspection. |
+| `.\tools\dev\verify.ps1 -Mode Governance -Plan` | Plan resolved two Python steps and `git diff --check HEAD`. Governance execution was unnecessary for the unchanged routing/tooling. |
+| `python tools/dev/check-docs.py` on the proposal and four touched ledgers | Passed with zero errors. |
+| In-memory Python parse of the five proposed JSON examples | All five passed strict duplicate-key, basic envelope, local ID/reference, dependency, hierarchy and date/interval checks. Internal report anchors resolved. The official schema and application validator are future work. |
+| `git diff --check` and no-index whitespace check of the new proposal | Passed. Worktree diff is documentation-only. |
+
+Application, platform and comprehensive TDAT checks are future work as
+described in the [proposal](proposals/SMART_IMPORT_ARCHITECTURE.md#tdat-verification-plan).
+
 ## Todorbit engineering protocol (2026-11-29)
 
 ### Experimental integration

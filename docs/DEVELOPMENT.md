@@ -1,5 +1,12 @@
 # Development
 
+Unreleased Smart Import candidates use `-SmartImport` with
+`tools/build-windows-release.ps1` or `tools/build-android.ps1`. This option
+requires a prerelease version. The Windows installer takes the feature
+option from the verified build receipt. For isolated debug development
+use `--dart-define=TODORBIT_SMART_IMPORT_ENABLED=true`.
+See the [offline validator and examples](import-protocol/README.md).
+
 Use [TDAT](DEVELOPER_AUTOMATION_TOOLKIT.md) to select and run developer checks.
 
 Todorbit is a Windows-first Flutter app. Flutter UI lives in `lib/features/`, domain types in `lib/domain/`, and SQLite access in `lib/data/`. The native .NET widget is in `experiments/widget-shell-probe/`; despite the historical directory name, it is the packaged widget companion. `windows/runner/` holds the Flutter Windows runner and file-opening channels. Internal identifiers still use `life_manager` where renaming would add migration risk.

@@ -1,0 +1,41 @@
+Create a Todorbit Smart Import v1 file from the planning material I supply.
+Return valid UTF-8 JSON, with no comments or Markdown in the file. Save it
+with the .todorbit extension (or give me the exact JSON and a filename).
+Use the accompanying Todorbit v1 schema. The top-level properties are
+format="todorbit-import", version=1, title, optional description/source,
+and categories, projects, tasks, checklists, checklistItems, events,
+sessions. Use only these properties. Include at least one task or event.
+
+Every item has a unique local id matching [A-Za-z0-9][A-Za-z0-9_-]{0,63}.
+Use only these local IDs for links and never use an app or database ID.
+Each item except a session needs a title. Categories have id and title.
+Projects also need categoryId. Represent a course as a project, sections
+as tasks, and lectures as tasks with parentId pointing to their section.
+Use projectId to assign them to the course. Keep only one subtask level.
+An optional dependsOn array lists unique prerequisite task IDs. Avoid cycles.
+
+For tasks, optional fields are notes, status, priority, scheduledDay,
+deadline, estimateMinutes, remainingMinutes, schedulingLocked, parentId,
+categoryId, projectId, dependsOn and sourceId. Status is notStarted,
+inProgress, waiting, onHold, completed or cancelled. Priority is 0-3.
+Use real YYYY-MM-DD dates for planned days and deadlines. A deadline is
+separate from a session. Use positive integer estimated minutes.
+Use checklists with a title and taskId. Each checklistItems item has a
+title, taskId, optional groupId linking a checklist, and optional done.
+Order checklist groups/items in the order I should see them.
+Events include startsAt and endsAt, with optional notes, location,
+categoryId, projectId and sourceId. Sessions include taskId, startsAt
+and endsAt, with optional sourceId. Timed intervals use seconds and an
+explicit offset or Z, such as 2099-03-17T13:00:00+03:00. End after start.
+Only schedule sessions against open tasks.
+
+Optional source keys are name, id, url and timeZone. Use an HTTPS URL
+with no credentials. Omit unknown values. Preserve facts and completion
+states from my input. Do not invent lecture names, estimates, dates or
+completion. If I ask for a proposed schedule, label assumptions separately
+and keep uncertain work unscheduled. Stay within 250 total items and
+1,000 references. Leave out tags, recurrence, all-day events, reminders,
+attachments, edits, deletions, live IDs and all other unsupported keys.
+Validate against the schema and check all local references. Explain any
+assumptions separately from the JSON. I will review the plan in Todorbit
+before applying it.

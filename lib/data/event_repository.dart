@@ -652,17 +652,10 @@ extension EventRepository on LifeRepository {
     String fromDate,
     String throughDate, {
     bool showCancelled = true,
+    bool filterFixedEvents = false,
+    int? maxResults,
   }) async {
     if (fromDate.compareTo(throughDate) > 0) return [];
-    final templates = await events();
-    final changes = await db
-        .customSelect('SELECT * FROM event_occurrence_changes')
-        .get();
-    final exceptions = <String, QueryRow>{
-      for (final row in changes)
-        '${row.read<String>('event_id')}/${row.read<String>('nominal_date')}':
-            row,
-    };
     final fromStart = DateTime.parse('$fromDate 00:00:00');
     final throughDay = DateTime.parse('$throughDate 00:00:00');
     final throughEnd = DateTime(
@@ -670,30 +663,99 @@ extension EventRepository on LifeRepository {
       throughDay.month,
       throughDay.day + 1,
     );
+    // Millisecond rounding at the SQL boundary is inclusive. Exact interval
+    // membership is checked below against Dart's full timestamp precision.
+    final templates = filterFixedEvents
+        ? await _eventsMatching(
+            where: '''AND (e.recurrence_kind IS NOT NULL OR
+              (julianday(e.starts_at)<=julianday(?) AND julianday(e.ends_at)>=julianday(?)))''',
+            variables: [
+              Variable.withString(throughEnd.toUtc().toIso8601String()),
+              Variable.withString(fromStart.toUtc().toIso8601String()),
+            ],
+            limit: maxResults == null ? null : maxResults + 1,
+          )
+        : await events();
+    if (maxResults != null && templates.length > maxResults) {
+      throw const FormatException('Calendar comparison exceeds its limit');
+    }
+    if (templates.isEmpty) return [];
+    // Projection windows count civil dates, including 23/25-hour local days.
+    int dayOffset(FixedEvent event) {
+      final start = event.startsAt.toLocal();
+      final end = event.endsAt.toLocal();
+      return DateTime.utc(
+        end.year,
+        end.month,
+        end.day,
+      ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    }
+
+    final repeating = templates.where((event) => event.repeat != null);
+    final maxSpan = repeating.fold(
+      0,
+      (int days, event) => max(days, dayOffset(event) + 1),
+    );
+    if (maxResults != null && maxSpan > ImportLimits.calendarDays) {
+      throw const FormatException('Calendar comparison exceeds its limit');
+    }
+    final changes = maxSpan == 0
+        ? const <QueryRow>[]
+        : maxResults == null
+        ? await db.customSelect('SELECT * FROM event_occurrence_changes').get()
+        : await db
+              .customSelect(
+                r'''
+            SELECT x.* FROM event_occurrence_changes x
+              JOIN fixed_events e ON e.id=x.event_id
+            WHERE e.deleted_at IS NULL AND e.recurrence_kind IS NOT NULL
+              AND (x.nominal_date BETWEEN ? AND ? OR (
+                julianday(json_extract(x.payload_json,'$.startsAt'))<=julianday(?) AND
+                julianday(json_extract(x.payload_json,'$.endsAt'))>=julianday(?)
+              ))
+            LIMIT ?
+          ''',
+                variables: [
+                  Variable.withString(
+                    RecurrenceRule.shiftDate(fromDate, -maxSpan),
+                  ),
+                  Variable.withString(throughDate),
+                  Variable.withString(throughEnd.toUtc().toIso8601String()),
+                  Variable.withString(fromStart.toUtc().toIso8601String()),
+                  Variable.withInt(maxResults + 1),
+                ],
+              )
+              .get();
+    if (maxResults != null && changes.length > maxResults) {
+      throw const FormatException('Calendar comparison exceeds its limit');
+    }
+    final byEvent = <String, Map<String, QueryRow>>{};
+    for (final row in changes) {
+      byEvent.putIfAbsent(
+        row.read<String>('event_id'),
+        () => {},
+      )[row.read<String>('nominal_date')] = row;
+    }
     final result = <FixedEvent>[];
+    void addOccurrence(FixedEvent event) {
+      if (maxResults != null && result.length >= maxResults) {
+        throw const FormatException('Calendar comparison exceeds its limit');
+      }
+      result.add(event);
+    }
+
     for (final template in templates) {
       final repeat = template.repeat;
       if (repeat == null) {
         if (template.startsAt.toLocal().isBefore(throughEnd) &&
             template.endsAt.toLocal().isAfter(fromStart)) {
-          result.add(template);
+          addOccurrence(template);
         }
         continue;
       }
       final originalStart = template.startsAt.toLocal();
       final originalEnd = template.endsAt.toLocal();
-      // Projection windows count civil dates, including 23/25-hour local days.
-      final spanDays =
-          DateTime.utc(originalEnd.year, originalEnd.month, originalEnd.day)
-              .difference(
-                DateTime.utc(
-                  originalStart.year,
-                  originalStart.month,
-                  originalStart.day,
-                ),
-              )
-              .inDays +
-          1;
+      final spanDays = dayOffset(template) + 1;
       final rule = RecurrenceRule(
         kind: RecurrenceKind.values.byName(repeat.kind.name),
         startDate: localDate(originalStart),
@@ -702,6 +764,7 @@ extension EventRepository on LifeRepository {
         endDate: repeat.untilDate,
       );
       final generatedDates = <String>{};
+      final exceptions = byEvent[template.id] ?? const <String, QueryRow>{};
       for (final slot in rule.between(
         RecurrenceRule.shiftDate(fromDate, -spanDays),
         throughDate,
@@ -724,25 +787,15 @@ extension EventRepository on LifeRepository {
           originalStart.minute,
           originalStart.second,
         );
-        final dayOffset =
-            DateTime.utc(originalEnd.year, originalEnd.month, originalEnd.day)
-                .difference(
-                  DateTime.utc(
-                    originalStart.year,
-                    originalStart.month,
-                    originalStart.day,
-                  ),
-                )
-                .inDays;
         final end = DateTime(
           day.year,
           day.month,
-          day.day + dayOffset,
+          day.day + spanDays - 1,
           originalEnd.hour,
           originalEnd.minute,
           originalEnd.second,
         );
-        final change = exceptions['${template.id}/${slot.nominalDate}'];
+        final change = exceptions[slot.nominalDate];
         final cancelled = change?.read<int>('cancelled') == 1;
         if (cancelled && !showCancelled) continue;
         final payload = change?.read<String?>('payload_json');
@@ -759,7 +812,7 @@ extension EventRepository on LifeRepository {
             !occurrenceEnd.isAfter(fromStart)) {
           continue;
         }
-        result.add(
+        addOccurrence(
           FixedEvent(
             id: template.id,
             title: override?['title'] as String? ?? template.title,
@@ -797,8 +850,7 @@ extension EventRepository on LifeRepository {
       }
       // A manually changed future occurrence remains visible even when a new
       // rule generation no longer contains its nominal weekday.
-      for (final change in changes) {
-        if (change.read<String>('event_id') != template.id) continue;
+      for (final change in exceptions.values) {
         final nominal = change.read<String>('nominal_date');
         if (generatedDates.contains(nominal)) continue;
         if (template.activeFromDate != null &&
@@ -820,7 +872,7 @@ extension EventRepository on LifeRepository {
             !end.toLocal().isAfter(fromStart)) {
           continue;
         }
-        result.add(
+        addOccurrence(
           FixedEvent(
             id: template.id,
             title: override['title'] as String,

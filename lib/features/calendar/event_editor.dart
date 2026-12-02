@@ -1,3 +1,4 @@
+import '../shared/editor_title_field.dart';
 import 'calendar_presentation.dart';
 import '../shared/app_section_heading.dart';
 import '../shared/text_prompt_dialog.dart';
@@ -1006,19 +1007,9 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: EditorTitleField(
                           controller: title,
                           autofocus: widget.event == null,
-                          minLines: 1,
-                          maxLines: 3,
-                          keyboardType: TextInputType.text,
-                          textInputAction: TextInputAction.done,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.singleLineFormatter,
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'Title *',
-                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

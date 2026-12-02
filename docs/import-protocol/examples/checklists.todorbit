@@ -1,0 +1,38 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Field notes practice",
+  "tasks": [
+    {
+      "id": "practice",
+      "title": "Practice field notes"
+    }
+  ],
+  "checklists": [
+    {
+      "id": "materials",
+      "title": "Materials",
+      "taskId": "practice"
+    }
+  ],
+  "checklistItems": [
+    {
+      "id": "pencil",
+      "title": "Pack a pencil",
+      "taskId": "practice",
+      "groupId": "materials",
+      "done": true
+    },
+    {
+      "id": "notebook",
+      "title": "Pack a notebook",
+      "taskId": "practice",
+      "groupId": "materials"
+    },
+    {
+      "id": "review",
+      "title": "Review observations",
+      "taskId": "practice"
+    }
+  ]
+}

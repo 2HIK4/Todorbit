@@ -1,14 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-11-29T19:46:17.9046971+03:00",
-    "TotalTests":  236,
+    "GeneratedAt":  "2026-12-02T18:03:07.2176386+03:00",
+    "TotalTests":  251,
     "Metrics":  {
-                    "TotalExecutableSuites":  236,
-                    "DartUnitAndWidgetSuites":  213,
+                    "TotalExecutableSuites":  247,
+                    "DeveloperTools":  4,
+                    "DartUnitAndWidgetSuites":  221,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  20,
-                    "SupportHelperFiles":  15,
-                    "EstimatedIndividualTestCases":  1325
+                    "ToolTestSuites":  23,
+                    "SupportHelperFiles":  16,
+                    "EstimatedIndividualTestCases":  1418
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -22,6 +23,7 @@
                            "test/support/mock_sync_drive.dart",
                            "test/support/profile_journey_environment.dart",
                            "test/support/refinement_fixture.dart",
+                           "test/support/sqlite_snapshot.dart",
                            "test/support/sync_apply_crash_worker.dart",
                            "test/support/sync_crash_barrier.dart",
                            "test/support/sync_crash_worker.dart",
@@ -1520,6 +1522,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/migration_gate_test.dart",
                       "Tier":  "Level2_Critical",
                       "Features":  [
+                                       "smart-import-migration",
                                        "database"
                                    ],
                       "Platforms":  [
@@ -2262,6 +2265,8 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/repository_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "smart-import",
+                                       "smart-import-data-safety",
                                        "tasks",
                                        "database"
                                    ],
@@ -2701,6 +2706,158 @@
                                         ]
                   },
                   {
+                      "Id":  "test:smart_import_corpus_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_corpus_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_corpus_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-quick",
+                                       "smart-import-protocol"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_corpus_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_intake_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_intake_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_intake_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-data-safety",
+                                       "smart-import-ui",
+                                       "smart-import-android"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_intake_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_migration_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_migration_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_migration_test.dart",
+                      "Tier":  "Level2_Critical",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-migration"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_migration_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_performance_benchmark_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_performance_benchmark_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_performance_benchmark_test.dart",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "smart-import-performance"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Automated Flutter test suite: smart_import_performance_benchmark_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_platform_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_platform_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_platform_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-windows",
+                                       "smart-import-android",
+                                       "smart-import-package-config"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Automated Flutter test suite: smart_import_platform_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_preview_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_preview_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_preview_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-ui"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Automated Flutter test suite: smart_import_preview_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_safety_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_safety_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_safety_test.dart",
+                      "Tier":  "Level2_Critical",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-data-safety",
+                                       "smart-import-sync"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_safety_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
                       "Id":  "test:smart_reschedule_widget_test",
                       "Type":  "flutter_test",
                       "Path":  "test/smart_reschedule_widget_test.dart",
@@ -2887,6 +3044,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/sync_apply_repository_test.dart",
                       "Tier":  "Level2_Critical",
                       "Features":  [
+                                       "smart-import-sync",
                                        "sync"
                                    ],
                       "Platforms":  [
@@ -3048,6 +3206,8 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/sync_journal_test.dart",
                       "Tier":  "Level2_Critical",
                       "Features":  [
+                                       "smart-import",
+                                       "smart-import-sync",
                                        "database",
                                        "sync"
                                    ],
@@ -3520,6 +3680,28 @@
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: today_workspace_redesign_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:todorbit_protocol_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/todorbit_protocol_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/todorbit_protocol_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import",
+                                       "smart-import-quick",
+                                       "smart-import-protocol"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Automated Flutter test suite: todorbit_protocol_test",
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "pub_get"
@@ -4388,6 +4570,26 @@
                                         ]
                   },
                   {
+                      "Id":  "tool:test_app_automation",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_app_automation.py",
+                      "Command":  "python -m unittest discover -s tools -p test_app_automation.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "app-automation",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_app_automation",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
                       "Id":  "tool:test_architecture_boundaries",
                       "Type":  "python_test",
                       "Path":  "tools/test_architecture_boundaries.py",
@@ -4628,6 +4830,45 @@
                                         ]
                   },
                   {
+                      "Id":  "tool:test_smart_import_runtime",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_smart_import_runtime.py",
+                      "Command":  "python -m unittest discover -s tools -p test_smart_import_runtime.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import-runtime-self"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_smart_import_runtime",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_smart_import_schema",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_smart_import_schema.py",
+                      "Command":  "python -m unittest discover -s tools -p test_smart_import_schema.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import-schema"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_smart_import_schema",
+                      "Prerequisites":  [
+                                            "python",
+                                            "tools/smart_import/requirements.txt"
+                                        ]
+                  },
+                  {
                       "Id":  "tool:test_tdat_watchdog",
                       "Type":  "python_test",
                       "Path":  "tools/test_tdat_watchdog.py",
@@ -4764,6 +5005,85 @@
                       "Description":  "Documentation, map and catalog integrity validator",
                       "Prerequisites":  [
                                             "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:app_automation",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/dev/app_automation/cli.py",
+                      "Command":  "dev app run \u003cscenario\u003e -ApplicationBinary \u003cpath\u003e",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "app-automation"
+                                   ],
+                      "Platforms":  [
+                                        "Windows"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "app automation",
+                      "Prerequisites":  [
+                                            "python",
+                                            "windows_release_bundle"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:smart_import_fixture",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/smart_import/generate.dart",
+                      "Command":  "dev fixture smart-import \u003ccase\u003e",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "smart-import-protocol"
+                                   ],
+                      "Platforms":  [
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "smart import fixture",
+                      "Prerequisites":  [
+                                            "dart",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:smart_import_windows_delivery",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/smart_import/windows_delivery.py",
+                      "Command":  "dev runtime windows -Scenario smart-import -ApplicationBinary \u003cpath\u003e",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "smart-import-windows"
+                                   ],
+                      "Platforms":  [
+                                        "Windows"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "smart import windows delivery",
+                      "Prerequisites":  [
+                                            "python",
+                                            "windows_release_bundle"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:smart_import_android_delivery",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/smart_import/android_delivery.py",
+                      "Command":  "dev runtime android -Scenario smart-import -Device emulator-N ...",
+                      "Tier":  "Level3_DeferredRegression",
+                      "Features":  [
+                                       "smart-import-android"
+                                   ],
+                      "Platforms":  [
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "smart import android delivery",
+                      "Prerequisites":  [
+                                            "python",
+                                            "adb",
+                                            "aapt2",
+                                            "android_16k_emulator",
+                                            "candidate_and_test_apks"
                                         ]
                   }
               ]

@@ -13,7 +13,7 @@ SHELL = shutil.which('pwsh') or shutil.which('powershell')
 
 @unittest.skipUnless(SHELL, 'PowerShell required')
 class SandboxPreparationTest(unittest.TestCase):
-    def stage(self, version, *, bad_digest=False, schema=26):
+    def stage(self, version, *, bad_digest=False, schema=26, verification_only=False, smart_import=False):
         temporary = tempfile.TemporaryDirectory(prefix='todorbit-sandbox-prepare-')
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -25,15 +25,33 @@ class SandboxPreparationTest(unittest.TestCase):
             shutil.copyfile(ROOT/'tools'/name, root/'tools'/name)
         packages = root/'packages'
         packages.mkdir()
+        hashes = {}
         for suffix in ('setup.exe', 'portable.zip'):
-            name = f'Todorbit-{version}-win-x64-{suffix}'
+            prefix = 'verification-only-' if verification_only else ''
+            name = f'Todorbit-{prefix}{version}-win-x64-{suffix}'
             data = b'inert fixture: never executable'
             (packages/name).write_bytes(data)
             digest = '0'*64 if bad_digest else hashlib.sha256(data).hexdigest()
             (packages/(name+'.sha256')).write_text(f'{digest}  {name}\n')
-        result = subprocess.run([SHELL, '-NoProfile', '-File',
-            str(root/'tools/prepare-windows-sandbox-acceptance.ps1'),
-            '-PackagesDirectory', str(packages)], capture_output=True, text=True)
+            hashes[suffix] = digest
+        args = [SHELL, '-NoProfile', '-NonInteractive', '-File',
+                str(root/'tools/prepare-windows-sandbox-acceptance.ps1'),
+                '-PackagesDirectory', str(packages)]
+        if verification_only or smart_import:
+            fixtures = root/'docs/import-protocol/examples'
+            fixtures.mkdir(parents=True)
+            for name in ('minimal.todorbit', 'unicode.todorbit'):
+                (fixtures/name).write_text('{}')
+        if verification_only:
+            (packages/'windows-artifacts.json').write_text(json.dumps({
+                'source': 'a'*40, 'build': f'{version}+31', 'smartImport': True,
+                'drive': False, 'installerSha256': hashes['setup.exe'],
+                'portableSha256': hashes['portable.zip'],
+            }))
+            args.append('-VerificationOnly')
+        elif smart_import:
+            args.append('-SmartImport')
+        result = subprocess.run(args, capture_output=True, text=True, timeout=30)
         return root, result
 
     def test_prerelease_assets_and_installer_display_keep_beta_identity(self):
@@ -82,8 +100,39 @@ class SandboxPreparationTest(unittest.TestCase):
         self.assertEqual(manifest['schemaVersion'], 29)
         self.assertEqual(manifest['tableCount'], 55)
 
+    def test_schema30_verification_only_payload_is_offline(self):
+        root, result = self.stage('1.0.19-beta.30', schema=30, verification_only=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = next(root.glob('.buildlog/*/payload'))
+        manifest = json.loads((payload/'packages.json').read_text(encoding='utf-8-sig'))
+        self.assertEqual(manifest['tableCount'], 56)
+        self.assertTrue(manifest['verificationOnly'])
+        self.assertEqual(manifest['artifactSource'], 'a'*40)
+        self.assertTrue((payload/'unicode.todorbit').is_file())
+        configuration = next(root.glob('.buildlog/*/*.wsb')).read_text(encoding='utf-8-sig')
+        self.assertIn('<Networking>Disable</Networking>', configuration)
+        self.assertIn('<ClipboardRedirection>Disable</ClipboardRedirection>', configuration)
+        self.assertIn('-NonInteractive', configuration)
+
+    def test_tampered_verification_only_package_cannot_emit_a_vm_configuration(self):
+        root, result = self.stage('1.0.19-beta.30', schema=30, verification_only=True, bad_digest=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Verification-only package digest mismatch', result.stderr)
+        self.assertEqual(list(root.glob('.buildlog/*/*.wsb')), [])
+
+    def test_schema30_smart_import_candidate_payload_stages_examples(self):
+        root, result = self.stage('1.0.19-beta.31', schema=30, smart_import=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = next(root.glob('.buildlog/*/payload'))
+        manifest = json.loads((payload/'packages.json').read_text(encoding='utf-8-sig'))
+        self.assertEqual(manifest['tableCount'], 56)
+        self.assertFalse(manifest['verificationOnly'])
+        self.assertTrue(manifest['smartImport'])
+        self.assertTrue((payload/'minimal.todorbit').is_file())
+        self.assertTrue((payload/'unicode.todorbit').is_file())
+
     def test_unreviewed_schema_cannot_emit_a_vm_configuration(self):
-        root, result = self.stage('1.0.19-beta.12', schema=30)
+        root, result = self.stage('1.0.19-beta.12', schema=31)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Review the Sandbox table count', result.stderr)
         self.assertEqual(list(root.glob('.buildlog/*/*.wsb')), [])

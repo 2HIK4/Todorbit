@@ -1,3 +1,5 @@
+import 'features/smart_import/smart_import_host.dart';
+import 'platform/smart_import_files.dart';
 import 'data/alarm_device_store.dart';
 import 'features/shared/app_restart_scope.dart';
 import 'features/shared/app_motion.dart';
@@ -683,6 +685,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
   bool _appearanceRefreshPending = false;
   String? _lastCaptionTheme;
   AndroidSurfaceCoordinator? _androidSurfaces;
+  final _smartImportRoutes = RouteObserver<ModalRoute<dynamic>>();
 
   void _syncCaptionTheme(ThemeData theme) {
     if (!Platform.isWindows) return;
@@ -795,6 +798,27 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
       ThemeModePreference.dark => ThemeMode.dark,
       ThemeModePreference.system => ThemeMode.system,
     };
+    final home = privacy.locked && !Platform.isAndroid
+        ? const LockScreen()
+        : Listener(
+            onPointerDown: (_) => privacy.activity(),
+            child: Focus(
+              onKeyEvent: (_, _) {
+                privacy.activity();
+                return KeyEventResult.ignored;
+              },
+              child: Platform.isAndroid || widget.mobileLayout
+                  ? MobileWorkspace(locked: privacy.locked)
+                  : Workspace(
+                      openAppearance: widget.openAppearance,
+                      editWidget: widget.editWidget,
+                      initialNavigation: widget.initialNavigation,
+                      legacyImportFile: widget.legacyImportFile,
+                    ),
+            ),
+          );
+    final importAvailable =
+        smartImportEnabled && (Platform.isWindows || Platform.isAndroid);
     return MaterialApp(
       supportedLocales: Platform.isAndroid || widget.mobileLayout
           ? const [
@@ -891,25 +915,16 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
           ),
         );
       },
-      home: privacy.locked && !Platform.isAndroid
-          ? const LockScreen()
-          : Listener(
-              onPointerDown: (_) => privacy.activity(),
-              child: Focus(
-                onKeyEvent: (_, _) {
-                  privacy.activity();
-                  return KeyEventResult.ignored;
-                },
-                child: Platform.isAndroid || widget.mobileLayout
-                    ? MobileWorkspace(locked: privacy.locked)
-                    : Workspace(
-                        openAppearance: widget.openAppearance,
-                        editWidget: widget.editWidget,
-                        initialNavigation: widget.initialNavigation,
-                        legacyImportFile: widget.legacyImportFile,
-                      ),
-              ),
-            ),
+      navigatorObservers: [if (importAvailable) _smartImportRoutes],
+      home: importAvailable
+          ? SmartImportHost(
+              key: ObjectKey(ref.read(appControllerProvider)),
+              app: ref.read(appControllerProvider),
+              privacy: privacy,
+              routes: _smartImportRoutes,
+              child: home,
+            )
+          : home,
     );
   }
 

@@ -204,7 +204,7 @@ function Test-IsTestEligibleForReuse([string]$TestPath) {
     if ($norm -match '^integration_test/') {
         return $false
     }
-    if ($norm -match 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$') {
+    if ($norm -match 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|smart_import_(preview|platform)_test\.dart$|todorbit_protocol_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$') {
         return $false
     }
     if (-not [string]::IsNullOrEmpty($env:UIUX_CAPTURE_DIR)) {

@@ -1,3 +1,5 @@
+import '../calendar/agenda_date_grid.dart';
+
 import 'dart:async';
 
 import '../shared/scroll_edge_fade.dart';
@@ -204,19 +206,6 @@ class _MobileCalendarState extends ConsumerState<MobileCalendar>
     final local = MaterialLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final dayKey = localDate(selected);
-    final first = mode == 'month'
-        ? DateTime(selected.year, selected.month)
-        : DateTime(
-            selected.year,
-            selected.month,
-            selected.day - (selected.weekday - controller.firstWeekday + 7) % 7,
-          );
-    final offset = (first.weekday - controller.firstWeekday + 7) % 7;
-    final cells = mode == 'week'
-        ? 7
-        : ((offset + DateUtils.getDaysInMonth(first.year, first.month)) / 7)
-                  .ceil() *
-              7;
     List<FixedEvent> eventsOn(DateTime d) => controller.filteredEvents
         .where(
           (e) =>
@@ -296,7 +285,14 @@ class _MobileCalendarState extends ConsumerState<MobileCalendar>
             final date = calendarPeriodLabel(
               local,
               selected,
-              weekStart: mode == 'week' ? first : null,
+              weekStart: mode == 'week'
+                  ? DateTime(
+                      selected.year,
+                      selected.month,
+                      selected.day -
+                          (selected.weekday - controller.firstWeekday + 7) % 7,
+                    )
+                  : null,
               month: mode == 'month',
             );
             final title = Tooltip(
@@ -359,44 +355,18 @@ class _MobileCalendarState extends ConsumerState<MobileCalendar>
         ),
         if (mode != 'day') ...[
           const Divider(height: AppSpacing.related),
-          Row(
-            children: List.generate(
-              7,
-              (i) => Expanded(
-                child: Center(
-                  child: Text(
-                    local.narrowWeekdays[(controller.firstWeekday + i) % 7],
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: cells,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisExtent:
-                  (MediaQuery.textScalerOf(context).scale(25) + AppSpacing.gap)
-                      .clamp(AppLayout.minTapTarget, double.infinity),
-            ),
-            itemBuilder: (context, i) {
-              final date = DateTime(
-                first.year,
-                first.month,
-                first.day + i - (mode == 'week' ? 0 : offset),
-              );
+          AgendaDateGrid(
+            selected: selected,
+            isWeek: mode == 'week',
+            firstWeekday: controller.firstWeekday,
+            today: widget.clock(),
+            counts: (date) {
               final key = localDate(date);
-              final eventCount = showEvents ? eventsOn(date).length : 0;
               final daySessions = showTasks
                   ? controller.filteredSessions
                         .where((s) => localDate(s.startsAt.toLocal()) == key)
                         .toList()
                   : <WorkSession>[];
-              // A task with a session on this day is represented by its session;
-              // do not present its plan as a second calendar commitment.
               final taskCount = showTasks
                   ? controller.filteredTasks
                         .where(
@@ -406,71 +376,16 @@ class _MobileCalendarState extends ConsumerState<MobileCalendar>
                         )
                         .length
                   : 0;
-              final count = eventCount + taskCount + daySessions.length;
-              final isToday = DateUtils.isSameDay(date, widget.clock());
-              final isSelected = key == dayKey;
-              return Semantics(
-                selected: isSelected,
-                label:
-                    '${isToday ? 'Today, ' : ''}${local.formatFullDate(date)}, $eventCount events, $taskCount planned tasks, ${daySessions.length} sessions',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  onTap: () => setState(() {
-                    selected = date;
-                    followingToday = isToday;
-                  }),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: isSelected ? scheme.primaryContainer : null,
-                      borderRadius: BorderRadius.circular(AppRadius.control),
-                      border: isToday
-                          ? Border.all(color: scheme.primary, width: 1.5)
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '${date.day}',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                fontWeight: isToday || isSelected
-                                    ? FontWeight.bold
-                                    : null,
-                                color: isSelected
-                                    ? scheme.onPrimaryContainer
-                                    : date.month != selected.month
-                                    ? scheme.onSurfaceVariant
-                                    : null,
-                              ),
-                        ),
-                        const SizedBox(height: 3),
-                        if (count > 0)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: List.generate(
-                              count >= 4 ? 1 : count,
-                              (_) => Container(
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 1,
-                                ),
-                                width: count >= 4 ? 14 : 4,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              return (
+                events: showEvents ? eventsOn(date).length : 0,
+                tasks: taskCount,
+                sessions: daySessions.length,
               );
             },
+            onSelected: (date) => setState(() {
+              selected = date;
+              followingToday = DateUtils.isSameDay(date, widget.clock());
+            }),
           ),
         ],
         const Divider(height: AppSpacing.section),

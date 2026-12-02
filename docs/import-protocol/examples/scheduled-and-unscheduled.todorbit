@@ -1,0 +1,25 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Practice plan",
+  "tasks": [
+    {
+      "id": "read",
+      "title": "Read an example",
+      "estimateMinutes": 30
+    },
+    {
+      "id": "practice",
+      "title": "Practice independently",
+      "estimateMinutes": 45
+    }
+  ],
+  "sessions": [
+    {
+      "id": "reading-time",
+      "taskId": "read",
+      "startsAt": "2099-03-17T13:00:00Z",
+      "endsAt": "2099-03-17T13:30:00Z"
+    }
+  ]
+}

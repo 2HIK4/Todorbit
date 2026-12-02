@@ -93,10 +93,12 @@ class SyncApplyResult {
     this.groupId,
     this.reason,
     this.records = 0,
+    this.newlyBlocked = false,
   });
   final SyncApplyState state;
   final String? groupId, reason;
   final int records;
+  final bool newlyBlocked;
 }
 
 class PendingSyncBatch {

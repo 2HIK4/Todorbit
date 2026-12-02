@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "platform": "windows",
+  "smartImport": true,
+  "fixtureRequired": true,
+  "steps": [
+    {"id":"list-ready","op":"assert-ui","selector":{"label":"List","role":43},"expect":{"selected":true}},
+    {"id":"course-ready","op":"assert-draft","title":"Synthetic course 42","expect":{"revision":0}},
+    {"id":"open-calendar","op":"invoke","selector":{"label":"Calendar","role":43}},
+    {"id":"calendar-ready","op":"assert-ui","selector":{"label":"Calendar","role":43},"expect":{"selected":true}},
+    {"id":"planner-isolated","op":"assert-db","expect":{"schema":30,"tables":{"tasks":{"count":0},"work_sessions":{"count":0},"sync_journal":{"count":0},"smart_import_receipts":{"count":0}}}}
+  ]
+}

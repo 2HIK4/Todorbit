@@ -9,6 +9,9 @@ Use low reasoning for narrow, reversible edits and routine questions; medium for
 
 ## Working sequence
 
+Use `./dev app list` for live Windows scenarios and `./dev context app-automation`
+for the owner, checks and agent skill. [Application automation](APPLICATION_AUTOMATION.md)
+
 1. Inspect `git status --short`, branch and recent commits. Preserve unrelated work; never stash, discard or commit it implicitly. If a clean baseline is required and changes exist, use an isolated worktree or resolve ownership first. Create a focused `feature/`, `fix/` or `maintenance/` branch from the intended base; do not silently pull/merge over ongoing work.
 2. Define scope and observable acceptance. Run `.\dev doctor` and `.\dev context <feature>` (or use [Architecture map](ARCHITECTURE_MAP.md)), then read only the relevant deeper reference. Read [Progress](PROGRESS.md) for task selection or interrupted work, not every historical report.
 3. Search relevant directories with `rg` or `Select-String`; exclude `build/`, `.dart_tool/`, generated Windows files and dependencies. Find existing callers, shared controls, stores and nearby tests before adding an implementation.
@@ -84,6 +87,9 @@ assertions, dependencies/configuration and environment before reusing evidence.
 - The primary development machine has 16GB RAM. Run all test commands sequentially with `--concurrency=1`.
 - Never launch concurrent Flutter test processes, Gradle builds, or Android emulators simultaneously.
 - Avoid repetitive full-suite executions; use focused tests during active development.
+
+For Smart Import, use the [TDAT verification handover](SMART_IMPORT_VERIFICATION.md)
+to select host suites, capture preview evidence and stage isolated native inputs.
 
 ## Review and verification tracking
 

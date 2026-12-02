@@ -3,6 +3,7 @@ import 'dart:io';
 import '../support/mock_sync_drive.dart';
 
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/backup_service.dart';
@@ -11,7 +12,9 @@ import 'package:life_manager/data/sync_exchange_models.dart';
 import 'package:life_manager/data/cloud/cloud_storage_provider.dart';
 import 'package:life_manager/data/cloud/sync_engine.dart';
 import 'package:life_manager/data/cloud/sync_batch_codec.dart';
+import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/sync/portable_preferences.dart';
 
 class _ScheduledEngine extends SyncEngine {
   _ScheduledEngine({
@@ -340,6 +343,256 @@ void main() {
       expect(drive.downloads, 0);
     } finally {
       await protected.close();
+    }
+  });
+
+  test('early blocked conflict groups do not starve independent safe groups past the 128-step budget', () async {
+    // Seed a shared conflicting customization key plus 6 historical devices
+    // each emitting an early blocked mutation group (first_sequence = 1),
+    // followed by 25 independent safe task groups (first_sequence = 2..26).
+    Map<String, Object> customAccent(Color color) {
+      final json = ThemeCustomization(
+        light: ThemePalette.light.withColor('accent', color),
+      ).toJson();
+      for (final field in deviceLocalThemeFields) {
+        json.remove(field);
+      }
+      return json;
+    }
+
+    await sender.savePortablePreference(
+      'customization',
+      customAccent(const Color(0xFF6D56BD)),
+    );
+    await a.syncNow(manual: true);
+
+    // Receiver has a conflicting local customization value on device 'second'.
+    await receiver.savePortablePreference(
+      'customization',
+      customAccent(const Color(0xFF006A66)),
+    );
+
+    // Add 5 more peer devices that each emit a concurrent root mutation group
+    // on the conflicting key so 6 early blocked groups exist at seq = 1.
+    final extraDbs = <AppDatabase>[];
+    try {
+      for (var d = 0; d < 5; d++) {
+        final extraFile = File('${root.path}/peer-$d.sqlite');
+        final extraDb = AppDatabase(NativeDatabase(extraFile));
+        extraDbs.add(extraDb);
+        final extraRepo = LifeRepository(extraDb);
+        final extraRecovery = BackupService(extraFile);
+        await extraRepo.savePortablePreference(
+          'customization',
+          customAccent(Color(0xFF112230 + d)),
+        );
+        await extraRepo.activateSyncCapture(
+          workspaceId: first.workspace,
+          accountId: first.account,
+          deviceId: '628318fd-baf1-4462-9c10-a3ea5a91801$d',
+          recovery: extraRecovery,
+        );
+        final extraEngine = SyncEngine(
+          repository: extraRepo,
+          storage: drive,
+          recovery: extraRecovery,
+          loadKey: a.loadKey,
+          isUnlocked: () => true,
+          verifyWorkspace: (_, _) async {},
+        );
+        // Only upload without downloading to keep first_sequence = 1.
+        final batch = await extraRepo.prepareNextSyncBatch(
+          SyncBinding(
+            workspace: first.workspace,
+            account: first.account,
+            device: '628318fd-baf1-4462-9c10-a3ea5a91801$d',
+          ),
+          (await a.loadKey(first))!,
+        );
+        final uploaded = await drive.upload(
+          batch!.bytes,
+          batch.properties,
+          (_, _, _) {},
+        );
+        await extraRepo.acknowledgeSyncBatch(batch, uploaded);
+        await extraEngine.close();
+      }
+
+      // Sender creates 25 independent safe task groups (seq 2..26).
+      for (var i = 0; i < 25; i++) {
+        await sender.addTask(TaskDraft(title: 'Safe task $i'));
+      }
+      await a.syncNow(manual: true);
+
+      // Single manual sync on receiver must apply ALL 26 safe tasks + 1 seed
+      // task (27 total) on pass 1 instead of starving at 128 iterations.
+      await b.syncNow(manual: true);
+      final receivedTitles = (await receiver.tasks())
+          .map((t) => t.title)
+          .toSet();
+      expect(receivedTitles, contains('Synthetic local task'));
+      for (var i = 0; i < 25; i++) {
+        expect(
+          receivedTitles,
+          contains('Safe task $i'),
+          reason: 'Safe task $i was starved behind blocked conflict retries',
+        );
+      }
+      expect(b.status.conflicts, 1);
+      expect(b.status.waiting, 6);
+      expect(b.status.phase, SyncPhase.needsAttention);
+
+      // Resolving the conflict on receiver and restarting converges with sender.
+      final resolveLease = await receiver.acquireSyncLease(second);
+      expect(resolveLease, isNotNull);
+      try {
+        final review = (await receiver.reviewSyncConflicts(
+          second,
+          lease: resolveLease!,
+        ))!;
+        final rec = review.records.single;
+        final resolved = await receiver.resolveSyncConflicts(
+          second,
+          lease: resolveLease,
+          reviewedToken: review.token,
+          choices: {rec.id: const SyncResolutionChoice.local()},
+        );
+        expect(resolved.state, SyncApplyState.applied);
+      } finally {
+        await receiver.releaseSyncLease(resolveLease!);
+      }
+      await b.close();
+      await right.close();
+
+      // Reopen receiver DB from disk (simulating app restart) and converge.
+      final reopenedDb = AppDatabase(
+        NativeDatabase.createInBackground(
+          File('${root.path}/right.sqlite'),
+          setup: (db) {
+            db.execute('PRAGMA busy_timeout = 5000');
+            db.execute('PRAGMA foreign_keys = ON');
+            db.execute('PRAGMA journal_mode = WAL');
+          },
+        ),
+      );
+      extraDbs.add(reopenedDb);
+      final reopenedRepo = LifeRepository(reopenedDb);
+      final reopenedEngine = SyncEngine(
+        repository: reopenedRepo,
+        storage: drive,
+        recovery: rightRecovery,
+        loadKey: a.loadKey,
+        isUnlocked: () => true,
+        verifyWorkspace: (_, _) async {},
+      );
+      try {
+        await reopenedEngine.syncNow(manual: true);
+        await a.syncNow(manual: true);
+        await reopenedEngine.syncNow(manual: true);
+        expect(reopenedEngine.status.conflicts, 0);
+        expect(reopenedEngine.status.phase, SyncPhase.upToDate);
+        expect(a.status.conflicts, 0);
+        expect(a.status.phase, SyncPhase.upToDate);
+        expect((await reopenedRepo.tasks()).length, 26);
+        expect((await sender.tasks()).length, 26);
+      } finally {
+        await reopenedEngine.close();
+      }
+    } finally {
+      for (final db in extraDbs) {
+        await db.close();
+      }
+    }
+  });
+
+  test('more than 128 safe groups stays bounded per cycle when automatic is off and converges on repeated manual sync', () async {
+    await a.syncNow(manual: true);
+    await b.syncNow(manual: true);
+    for (var i = 0; i < 132; i++) {
+      await sender.addTask(TaskDraft(title: 'Batch task $i'));
+    }
+    await a.syncNow(manual: true);
+
+    // With automatic=false, a single manual cycle is bounded at 128 groups and
+    // reports SyncPhase.pending, then a repeated manual sync finishes all 132.
+    await receiver.setAutomaticSync(second, false);
+    await b.syncNow(manual: true);
+    final afterFirstPass = await receiver.tasks();
+    expect(afterFirstPass.length, lessThan(133));
+    expect(b.status.phase, SyncPhase.pending);
+
+    await b.syncNow(manual: true);
+    expect((await receiver.tasks()).length, 133);
+    expect(b.status.phase, SyncPhase.upToDate);
+  });
+
+  test('automatic mode schedules continuation after bounded 128-group cycle and converges', () async {
+    await a.syncNow(manual: true);
+    await b.syncNow(manual: true);
+    for (var i = 0; i < 132; i++) {
+      await sender.addTask(TaskDraft(title: 'Auto task $i'));
+    }
+    await a.syncNow(manual: true);
+    await receiver.setAutomaticSync(second, true);
+    await b.close();
+    final autoEngine = SyncEngine(
+      repository: receiver,
+      storage: drive,
+      recovery: rightRecovery,
+      loadKey: b.loadKey,
+      isUnlocked: () => true,
+      changeDebounce: Duration.zero,
+      verifyWorkspace: (_, _) async {},
+    );
+    try {
+      final converged = autoEngine.changes.firstWhere(
+        (s) => s.phase == SyncPhase.upToDate,
+      );
+      await autoEngine.syncNow(manual: true);
+      await converged.timeout(const Duration(seconds: 20));
+      expect((await receiver.tasks()).length, 133);
+      expect(autoEngine.status.phase, SyncPhase.upToDate);
+      expect(autoEngine.status.waiting, 0);
+    } finally {
+      await autoEngine.close();
+    }
+  });
+
+  test('localOnly watcher tick with zero local pending preserves armed continuation timer', () async {
+    await a.syncNow(manual: true);
+    await b.syncNow(manual: true);
+    for (var i = 0; i < 132; i++) {
+      await sender.addTask(TaskDraft(title: 'LocalOnly preserve $i'));
+    }
+    await a.syncNow(manual: true);
+    await receiver.setAutomaticSync(second, true);
+
+    await b.close();
+    final autoEngine = SyncEngine(
+      repository: receiver,
+      storage: drive,
+      recovery: rightRecovery,
+      loadKey: b.loadKey,
+      isUnlocked: () => true,
+      changeDebounce: const Duration(milliseconds: 120),
+      verifyWorkspace: (_, _) async {},
+    );
+    try {
+      final converged = autoEngine.changes.firstWhere(
+        (s) => s.phase == SyncPhase.upToDate,
+      );
+      await autoEngine.syncNow(manual: true);
+      expect(autoEngine.status.phase, SyncPhase.pending);
+      expect(autoEngine.status.waiting, greaterThan(0));
+      // Simulate file-watcher notification right after bounded pass: must NOT
+      // cancel the continuation timer scheduled for remaining groups.
+      await autoEngine.syncNow(localOnly: true);
+      await converged.timeout(const Duration(seconds: 20));
+      expect((await receiver.tasks()).length, 133);
+      expect(autoEngine.status.waiting, 0);
+      expect(autoEngine.status.phase, SyncPhase.upToDate);
+    } finally {
+      await autoEngine.close();
     }
   });
 }

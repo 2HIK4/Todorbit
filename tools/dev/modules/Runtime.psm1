@@ -7,6 +7,119 @@ function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 }
 
+function Invoke-SmartImportWindowsDelivery {
+    param(
+        [string]$ApplicationBinary,
+        [ValidateSet('cold', 'warm', 'restart', 'upgrade', 'all')][string]$Delivery = 'all',
+        [string]$PreviousPortable,
+        [string]$PreviousSha256,
+        [switch]$Json
+    )
+    $arguments = @('-m', 'tools.smart_import.windows_delivery', $Delivery)
+    if ($ApplicationBinary) { $arguments += @('--binary', $ApplicationBinary) }
+    if ($PreviousPortable) { $arguments += @('--previous-portable', $PreviousPortable) }
+    if ($PreviousSha256) { $arguments += @('--previous-sha256', $PreviousSha256) }
+    $requested = if ($Delivery -eq 'all') { @('cold', 'warm') } else { @($Delivery) }
+    Invoke-SmartImportDeliveryRun -Platform Windows -Arguments $arguments -Requested $requested -TimeoutSeconds 160 -Json:$Json
+}
+
+function Invoke-SmartImportAndroidDelivery {
+    param(
+        [ValidateSet('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection', 'activity-recreation', 'grant-revocation', 'delayed-picker', 'interrupted-lease', 'app-lock', 'profile-transition', 'foreground', 'native', 'lifecycle', 'all')][string]$Delivery = 'all',
+        [string]$Device,
+        [string]$CandidateApk,
+        [string]$CandidateSha256,
+        [string]$FixtureApk,
+        [string]$FixtureSha256,
+        [switch]$Json
+    )
+    $arguments = @('tools/smart_import/android_delivery.py', $Delivery)
+    $adb = try { Resolve-TodorbitTool 'adb' } catch { $null }
+    if ($adb) { $arguments += @('--adb', $adb) }
+    if ($env:ANDROID_HOME -and (Test-Path (Join-Path $env:ANDROID_HOME 'build-tools'))) {
+        $buildTools = Get-ChildItem (Join-Path $env:ANDROID_HOME 'build-tools') -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+        if ($buildTools) {
+            $aapt = Join-Path $buildTools.FullName 'aapt2.exe'
+            if (Test-Path -LiteralPath $aapt -PathType Leaf) { $arguments += @('--aapt', $aapt) }
+        }
+    }
+    if ($Device) { $arguments += @('--device', $Device) }
+    if ($CandidateApk) { $arguments += @('--app', $CandidateApk) }
+    if ($CandidateSha256) { $arguments += @('--app-hash', $CandidateSha256) }
+    if ($FixtureApk) { $arguments += @('--fixture-apk', $FixtureApk) }
+    if ($FixtureSha256) { $arguments += @('--fixture-hash', $FixtureSha256) }
+    $requested = switch ($Delivery) {
+        'all' { @('cold-view', 'warm-view', 'generic-share', 'duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection', 'activity-recreation', 'grant-revocation', 'delayed-picker', 'interrupted-lease', 'app-lock', 'profile-transition') }
+        'foreground' { @('delayed-picker', 'app-lock') }
+        'native' { @('activity-recreation', 'grant-revocation', 'delayed-picker', 'interrupted-lease', 'app-lock', 'profile-transition') }
+        'lifecycle' { @('duplicate-view', 'process-recovery', 'preview-tabs', 'replacement-protection') }
+        default { @($Delivery) }
+    }
+    $lock = $null
+    if ($Device -match '^emulator-\d+$' -and $CandidateApk -and $FixtureApk) {
+        $resource = "android_smart_import_$Device"
+        $lock = Acquire-ResourceLock -ResourceName $resource -TimeoutSeconds 10 -Global
+        if (-not $lock.Acquired) { throw "The disposable emulator is already reserved: $Device" }
+    }
+    try {
+        Invoke-SmartImportDeliveryRun -Platform Android -Arguments $arguments -Requested $requested -TimeoutSeconds 420 -Json:$Json
+    } finally {
+        if ($lock -and $lock.Acquired) { Release-ResourceLock -ResourceName $resource -Global }
+    }
+}
+
+function Invoke-SmartImportDeliveryRun {
+    param([string]$Platform, [string[]]$Arguments, [string[]]$Requested, [int]$TimeoutSeconds, [switch]$Json)
+    $repo = Get-RepoRoot
+    $runId = "smart-import-$($Platform.ToLowerInvariant())-" + [guid]::NewGuid().ToString('N')
+    $outputDir = Join-Path $repo ".buildlog/verify/$runId"
+    $log = Join-Path $outputDir 'delivery.log'
+    $run = Invoke-BoundedProcess -FilePath (Resolve-TodorbitTool 'python') `
+        -Arguments $Arguments -WorkingDirectory $repo -RepoRoot $repo -LogFile $log `
+        -TimeoutSeconds $TimeoutSeconds -InactivityTimeoutSeconds ($TimeoutSeconds - 5)
+    try {
+        $observed = $run.Output | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $observed -or $observed.Status -notin @('PASS', 'FAIL', 'BLOCKED')) {
+            throw 'Missing valid delivery result.'
+        }
+    } catch {
+        $observed = [pscustomobject]@{ Status = 'FAIL'; Reason = $run.Status; Cleanup = 'unknown' }
+    }
+    if ($run.ExitCode -ne 0 -and $observed.Status -eq 'PASS') {
+        $observed.Status = 'FAIL'
+    }
+    if ($observed.Status -eq 'PASS' -and @($requested | Where-Object { $observed.Checks.$_ -ne 'PASS' }).Count) {
+        $observed.Status = 'FAIL'
+    }
+    $passed = @($requested | Where-Object { $observed.Checks.$_ -eq 'PASS' })
+    $failed = @($requested | Where-Object { $observed.Checks.$_ -eq 'FAIL' })
+    if ($observed.Status -eq 'FAIL' -and -not $failed) { $failed = @('runtime') }
+    $notRun = @($requested | Where-Object { $_ -notin $passed -and $_ -notin $failed })
+    $receipt = New-VerificationReceipt -Scope $runId -RequiredChecks $requested `
+        -ExecutedChecks @($passed + $failed) -FailedChecks $failed -SkippedChecks $notRun `
+        -TotalDurationSeconds $run.DurationSeconds -SelectionRationale "Isolated Smart Import native delivery on $Platform"
+    if ($observed.Status -eq 'BLOCKED') {
+        $receipt.OverallOutcome = 'BLOCKED'
+        $receipt.RemainingMandatoryGates = @($observed.Reason)
+    }
+    $receipt | Add-Member -NotePropertyName 'Source' -NotePropertyValue (git -C $repo rev-parse HEAD)
+    $receipt | Add-Member -NotePropertyName 'Dirty' -NotePropertyValue ([bool]@(git -C $repo status --porcelain))
+    $receipt | Add-Member -NotePropertyName 'ToolkitVersion' -NotePropertyValue (Get-TestRegistry).Version
+    $receipt | Add-Member -NotePropertyName 'Environment' -NotePropertyValue ([Environment]::OSVersion.VersionString)
+    $receipt | Add-Member -NotePropertyName 'Runtime' -NotePropertyValue $observed
+    $receipt | Add-Member -NotePropertyName 'LogFile' -NotePropertyValue $log
+    $receiptPath = Join-Path $outputDir 'result.json'
+    $receiptJson = $receipt | ConvertTo-Json -Depth 8
+    [IO.File]::WriteAllText($receiptPath, $receiptJson, [Text.UTF8Encoding]::new($false))
+    if ($Json) { Write-Output $receiptJson }
+    else { Write-Host "$Platform Smart Import delivery: $($receipt.OverallOutcome). Receipt: $receiptPath" }
+    if ($receipt.OverallOutcome -ne 'PASS') {
+        throw "$Platform Smart Import delivery $($receipt.OverallOutcome). $($observed.Reason) Receipt: $receiptPath"
+    }
+}
+
 function Invoke-WindowsRuntimeAutomation {
     [CmdletBinding()]
     param(
@@ -451,4 +564,4 @@ function Invoke-AndroidRuntimeAutomation {
     return $result
 }
 
-Export-ModuleMember -Function Invoke-WindowsRuntimeAutomation, Invoke-AndroidRuntimeAutomation
+Export-ModuleMember -Function Invoke-WindowsRuntimeAutomation, Invoke-AndroidRuntimeAutomation, Invoke-SmartImportWindowsDelivery, Invoke-SmartImportAndroidDelivery

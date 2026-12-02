@@ -2,10 +2,22 @@ name: Windows checks
 
 on:
   workflow_call:
+    inputs:
+      smart_import:
+        description: Enable Smart Import for Experimental prerelease packaging
+        required: false
+        type: boolean
+        default: false
     secrets:
       GOOGLE_DRIVE_RELEASE_CONFIG:
         required: false
   workflow_dispatch:
+    inputs:
+      smart_import:
+        description: Enable Smart Import for Experimental prerelease packaging
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -104,7 +116,14 @@ jobs:
           "TODORBIT_GOOGLE_DRIVE_CONFIG=$driveConfigPath" >> $env:GITHUB_ENV
       - name: Build Windows Release
         shell: pwsh
-        run: ./tools/build-windows-release.ps1
+        env:
+          SMART_IMPORT: ${{ inputs.smart_import }}
+        run: |
+          $enable = $env:SMART_IMPORT -eq 'true'
+          if ($enable -and $env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement') {
+            throw 'Smart Import opt-in is restricted to the Experimental branch.'
+          }
+          ./tools/build-windows-release.ps1 -SmartImport:$enable
       - name: Verify C++ runtime packaging gates
         shell: pwsh
         run: ./tools/test-windows-crt.ps1

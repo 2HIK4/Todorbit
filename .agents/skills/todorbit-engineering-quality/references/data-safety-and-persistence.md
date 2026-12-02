@@ -14,9 +14,12 @@ Todorbit is an offline-first productivity system. User tasks, planned schedules,
 
 ---
 
-## 2. SQLite Schema Evolution (Current: Schema 28)
+## 2. SQLite Schema Evolution
 
 The schema version is tracked in `lib/data/app_database.dart` via `AppDatabase.currentSchemaVersion`.
+Keep storage and Sync record compatibility distinct. When a migration adds
+local-only tables, verify preserved wire envelopes independently of the
+new storage version and the companion and full-snapshot version gates.
 
 ### Migration Invariants:
 1. **Never alter historical migrations**: Migrations from version `N` to `N+1` are permanent history.
@@ -108,3 +111,20 @@ transaction; actual work and task identity survive. Cover these contracts using
   snapshots (`BackupService`) or Google Drive sync journals. Once attached to a
   task, copy the bytes into managed SQLite `task_resources` with independent copy
   semantics so inbox deletion never breaks task attachments and vice versa.
+- Sync continuation, conflict skip scoping & fresh-profile seeding:
+  - Never cancel an armed `_continuation` timer on `localOnly` watcher ticks with
+    `pending == 0`, and never schedule `_continuation` before `_running = null` and
+    lease release in `_exchangeRequested`.
+  - Keep strict causal `ORDER BY g.first_sequence, g.device_id` when selecting
+    candidate mutation groups; skip already-blocked `recordConflict` groups only
+    when their `needsDecision`-scoped `conflictKeys` signature (`recordSig`) matches.
+  - Refresh `SyncController.snapshot` immediately after pairing commit and never
+    emit untouched factory-default values into `portable_preferences` during
+    `AppController.initialize()`.
+- Smart Import Schema `30` & commit-handoff boundaries:
+  - Keep `smart_import_receipts` strictly local (zero `sync_capture_*` triggers)
+    and keep `AppDatabase.syncRecordSchemaVersion = 29` while
+    `AppDatabase.currentSchemaVersion = 30`.
+  - Guarded multi-table commits (`SmartImportRepository.commitConfirmedImport`)
+    must execute through `db.transactionWithCommitGuard` so App Lock access
+    is rechecked after Sync bookkeeping and before the outer Drift commit.

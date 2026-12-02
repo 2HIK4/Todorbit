@@ -4,6 +4,11 @@ Use for the affected interface; this is not an instruction to redesign an app.
 Existing product tokens and Windows Fluent/Android Material conventions take
 priority over generic styling or supplemental Apple HIG advice.
 
+For editable previews, share UI fields across editors and keep the save
+command scoped to the preview owner. Mark contextual existing items
+read-only from renderer through gesture dispatch. Apply the
+[Todorbit draft preview rule](../../../../docs/UI_DESIGN_SYSTEM.md).
+
 ## UX Necessity Review
 
 For every screen, major component or workflow created/evaluated, ask:

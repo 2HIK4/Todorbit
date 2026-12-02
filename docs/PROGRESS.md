@@ -1,5 +1,161 @@
 # Progress
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge preparation (2026-12-02)
+
+- Completed pre-merge checks, independent read-only adversarial release-readiness review (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8`: `0 Blocker`, `0 High`, `0 Medium`, `3 Low` resolved), and Beta 31 candidate preparation (`1.0.19-beta.31+54` in `pubspec.yaml` and `widget-shell-probe.csproj`).
+- Fixed process-tree cleanup in `tools/test_smart_import_runtime.py` (`taskkill /PID ... /T /F`), added `-SmartImport` payload/ProgID support to `tools/prepare-windows-sandbox-acceptance.ps1` and `tools/windows-sandbox-acceptance.ps1`, added prerelease Experimental opt-in gating to `.github/workflows/android-release.yml` and `.github/workflows/windows-ci.yml`, updated `tools/test_prepare_android_release.py`, and created `docs/TODORBIT_BETA_31_RELEASE_NOTES.md` and `docs/ANDROID_BETA_31_RELEASE_NOTES.md`.
+- Passed pre-merge static analysis, Python/governance/security checks (`82` tests + `13` governance tests + `0` doc errors), native `widget-shell-probe` Release build + isolated `--self-test` (`FileVersion=1.0.19.54`), `51` Smart Import/migration/protocol Dart tests, `87` Sync/repository/backup/preference Dart tests, and `:app:testGithubDebugUnitTest`. Ready for PR integration into `feature/todorbit-beta27-refinement` followed by exact-candidate Windows Release/installer/portable/Sandbox artifact generation.
+
+## Smart Import release readiness inventory (2026-12-02)
+
+- Completed release readiness inventory from checkpoint `7520063`: all four live Drive Sync stages (Standard, mixed-version Standard, Private Encrypted, mixed-version Private) are closed and preserved; Windows Profile 25/100/250 receipts (`smart-import-final-25`, `smart-import-final-100`, `smart-import-profile-v3-250`) and hosted 16 KiB Android debug (`46670504148`, `46673442888`) remain valid for their Smart Import scopes; Sandbox payload hashes in `.buildlog/sandbox-acceptance-4448fb47cbee4f798c58745e4c345995/payload/packages.json` all verified `true`.
+- Remaining owner-dependent gates recorded in [Deferred verification](DEFERRED_VERIFICATION.md#smart-import-release-readiness-checkpoint-2026-12-02): Windows Sandbox (`1.11 GiB` host free RAM), elevated WPR native GPU/composition capture + physical Android Profile, physical OEM Android acceptance + above-floor (`> 53`) signed upgrade, and Experimental integration/final candidate CI.
+
+## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
+
+- Verified live Private Encrypted Sync and bidirectional mixed-version Private Sync across `private-client-a` (`Release-sync-fixed`), `private-client-b` (`Release-sync-fixed`), and `private-beta30` (`previous-beta30`, schema 29) on separate disposable workspace `628d9cb9-594e-40f6-9378-47593101b658` (`account_id = 02188732760954166424`).
+- Confirmed persisted Google auth + encryption access after restart, zero planner mutations before Apply, AES-256-GCM encrypted cloud payloads (`todorbit-sync:1:aes256gcm`), exact 3-way row parity across all 9 planner tables (`tasks = 21`, `task_parent_links = 15`, `task_dependencies = 4`, `task_checklist_groups = 2`, `task_checklist = 2`, `fixed_events = 1`, `work_sessions = 2`), duplicate/replay protection, local-only `smart_import_receipts` (`3` on A, `0` on B, absent on Beta 30), bidirectional old-to-current completion of `Review the drawings` (`4d405e86-a0cc-40de-9adb-b36f96571760`), and preservation of Standard Sync workspace `e3aaec56-ff99-50da-8479-9ad972823330`.
+
+## Mixed-version Standard Sync & Private Sync preparation (2026-12-02)
+
+- Verified bidirectional mixed-version Standard Sync between `sync-beta30-standard` (`previous-beta30`, schema 29) and `sync-client-a` / `sync-client-b` (`Release-sync-fixed`, schema 30) on workspace `e3aaec56-ff99-50da-8479-9ad972823330`: exact row-level parity across all 9 planner tables (`categories = 2`, `projects = 2`, `tasks = 21`, `task_parent_links = 15`, `task_dependencies = 4`, `task_checklist_groups = 2`, `task_checklist = 2`, `fixed_events = 1`, `work_sessions = 2`), old-to-current completion of `Review the drawings` (`a5e1a282-232d-4882-bbf0-d3e7680958c9`) converged across all 3 peers after restart with zero duplicates, and `smart_import_receipts` remained local-only.
+- Confirmed via `lib/data/cloud/sync_generation.dart` that one Google account supports one active workspace tip (`tips.length > 1` triggers `Concurrent sync replacements`), so Private Sync requires a separate disposable Google account.
+- Prepared clean persistent Private Sync profiles (`private-client-a`, `private-client-b`, `private-beta30`) under `%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\` and stopped for owner-authorized Google sign-in + recovery setup.
+
+## Live Standard Sync Smart Import verification (2026-12-02)
+
+- Verified Google authorization survival across close/reopen on persistent TDAT sessions `sync-client-a` and `sync-client-b` (new Standard workspace `e3aaec56-ff99-50da-8479-9ad972823330`, distinct from production and the Nov workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc`).
+- Verified zero Sync mutations before Apply (`draft-1.json` saved locally, `tasks = 0`, `sync_journal = 0`), atomic Apply + cross-client convergence across `course.todorbit`, `mixed.todorbit`, and `dependencies.todorbit` (`categories = 2`, `projects = 2`, `tasks = 21`, `fixed_events = 1`, `work_sessions = 2`, `task_parent_links = 15`, `task_checklist_groups = 2`, `task_checklist = 2`, `task_dependencies = 4`, `sync_journal = 51`, `sync_remote_objects = 3`), duplicate/replay protection, local-only `smart_import_receipts` (`3` on A, `0` on B), preservation of prior records, and restart convergence on `sync-client-b`.
+- Remaining owner-authorized live Drive gates: Private Sync (requires owner-held encryption recovery material) and mixed-version `previous-beta30` peer sign-in from `WinSta0\Default`.
+
+## TDAT persistent session lifecycle & launcher hardening (2026-12-02)
+
+- Investigated `--resume` `ArgumentException` at `tools/isolated-launcher/Program.cs:line 34`: `%TEMP%\Todorbit isolated GUI 136d8edf...` and `27751dd7...` had their contents purged during `%TEMP%` cleanup (`2026-12-02 10:55`), leaving empty directories without `launcher-owner.txt`.
+- Hardened `tools/isolated-launcher/Program.cs` and added `tools/dev/app_automation/persistent_sessions.py` + `cli.py` subcommands (`sessions`, `session-create`, `session-resume`, `session-show`, `session-cleanup`) to support two lifecycles: temporary (`%TEMP%` / `.buildlog/app/run-*`) and persistent (`%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\<id>`), with strict `launcher-owner.txt` + `launcher-meta.json` SHA-256 ownership, duplicate-instance protection, production-path rejection, actionable diagnostics, and controlled non-automatic cleanup.
+- Added permanent regression tests in `tools/test_app_automation.py` (`19` passed) and `tools/test_smart_import_runtime.py` (`20` passed), validated `Release-sync-fixed` provenance, and prepared two clean persistent schema-30 profiles (`sync-client-a`, `sync-client-b`) verified across launch, close, and resume for interactive Google sign-in handover.
+
+## Sync apply-loop starvation, pairing UI & fresh-profile defaults (2026-12-01)
+
+- Fixed `SyncApplyRepository` (`lib/data/sync_apply_repository.dart`, `lib/data/sync_exchange_models.dart`) so previously blocked `recordConflict` groups store `recordSig` + `conflictKeys` restricted to `needsDecision` records and skip unchanged re-evaluations while keeping causal `ORDER BY g.first_sequence, g.device_id`.
+- Fixed `SyncEngine` (`lib/data/cloud/sync_engine.dart`) so bounded 128-step passes with forward progress schedule automatic `_continuation` in `_exchangeRequested`'s `finally` (after `_running = null` and lease release), `SyncEngineStatus.waiting` propagates across status emissions, and `localOnly` watcher ticks with `pending == 0` preserve armed `_continuation` timers.
+- Fixed `SyncController` (`lib/app/sync_controller.dart`) and `SyncSettingsPage` (`lib/features/settings/sync_settings_page.dart`) to expose `pairingInProgress`, refresh `snapshot` immediately upon pairing commit, and distinguish `'Setting up sync'`, `'Initial sync in progress'`, and reactive `'Waiting to apply: N'` counts.
+- Fixed `AppController.initialize()` (`lib/app/app_controller.dart`) so untouched fresh installs do not seed factory-default values into `portable_preferences`, while preserving intentional user customizations, upgraded-profile non-default settings, and genuine conflict detection.
+- Passed `278` focused Sync & Smart Import tests, rebuilt/verified `Release-sync-fixed`, and prepared two clean schema-30 isolated profiles (`client-a-clean`, `client-b-clean`) for empty-account disposable live verification (preserving workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc` untouched).
+
+## TDAT isolated launcher & desktop boundary (2026-12-01)
+
+- Fixed `tools/isolated-launcher/Program.cs` stdout/stderr pipe-inheritance hang by
+  launching `Todorbit.exe` via Win32 `CreateProcessW` with `bInheritHandles = false` and
+  `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_UNICODE_ENVIRONMENT`, plus bounded
+  `WaitForInputIdle(5000)` and `HasExited` readiness verification.
+- Added permanent regression tests in `tools/test_smart_import_runtime.py` proving
+  `isolated-launcher` returns within 30s while `Todorbit.exe` remains running.
+- Documented the `WinSta0\exebox-*` vs `WinSta0\Default` desktop isolation boundary in
+  [Application automation](APPLICATION_AUTOMATION.md) and `.agents/skills/todorbit-app-automation/SKILL.md`.
+
+## Smart Import hosted Android verification (2026-12-01)
+
+Pushed the isolated feature ref and completed Native Verification Closure on the
+16 KiB API 36 emulator (`f732f1c`):
+
+- Fixed the `AndroidUpdater` (`703`/`704`) vs `SMART_IMPORT_PICKER` (`705`) request-code
+  collision, added permanent regression checks in `test/smart_import_platform_test.dart`
+  and `tools/test_smart_import_runtime.py`, and recorded the rule in the engineering skill.
+- Bound `SmartImportFiles` and `SmartImportDelivery` pending/leased/picker state to
+  profile directory + restore generation so delayed callbacks from a prior profile
+  cannot leak into a replacement profile.
+- Replaced flaky emulator IME PIN typing in `app-lock` with deterministic lease
+  observation while locked, provider read completion while locked, and verified
+  Dart acknowledgement while `Todorbit is locked` stays visible with preserved
+  draft and zero SQLite writes.
+- All 6 `native` scenarios passed in [run 46670504148](https://github.com/2HIK4/Todorbit/actions/runs/46670504148),
+  and all 13 scenarios passed together reusing the exact APK pair in
+  [run 46673442888](https://github.com/2HIK4/Todorbit/actions/runs/46673442888).
+- Verified `tools/isolated-launcher` Roslyn Release build (`0` warnings/errors),
+  staged the prior `v1.0.19-beta.30` Drive-enabled wire-schema-29 peer alongside
+  `client-a`/`client-b`, and added `.buildlog/smart-import-live-sync/check-sync-peers.py`.
+- The [hosted checkpoint](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01)
+  records observed Android results, Drive pairing commands, and remaining owner-dependent gates.
+
+## Smart Import final verification (2026-12-01)
+
+Completed Windows Profile and durable Apply checks for 25, 100 and 250
+items. Prepared corrected verification-only Windows packages and the
+offline guest stage. Prepared the 16 KiB Smart Import debug lane and the
+protected verification-only signing opt-in. The [final verification
+handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+contains exact owner actions and release boundaries.
+
+## TDAT application automation (2026-12-01)
+
+Added a reusable Windows portable session, a general workspace smoke and
+four Smart Import scenarios.
+The Week drag reproduced a real Escape cancellation defect. The preview
+now routes Escape to the active gesture even when the toolbar held focus.
+The rebuilt enabled verification artifact passed Day/Week body movement,
+Week end resize, Month drop, undo/redo, shared draft and restart checks.
+The same profile retained checksummed draft state while planner, journal and
+receipt snapshots stayed equal. The search scenario proved native text entry
+and keyboard clearing. [Application automation](APPLICATION_AUTOMATION.md)
+[Evidence ledger](TEST_RUN_LEDGER.md#tdat-application-automation-2026-12-01)
+
+## Smart Import Phase 5B (2026-11-30)
+
+Verified the staged Windows portable's native consent, migration, prior
+main and companion binary protection and restored-copy rollback. Recorded Week resize, Month
+date drop and Undo/Redo through native Windows input. Prepared an offline
+Sandbox payload and recorded Android, Drive and native runtime prerequisites
+in the [Phase 5B handover](SMART_IMPORT_PHASE5B.md).
+
+## Smart Import Phase 5 (2026-11-30)
+
+Reproduced and corrected the compact search label and late App Lock window.
+Verified local wire-29 Smart Import exchange in Standard and Private modes.
+The [readiness assessment](SMART_IMPORT_PHASE5.md) records artifact evidence,
+remaining owner actions and exact-candidate acceptance gates.
+
+## Smart Import Phase 4 (2026-11-30)
+
+Extended TDAT with deterministic protocol fixtures, host and database safety
+suites, screenshot and performance capture, and native delivery harnesses.
+See the [handover](SMART_IMPORT_VERIFICATION.md), [test ledger](TEST_RUN_LEDGER.md#smart-import-phase-4-2026-11-30)
+and [review](AI_REVIEW_HISTORY.md#smart-import-phase-4-2026-11-30).
+
+## Smart Import Phase 3 (2026-11-30)
+
+Implemented the v1 adapter, schema and examples, Experimental build opt-in,
+offline AI guidance, and Windows and Android foreground file delivery.
+The next checkpoint is the permanent [Smart Import TDAT extension](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-deferred-verification-manifest).
+See the [ledger](TEST_RUN_LEDGER.md#smart-import-phase-3-2026-11-30) and the
+[independent review](AI_REVIEW_HISTORY.md#smart-import-phase-3-2026-11-30).
+
+## Smart Import Phase 2 (2026-11-30)
+
+Added the internal List and Calendar workspace, draft editors, shared
+history, recovery, and reviewed create-only Apply. The next phase hands
+parsed input to the [foreground adapter entry point](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-implementation-and-adapter-handover).
+See the [verification ledger](TEST_RUN_LEDGER.md#smart-import-phase-2-2026-11-30)
+and [deferred acceptance](DEFERRED_VERIFICATION.md#smart-import-phase-2-acceptance-2026-11-30).
+
+## Smart Import Phase 1 (2026-11-29)
+
+Implemented the internal import engine, one recoverable draft, read-only
+planner comparison and transactional create-only apply on the isolated
+`codex/smart-import-phase-zero` branch. Storage schema 30 has local receipts
+and keeps Sync wire schema 29. Focused verification and independent review
+are recorded in the [ledger](TEST_RUN_LEDGER.md#smart-import-phase-1-2026-11-29)
+and [review history](AI_REVIEW_HISTORY.md#smart-import-phase-1-2026-11-29).
+The [preview handover](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-1-implementation-and-preview-handover)
+defines the actual interfaces. The next owner decision is authorization
+for the interactive Windows and Android previews.
+
+## Smart Import Phase 0 (2026-11-29)
+
+Completed the source audit and implementation proposal on the isolated
+`codex/smart-import-phase-zero` branch from Experimental `4b5e360`. The
+[proposal](proposals/SMART_IMPORT_ARCHITECTURE.md) retains the planning audit
+and independent safety review.
+
 ## Permanent engineering protocol (2026-11-29)
 
 Experimental integration is tracked in [PR #24](https://github.com/2HIK4/Todorbit/pull/24).

@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -6,6 +7,11 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val smartImportDefine = project.findProperty("dart-defines")?.toString()?.split(',')
+    ?.mapNotNull { runCatching { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }.getOrNull() }
+    ?.lastOrNull { it.startsWith("TODORBIT_SMART_IMPORT_ENABLED=") }
+val smartImportEnabled = smartImportDefine == "TODORBIT_SMART_IMPORT_ENABLED=true"
 
 android {
     if (project.findProperty("split-per-abi")?.toString() == "true") {
@@ -26,6 +32,8 @@ android {
     defaultConfig {
         // Development Android identity; preserve this and signing identity for upgrades.
         applicationId = "io.github.hik4.todorbit"
+        buildConfigField("boolean", "SMART_IMPORT_ENABLED", smartImportEnabled.toString())
+        manifestPlaceholders["smartImportEnabled"] = smartImportEnabled.toString()
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26

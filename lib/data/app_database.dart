@@ -16,11 +16,14 @@ import 'sync_device_schema.dart';
 class AppDatabase extends GeneratedDatabase {
   AppDatabase(super.executor);
 
-  static const currentSchemaVersion = 29;
-  // These versions have identical immutable Sync recovery-table layouts.
-  static const compatibleSyncHistorySchemas = {26, 27, 28, 29};
+  static const currentSchemaVersion = 30;
+  // Schema 30 adds local import receipts only. Keep envelopes readable by
+  // schema-29 peers and leave their portable fields and journals unchanged.
+  static const syncRecordSchemaVersion = 29;
+  static const compatibleSyncHistorySchemas = {26, 27, 28, 29, 30};
   bool _syncGroupingReady = false;
   final Object _syncGroupZone = Object();
+  final Object _syncSnapshotZone = Object();
 
   Future<T> _syncWrite<T>(Future<T> Function() action) async {
     if (Zone.current[_syncGroupZone] == true) return action();
@@ -71,13 +74,40 @@ class AppDatabase extends GeneratedDatabase {
   Future<T> transaction<T>(
     Future<T> Function() action, {
     bool requireNew = false,
+  }) => _writeTransaction(action, requireNew: requireNew);
+
+  /// Checks authorization after Sync bookkeeping, before handing the outer
+  /// write to Drift to commit.
+  Future<T> transactionWithCommitGuard<T>(
+    Future<T> Function() action,
+    void Function()? beforeCommit,
+  ) async {
+    if (beforeCommit == null) return transaction(action);
+    if (Zone.current[_syncGroupZone] == true ||
+        Zone.current[_syncSnapshotZone] == true) {
+      throw StateError('A commit guard requires the outer transaction.');
+    }
+    return _writeTransaction(action, beforeCommit: beforeCommit);
+  }
+
+  Future<T> _writeTransaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+    void Function()? beforeCommit,
   }) async {
     if (Zone.current[_syncGroupZone] == true) {
       return super.transaction(action, requireNew: requireNew);
     }
+    final runWithoutGroup = beforeCommit == null
+        ? action
+        : () async {
+            final result = await action();
+            beforeCommit();
+            return result;
+          };
     if (!_syncGroupingReady) await customSelect('SELECT 1').get();
     if (!_syncGroupingReady) {
-      return super.transaction(action, requireNew: requireNew);
+      return super.transaction(runWithoutGroup, requireNew: requireNew);
     }
     return super.transaction(
       () => runZoned(() async {
@@ -89,7 +119,7 @@ class AppDatabase extends GeneratedDatabase {
         final context = await customSelect(
           'SELECT capture_enabled,mutation_group FROM sync_capture_context WHERE id=1',
         ).getSingle();
-        if (context.read<int>('capture_enabled') == 0) return action();
+        if (context.read<int>('capture_enabled') == 0) return runWithoutGroup();
         if (context.readNullable<String>('mutation_group') != null) {
           throw StateError(
             'An unfinished sync mutation group needs recovery. Preserve this profile and its queue.',
@@ -108,6 +138,7 @@ class AppDatabase extends GeneratedDatabase {
         await super.customStatement(
           'UPDATE sync_capture_context SET mutation_group=NULL WHERE id=1',
         );
+        beforeCommit?.call();
         return result;
       }, zoneValues: {_syncGroupZone: true}),
       requireNew: requireNew,
@@ -117,7 +148,9 @@ class AppDatabase extends GeneratedDatabase {
   /// A consistent read without opening a captured mutation group or waking the
   /// sync file watcher with writes to its own bookkeeping.
   Future<T> readSyncSnapshot<T>(Future<T> Function() action) =>
-      super.transaction(action);
+      super.transaction(
+        () => runZoned(action, zoneValues: {_syncSnapshotZone: true}),
+      );
 
   /// Resolve the database within a selected per-user data root. This also lets
   /// disposable profile tests exercise the same path as a packaged build.
@@ -286,6 +319,7 @@ class AppDatabase extends GeneratedDatabase {
         await upgradeSyncExchangeSchema(this);
         await upgradeSyncVisibilitySchema(this);
         await upgradeSyncDeviceCapture(this);
+        await _createImportReceipts();
         if (existing.isNotEmpty) {
           final reference = AppDatabase(NativeDatabase.memory());
           try {
@@ -312,6 +346,11 @@ class AppDatabase extends GeneratedDatabase {
             to != currentSchemaVersion) {
           throw StateError('No migration registered from schema $from to $to');
         }
+        if (from == 29) {
+          await _createImportReceipts();
+          await customStatement('PRAGMA user_version = $currentSchemaVersion');
+          return;
+        }
         if (from == 26 || from == 27 || from == 28) {
           if (from == 26) {
             await _createEventProjects();
@@ -331,6 +370,7 @@ class AppDatabase extends GeneratedDatabase {
             causal: true,
             visibility: true,
           );
+          await _createImportReceipts();
           await customStatement('PRAGMA user_version = $currentSchemaVersion');
           return;
         }
@@ -387,10 +427,27 @@ class AppDatabase extends GeneratedDatabase {
         if (from < 24) await upgradeSyncExchangeSchema(this);
         if (from < 25) await upgradeSyncVisibilitySchema(this);
         if (from < 26) await upgradeSyncDeviceCapture(this);
+        await _createImportReceipts();
         await customStatement('PRAGMA user_version = $currentSchemaVersion');
       }),
     ),
   );
+
+  Future<void> _createImportReceipts() async {
+    await customStatement('''
+    CREATE TABLE IF NOT EXISTS smart_import_receipts (
+      draft_id TEXT PRIMARY KEY NOT NULL,
+      plan_digest TEXT NOT NULL CHECK(length(plan_digest) = 64),
+      source_digest TEXT NOT NULL CHECK(length(source_digest) = 64),
+      committed_at TEXT NOT NULL,
+      created_json TEXT NOT NULL CHECK(json_valid(created_json))
+    )
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS smart_import_receipts_source
+      ON smart_import_receipts(source_digest)
+    ''');
+  }
 
   // GLOB treats '_' literally; LIKE would also hide user names like sqlitecustom.
   Future<List<Map<String, Object?>>> _schemaDefinition() async =>

@@ -86,7 +86,7 @@ function Build-TestRegistry {
 
         # Enforce non-cacheable / environment-gated / screenshot-side-effect tests in code
         # so `dev registry --refresh` can never reset or bypass cache eligibility.
-        if ($relPath -match 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$') {
+        if ($relPath -match 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|smart_import_(preview|platform)_test\.dart$|todorbit_protocol_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$') {
             $evidenceEligibility = 'Ineligible'
         }
 
@@ -157,11 +157,16 @@ function Build-TestRegistry {
             Path = $relPath
             Command = "python -m unittest discover -s tools -p $($file.Name)"
             Tier = if ($baseName -match 'boundary|architecture|safety|evidence') { 'Level2_Critical' } else { 'Level1_Fast' }
-            Features = @('architecture', 'dev-tools')
+            Features = @(switch ($baseName) {
+                'test_app_automation' { @('app-automation', 'dev-tools') }
+                'test_smart_import_schema' { @('smart-import-schema') }
+                'test_smart_import_runtime' { @('smart-import-runtime-self') }
+                default { @('architecture', 'dev-tools') }
+            })
             Platforms = @('Windows', 'Host')
             EvidenceReuse = 'Ineligible'
             Description = "Developer tool/architecture test: $baseName"
-            Prerequisites = @('python')
+            Prerequisites = @('python') + @(if ($baseName -eq 'test_smart_import_schema') { 'tools/smart_import/requirements.txt' })
         })
     }
 
@@ -180,8 +185,23 @@ function Build-TestRegistry {
     })
     $totalTestCases += 1
 
+    foreach ($tool in @(
+        @{ Name = 'app_automation'; Path = 'tools/dev/app_automation/cli.py'; Command = 'dev app run <scenario> -ApplicationBinary <path>'; Platform = 'Windows'; Requires = @('python', 'windows_release_bundle'); Feature = 'app-automation' },
+        @{ Name = 'smart_import_fixture'; Path = 'tools/smart_import/generate.dart'; Command = 'dev fixture smart-import <case>'; Platform = 'Host'; Requires = @('dart', 'pub_get'); Feature = 'smart-import-protocol' },
+        @{ Name = 'smart_import_windows_delivery'; Path = 'tools/smart_import/windows_delivery.py'; Command = 'dev runtime windows -Scenario smart-import -ApplicationBinary <path>'; Platform = 'Windows'; Requires = @('python', 'windows_release_bundle'); Feature = 'smart-import-windows' },
+        @{ Name = 'smart_import_android_delivery'; Path = 'tools/smart_import/android_delivery.py'; Command = 'dev runtime android -Scenario smart-import -Device emulator-N ...'; Platform = 'Android'; Requires = @('python', 'adb', 'aapt2', 'android_16k_emulator', 'candidate_and_test_apks'); Feature = 'smart-import-android' }
+    )) {
+        $testsList.Add([pscustomobject]@{
+            Id = "tool:$($tool.Name)"; Type = 'developer_tool'; Path = $tool.Path
+            Command = $tool.Command; Tier = 'Level3_DeferredRegression'; Features = @($tool.Feature)
+            Platforms = @($tool.Platform); EvidenceReuse = 'Ineligible'
+            Description = $tool.Name.Replace('_', ' '); Prerequisites = $tool.Requires
+        })
+    }
+
     $metrics = [pscustomobject]@{
-        TotalExecutableSuites = $testsList.Count
+        TotalExecutableSuites = @($testsList | Where-Object { $_.Type -ne 'developer_tool' }).Count
+        DeveloperTools = @($testsList | Where-Object { $_.Type -eq 'developer_tool' }).Count
         DartUnitAndWidgetSuites = $dartTestFiles.Count
         IntegrationSuites = $intTestFiles.Count
         ToolTestSuites = $pyTestFiles.Count + 1
@@ -274,9 +294,9 @@ function Test-TestRegistry {
     }
 
     # Check 4: Enforce cache-ineligibility invariants so registry edits cannot silently make non-cacheable tests eligible
-    $ineligiblePattern = 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$'
+    $ineligiblePattern = 'runtime_workflow_journey_test\.dart$|startup_recovery_journeys_test\.dart$|resource_journeys_test\.dart$|native_widget_launch_integration_test\.dart$|performance_benchmark_test\.dart$|smart_import_(preview|platform)_test\.dart$|todorbit_protocol_test\.dart$|lab_render_test\.dart$|published_update_discovery_test\.dart$'
     foreach ($entry in $registry.Tests) {
-        $mustBeIneligible = ($entry.Type -in @('integration_test', 'python_test', 'python_script')) -or ($entry.Path -match $ineligiblePattern)
+        $mustBeIneligible = ($entry.Type -in @('integration_test', 'python_test', 'python_script', 'developer_tool')) -or ($entry.Path -match $ineligiblePattern)
         if ($mustBeIneligible -and $entry.EvidenceReuse -ne 'Ineligible') {
             $issues.Add("Non-cacheable test '$($entry.Path)' must have EvidenceReuse='Ineligible' (found '$($entry.EvidenceReuse)').")
         }

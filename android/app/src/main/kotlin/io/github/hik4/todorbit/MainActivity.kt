@@ -50,11 +50,15 @@ class MainActivity : FlutterActivity() {
     private var activeAuthResult: MethodChannel.Result? = null
     private var currentAuthSessionId = 0L
     private lateinit var updater: AndroidUpdater
+    private val smartImport by lazy { SmartImportDelivery(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         currentInstance = this
-        intent.getStringExtra("alarmKey")?.let{AlarmDelivery.act(this,it,0);intent.removeExtra("alarmKey")}
+        smartImport.restore(savedInstanceState, intent)
+        if (intent.data?.scheme != "content") {
+            intent.getStringExtra("alarmKey")?.let{AlarmDelivery.act(this,it,0);intent.removeExtra("alarmKey")}
+        }
         // Apply the persisted policy before Flutter's first frame, including
         // startup failures or a slow database migration/restore review.
         if (AndroidSurfaces.privacy(this).optBoolean("enabled", true)) {
@@ -89,7 +93,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        initialLink = intent?.dataString
+        initialLink = intent?.dataString?.takeIf { intent.data?.scheme != "content" }
+        smartImport.connect(flutterEngine.dartExecutor.binaryMessenger)
         bridge = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todorbit/android")
         updater = AndroidUpdater(this)
         bridge.setMethodCallHandler { call, result ->
@@ -219,6 +224,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (smartImport.accept(intent)) return
         intent.getStringExtra("alarmKey")?.let{AlarmDelivery.act(this,it,0);intent.removeExtra("alarmKey")}
         setIntent(intent)
         intent.dataString?.let { initialLink = it; bridge.invokeMethod("openLink", it) }
@@ -256,6 +262,10 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (updater.onActivityResult(requestCode, resultCode)) return
+        if (requestCode == SMART_IMPORT_PICKER) {
+            smartImport.picked(resultCode, data)
+            return
+        }
         if(requestCode == 702) {
             googleResolutionOpen = false
             val reply=googleResult ?: return
@@ -407,7 +417,13 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        smartImport.save(outState)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
+        smartImport.disconnect()
         biometricCancellation?.cancel()
         biometricCancellation = null
         activeAuthResult?.let { old ->

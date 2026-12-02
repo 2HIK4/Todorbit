@@ -8,12 +8,16 @@ param(
   [switch]$GoogleDrive,
   [switch]$DisableGoogleDrive,
   [switch]$NoPub,
+  [switch]$SmartImport,
   [ValidateSet('github','play')][string]$Distribution = 'github',
   [int]$BuildNumber = 0
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'dev/native-command.ps1')
+if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
+  throw 'Smart Import opt-in is restricted to prerelease builds.'
+}
 if ($Mode -eq 'Release' -and $NoPub) {
   throw 'Release builds must regenerate mode-specific Flutter plugin tooling. Omit -NoPub; stale debug registrants can include development-only plugins.'
 }
@@ -40,6 +44,7 @@ try {
   if ($Bundle -and $SplitPerAbi) { throw 'SplitPerAbi applies only to APK builds.' }
   $arguments = @('build',$kind,"--$($Mode.ToLowerInvariant())")
   if ($NoPub) { $arguments += '--no-pub' }
+  if ($SmartImport) { $arguments += '--dart-define=TODORBIT_SMART_IMPORT_ENABLED=true' }
   $arguments += @('--flavor', $Distribution)
   $arguments += @('--target-platform','android-arm64,android-x64')
   if ($SplitPerAbi) { $arguments += '--split-per-abi' }

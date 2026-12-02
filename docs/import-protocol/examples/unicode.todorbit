@@ -1,0 +1,17 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "خطة التعلّم",
+  "description": "Synthetic multilingual sample",
+  "source": {
+    "name": "Démonstration",
+    "timeZone": "Asia/Amman"
+  },
+  "tasks": [
+    {
+      "id": "japanese",
+      "title": "日本語の学習",
+      "notes": "Café – اقرأ فصلًا 📖"
+    }
+  ]
+}

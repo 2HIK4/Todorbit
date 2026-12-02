@@ -75,7 +75,19 @@ if (-not (Test-Path -LiteralPath $outDir)) {
   New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 }
 
-$isccArgs = @(
+$buildReceipt = Get-Content -Raw -LiteralPath (Join-Path $bundle 'data\todorbit-build.json') | ConvertFrom-Json
+$association = @()
+if ($buildReceipt.smartImportEnabled -eq $true) {
+  if ($version -notmatch '^\d+\.\d+\.\d+-[0-9A-Za-z]') {
+    throw 'Smart Import associations are restricted to prerelease builds.'
+  }
+  $aotHash = (Get-FileHash -LiteralPath (Join-Path $bundle 'data\app.so') -Algorithm SHA256).Hash
+  if ($buildReceipt.aotSha256 -ne $aotHash) {
+    throw 'Smart Import build receipt does not match the Windows payload.'
+  }
+  $association = @('/DSmartImportEnabled')
+}
+$isccArgs = $association + @(
   "/DAppVersion=$version",
   "/DAppNumericVersion=$numericVersion",
   "/O$outDir",

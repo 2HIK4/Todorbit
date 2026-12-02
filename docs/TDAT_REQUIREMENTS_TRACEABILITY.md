@@ -15,6 +15,15 @@
 
 ---
 
+## Application scenario extension
+
+The 2026-12-01 [application automation checkpoint](APPLICATION_AUTOMATION.md)
+adds isolated packaged Windows journeys, semantic action and native gesture
+evidence, and a project skill. See the
+[evidence ledger](TEST_RUN_LEDGER.md#tdat-application-automation-2026-12-01)
+for current results and remaining platform gates. The table below preserves
+the original toolkit baseline.
+
 ## 2. Requirements Traceability & Status
 
 | ID | Mission Requirement | Status | Source Location | Test / Verification File | Verification Evidence & Honest Limits |

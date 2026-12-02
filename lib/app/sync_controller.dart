@@ -162,6 +162,7 @@ class SyncController extends ChangeNotifier {
   SyncResetService? reset;
   Map<String, dynamic>? resetState;
   String? resetStage;
+  bool pairingInProgress = false;
   SyncProblem? _problem;
   SyncProblem? get problem =>
       _problem ??
@@ -205,7 +206,10 @@ class SyncController extends ChangeNotifier {
               SyncPhase.error => 'Sync failed',
             });
 
-  int get conflictCount => status.conflicts;
+  int get conflictCount =>
+      status.phase == SyncPhase.disconnected && snapshot != null
+      ? snapshot!.conflicts
+      : status.conflicts;
 
   void setForeground(bool active) => engine.setForeground(active);
 
@@ -276,6 +280,7 @@ class SyncController extends ChangeNotifier {
           }
         }
       } catch (_) {}
+      pairingInProgress = false;
       busy = false;
       if (!_disposed) notifyListeners();
     }
@@ -380,6 +385,8 @@ class SyncController extends ChangeNotifier {
           );
           standardSync = (await pairing.saved())?.key.isStandard;
           needsRecoveryCode = false;
+          snapshot = await repository.syncExchangeStatus();
+          if (!_disposed) notifyListeners();
           await engine.syncNow(manual: true);
           return;
         }
@@ -410,24 +417,32 @@ class SyncController extends ChangeNotifier {
         );
       }
     }
-    final firstDevice = recoveryCode == null && await pairing.saved() == null;
-    final prepared = await pairing.prepare(
-      recoveryCode: recoveryCode,
-      password: password,
-      privateKey: privateKey,
-    );
-    if (!isUnlocked()) return;
-    await repository.activateSyncCapture(
-      workspaceId: prepared.binding.workspace,
-      accountId: prepared.binding.account,
-      deviceId: prepared.binding.device,
-      recovery: recovery,
-    );
-    await repository.setAutomaticSync(prepared.binding, true);
-    needsRecoveryCode = false;
-    standardSync = prepared.key.isStandard;
-    _standardIntroPending = prepared.key.isStandard && !prepared.introSeen;
-    recoveryReminder = firstDevice && !prepared.key.isStandard;
+    pairingInProgress = true;
+    if (!_disposed) notifyListeners();
+    try {
+      final firstDevice = recoveryCode == null && await pairing.saved() == null;
+      final prepared = await pairing.prepare(
+        recoveryCode: recoveryCode,
+        password: password,
+        privateKey: privateKey,
+      );
+      if (!isUnlocked()) return;
+      await repository.activateSyncCapture(
+        workspaceId: prepared.binding.workspace,
+        accountId: prepared.binding.account,
+        deviceId: prepared.binding.device,
+        recovery: recovery,
+      );
+      await repository.setAutomaticSync(prepared.binding, true);
+      needsRecoveryCode = false;
+      standardSync = prepared.key.isStandard;
+      _standardIntroPending = prepared.key.isStandard && !prepared.introSeen;
+      recoveryReminder = firstDevice && !prepared.key.isStandard;
+      snapshot = await repository.syncExchangeStatus();
+    } finally {
+      pairingInProgress = false;
+    }
+    if (!_disposed) notifyListeners();
     await _schedule(true);
     await engine.syncNow(manual: true);
   }
@@ -508,6 +523,8 @@ class SyncController extends ChangeNotifier {
     final binding = (await repository.syncExchangeStatus()).binding;
     if (binding == null) throw StateError('Pair this profile first');
     await repository.setAutomaticSync(binding, enabled);
+    snapshot = await repository.syncExchangeStatus();
+    if (!_disposed) notifyListeners();
     await _schedule(enabled);
     if (enabled) await engine.syncNow();
   });

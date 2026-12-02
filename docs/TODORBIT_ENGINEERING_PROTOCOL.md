@@ -68,6 +68,9 @@ entry points in [Testing](TESTING.md) and the applicable runner or catalog.
 Support focused and comprehensive checks as appropriate, deterministic isolated
 fixtures, self-tests and machine-readable receipts. Preserve failure signals,
 evidence invalidation, approval boundaries and profile isolation.
+Use [application automation](APPLICATION_AUTOMATION.md) for reusable live
+journeys. Establish stable control identifiers where appropriate and require
+an observable postcondition for every significant runtime interaction.
 
 ### E. Verify by risk and impact
 

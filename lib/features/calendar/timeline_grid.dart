@@ -34,6 +34,7 @@ class TimelineDayColumn extends StatefulWidget {
     this.scrollController,
     this.resolveDayAt,
     this.onInteractionFinished,
+    this.onTaskDropped,
   });
 
   final DateTime dayDate;
@@ -48,6 +49,7 @@ class TimelineDayColumn extends StatefulWidget {
   final ScrollController? scrollController;
   final DateTime Function(Offset globalPosition)? resolveDayAt;
   final Future<void> Function()? onInteractionFinished;
+  final void Function(CalendarItem, DateTime)? onTaskDropped;
 
   @override
   State<TimelineDayColumn> createState() => _TimelineDayColumnState();
@@ -192,7 +194,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
     final placements = engine.computePlacements(widget.items, widget.dayDate);
     final isToday = _isSameDay(widget.dayDate, DateTime.now());
 
-    return Listener(
+    final surface = Listener(
       onPointerDown: (event) => controller.trackPointer(event.pointer),
       onPointerCancel: (event) {
         if (!controller.ownsPointer(event.pointer)) return;
@@ -323,6 +325,20 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
           );
         },
       ),
+    );
+    final drop = widget.onTaskDropped;
+    if (drop == null) return surface;
+    return DragTarget<CalendarItem>(
+      onWillAcceptWithDetails: (details) =>
+          details.data.origin == CalendarItemOrigin.proposed &&
+          details.data.kind == CalendarItemKind.task,
+      onAcceptWithDetails: (details) {
+        final render = context.findRenderObject() as RenderBox?;
+        if (render == null || !render.hasSize) return;
+        final y = render.globalToLocal(details.offset).dy;
+        drop(details.data, engine.yToTime(y, widget.dayDate));
+      },
+      builder: (_, _, _) => surface,
     );
   }
 
@@ -468,7 +484,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                       actions: {
                         ActivateIntent: CallbackAction<ActivateIntent>(
                           onInvoke: (_) {
-                            widget.onItemTap(item);
+                            if (!item.readOnly) widget.onItemTap(item);
                             return null;
                           },
                         ),
@@ -476,66 +492,85 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                       child: Tooltip(
                         excludeFromSemantics: true,
                         message:
-                            '${item.title}\n${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}',
+                            '${item.displayTitle}\n${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}',
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => widget.onItemTap(item),
-                          onPanStart: (details) {
-                            _lastGlobalPointerPosition = details.globalPosition;
-                            final renderBox =
-                                context.findRenderObject() as RenderBox?;
-                            final timelineY =
-                                renderBox != null && renderBox.hasSize
-                                ? renderBox
-                                      .globalToLocal(details.globalPosition)
-                                      .dy
-                                : null;
-                            widget.interactionController.startMove(
-                              item: item,
-                              dayDate: widget.dayDate,
-                              pointerLocal: details.globalPosition,
-                              pointerTimelineY: timelineY,
-                            );
-                          },
-                          onPanUpdate: (details) {
-                            _lastGlobalPointerPosition = details.globalPosition;
-                            final renderBox =
-                                context.findRenderObject() as RenderBox?;
-                            final targetDay = widget.resolveDayAt != null
-                                ? widget.resolveDayAt!(details.globalPosition)
-                                : widget.dayDate;
-                            final timelineY = _resolveTimelineY(
-                              renderBox,
-                              details.globalPosition,
-                              targetDay,
-                            );
-                            widget.interactionController.updatePointer(
-                              details.globalPosition,
-                              targetDay,
-                              timelineY,
-                            );
-                            _checkAutoScroll(details.globalPosition);
-                          },
-                          onPanEnd: (_) async {
-                            _autoScrollTimer?.cancel();
-                            _lastGlobalPointerPosition = null;
-                            await widget.onInteractionFinished?.call();
-                          },
-                          onPanCancel: () {
-                            _autoScrollTimer?.cancel();
-                            _lastGlobalPointerPosition = null;
-                            widget.interactionController.cancelFromRecognizer();
-                          },
+                          onTap: item.readOnly
+                              ? null
+                              : () => widget.onItemTap(item),
+                          onPanStart: item.readOnly
+                              ? null
+                              : (details) {
+                                  _lastGlobalPointerPosition =
+                                      details.globalPosition;
+                                  final renderBox =
+                                      context.findRenderObject() as RenderBox?;
+                                  final timelineY =
+                                      renderBox != null && renderBox.hasSize
+                                      ? renderBox
+                                            .globalToLocal(
+                                              details.globalPosition,
+                                            )
+                                            .dy
+                                      : null;
+                                  widget.interactionController.startMove(
+                                    item: item,
+                                    dayDate: widget.dayDate,
+                                    pointerLocal: details.globalPosition,
+                                    pointerTimelineY: timelineY,
+                                  );
+                                },
+                          onPanUpdate: item.readOnly
+                              ? null
+                              : (details) {
+                                  _lastGlobalPointerPosition =
+                                      details.globalPosition;
+                                  final renderBox =
+                                      context.findRenderObject() as RenderBox?;
+                                  final targetDay = widget.resolveDayAt != null
+                                      ? widget.resolveDayAt!(
+                                          details.globalPosition,
+                                        )
+                                      : widget.dayDate;
+                                  final timelineY = _resolveTimelineY(
+                                    renderBox,
+                                    details.globalPosition,
+                                    targetDay,
+                                  );
+                                  widget.interactionController.updatePointer(
+                                    details.globalPosition,
+                                    targetDay,
+                                    timelineY,
+                                  );
+                                  _checkAutoScroll(details.globalPosition);
+                                },
+                          onPanEnd: item.readOnly
+                              ? null
+                              : (_) async {
+                                  _autoScrollTimer?.cancel();
+                                  _lastGlobalPointerPosition = null;
+                                  await widget.onInteractionFinished?.call();
+                                },
+                          onPanCancel: item.readOnly
+                              ? null
+                              : () {
+                                  _autoScrollTimer?.cancel();
+                                  _lastGlobalPointerPosition = null;
+                                  widget.interactionController
+                                      .cancelFromRecognizer();
+                                },
                           child: Semantics(
                             label:
-                                '${item.kind == CalendarItemKind.event ? 'Event' : 'Work session'}, ${item.title}, ${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}'
+                                '${item.kind == CalendarItemKind.event ? 'Event' : 'Work session'}, ${item.displayTitle}, ${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}'
                                 '${isCancelled ? ', Cancelled' : ''}'
                                 '${hasAlarm ? ', Alarm set' : ''}'
                                 '${placement.hasConflict ? ', Overlaps ${placement.conflictCount} items' : ''}',
                             button: true,
                             enabled: true,
                             excludeSemantics: true,
-                            onTap: () => widget.onItemTap(item),
+                            onTap: item.readOnly
+                                ? null
+                                : () => widget.onItemTap(item),
                             child: Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: isCompact ? 2 : 4,
@@ -564,7 +599,8 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                   ),
 
                   // Top edge resize handle
-                  if (config.enableResize &&
+                  if (!item.readOnly &&
+                      config.enableResize &&
                       !item.startsAt!.isBefore(gridStart))
                     Positioned(
                       top: 0,
@@ -638,7 +674,9 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                     ),
 
                   // Bottom edge resize handle
-                  if (config.enableResize && !item.endsAt!.isAfter(gridEnd))
+                  if (!item.readOnly &&
+                      config.enableResize &&
+                      !item.endsAt!.isAfter(gridEnd))
                     Positioned(
                       bottom: 0,
                       left: 0,
@@ -812,7 +850,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                item.title,
+                item.displayTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -850,7 +888,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
             ],
             Expanded(
               child: Text(
-                item.title,
+                item.displayTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -911,7 +949,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                 ],
                 Expanded(
                   child: Text(
-                    item.title,
+                    item.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(

@@ -14,6 +14,8 @@ import 'package:life_manager/data/cloud/sync_batch_codec.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/sync_exchange_models.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/smart_import/import_document.dart';
+import 'package:life_manager/domain/smart_import/todorbit_v1.dart';
 import 'package:life_manager/domain/alarms.dart';
 import 'package:life_manager/domain/recurrence.dart';
 import 'package:life_manager/domain/task_resources.dart';
@@ -23,6 +25,7 @@ import 'package:life_manager/data/cloud/sync_engine.dart';
 import 'package:life_manager/data/cloud/google_drive_auth.dart';
 import 'package:life_manager/data/cloud/sync_pairing_service.dart';
 
+import '../tools/smart_import/fixtures.dart';
 import 'cloud/cloud_test_fakes.dart';
 import 'support/mock_sync_drive.dart';
 
@@ -160,6 +163,85 @@ void main() {
     await right.close();
     await root.delete(recursive: true);
   });
+
+  for (final standard in [true, false]) {
+    test(
+      'Smart Import travels over wire 29 (${standard ? 'Standard' : 'Private'})',
+      () async {
+        if (standard) key = SyncWorkspaceKey.standard();
+        await seed();
+        final unrelated = (await receiver.tasks()).single;
+        final content = ImportContent(
+          decodeTodorbit(courseFixture(items: 25, seed: 42).bytes),
+        );
+        const draftId = 'course-wire29';
+        final review = await sender.reviewImport(content);
+        expect(review.canApply, isTrue);
+        expect(review.capturesSync, isTrue);
+        final applied = await sender.commitConfirmedImport(
+          draftId,
+          review.digest,
+          content,
+        );
+        expect(applied.receipt.created, hasLength(25));
+        expect(
+          (await sender.commitConfirmedImport(
+            draftId,
+            review.digest,
+            content,
+          )).replayed,
+          isTrue,
+        );
+        final batches = await exchange();
+        expect(batches, isNotEmpty);
+        for (final batch in batches) {
+          final decoded = await SyncBatchCodec().decrypt(
+            batch.bytes,
+            key,
+            workspace: a.workspace,
+            account: a.account,
+            expectedSchema: 29,
+          );
+          expect(decoded.schema, 29);
+          expect(
+            decoded.operations.map((op) => op.entity),
+            isNot(contains('smart_import_receipts')),
+          );
+        }
+        final result = await apply();
+        expect(result.state, SyncApplyState.applied, reason: result.reason);
+        expect((await apply()).state, SyncApplyState.idle);
+        expect(await exchange(), isEmpty);
+
+        final tasks = await receiver.tasks();
+        final oldTask = tasks.singleWhere((task) => task.id == unrelated.id);
+        expect(oldTask.title, unrelated.title);
+        final lecture = applied.receipt.created['section_1_lesson_1']!.id;
+        expect(
+          tasks.singleWhere((task) => task.id == lecture).status,
+          TaskStatus.completed,
+        );
+        expect(
+          (await receiver.taskParents())[lecture],
+          applied.receipt.created['section_1']!.id,
+        );
+        expect(
+          (await receiver.checklistItems()).map((item) => item.id),
+          unorderedEquals(
+            (await sender.checklistItems()).map((item) => item.id),
+          ),
+        );
+        expect(
+          (await receiver.sessions()).map((session) => session.id),
+          unorderedEquals(
+            (await sender.sessions()).map((session) => session.id),
+          ),
+        );
+        expect(await receiver.readImportReceipt(draftId), isNull);
+        expect(AppDatabase.syncRecordSchemaVersion, 29);
+      },
+    );
+  }
 
   test('calendar series migration exchanges overlapping exception and alarm keys atomically', () async {
     final e = await sender.addEvent(
@@ -348,7 +430,7 @@ void main() {
             key,
             workspace: a.workspace,
             account: a.account,
-            expectedSchema: AppDatabase.currentSchemaVersion,
+            expectedSchema: AppDatabase.syncRecordSchemaVersion,
           )).toJson();
           decoded['schema'] = 26;
           for (final operation in decoded['operations'] as List) {
@@ -496,7 +578,7 @@ void main() {
       key,
       workspace: b.workspace,
       account: b.account,
-      expectedSchema: AppDatabase.currentSchemaVersion,
+      expectedSchema: AppDatabase.syncRecordSchemaVersion,
     );
     expect(clear.operations.last.revision.parents, heads.toSet());
     expect((await apply(reverse: true)).state, SyncApplyState.applied);
@@ -1495,4 +1577,88 @@ void main() {
       );
     },
   );
+
+  test('unrelated safe groups apply consecutively without re-evaluating blocked recordConflict groups in between', () async {
+    await seed();
+    // Diverge on one seeded task at seq 2 so its incoming group blocks with recordConflict.
+    await receiver.updateTask(
+      (await receiver.tasks()).single,
+      const TaskDraft(title: 'Receiver conflict branch'),
+    );
+    await sender.updateTask(
+      (await sender.tasks()).single,
+      const TaskDraft(title: 'Sender conflict branch'),
+    );
+    // Add 3 unrelated safe tasks after the conflict group.
+    for (var i = 0; i < 3; i++) {
+      await sender.addTask(TaskDraft(title: 'Unrelated safe $i'));
+    }
+    await exchange();
+
+    // First apply hits the conflict group (needsReview).
+    final firstResult = await apply();
+    expect(firstResult.state, SyncApplyState.needsReview);
+    expect(firstResult.reason, 'recordConflict');
+
+    // Next 3 calls must immediately apply all 3 unrelated safe groups back-to-back
+    // without re-returning needsReview for the already-blocked conflict group.
+    for (var i = 0; i < 3; i++) {
+      final safeResult = await apply();
+      expect(
+        safeResult.state,
+        SyncApplyState.applied,
+        reason: 'Safe group $i was starved by blocked group re-evaluation',
+      );
+    }
+    final titles = (await receiver.tasks()).map((t) => t.title).toSet();
+    expect(
+      titles,
+      containsAll(['Unrelated safe 0', 'Unrelated safe 1', 'Unrelated safe 2']),
+    );
+    // Subsequent apply sees no remaining eligible unblocked work -> waiting.
+    expect((await apply()).state, SyncApplyState.waiting);
+  });
+
+  test('earlier blocked group re-evaluates ahead of later unblocked group once its conflict record changes', () async {
+    await seed();
+    final task = (await receiver.tasks()).single;
+    // Diverge on the seeded task so sender's G1 blocks with recordConflict.
+    await receiver.updateTask(
+      task,
+      const TaskDraft(title: 'Receiver initial conflict edit'),
+    );
+    await sender.updateTask(
+      (await sender.tasks()).single,
+      const TaskDraft(title: 'Sender earlier G1'),
+    );
+    await exchange();
+    final blockedResult = await apply();
+    expect(blockedResult.state, SyncApplyState.needsReview);
+    expect(blockedResult.reason, 'recordConflict');
+
+    // Sender emits a later safe group G2 (blocked_reason IS NULL).
+    await sender.addTask(const TaskDraft(title: 'Later safe group G2'));
+    await exchange();
+
+    // Receiver edits the conflicted task locally again, changing its recordSig
+    // so G1 becomes eligible for causal re-evaluation alongside G2.
+    await receiver.updateTask(
+      (await receiver.tasks()).single,
+      const TaskDraft(title: 'Receiver second local edit'),
+    );
+
+    // Causal order (first_sequence) evaluates G1 before G2, rather than
+    // letting unblocked G2 jump ahead of G1.
+    final nextResult = await apply();
+    expect(nextResult.groupId, blockedResult.groupId);
+    expect(nextResult.state, SyncApplyState.needsReview);
+
+    // Once G1's updated recordSig settles, G2 applies cleanly next.
+    final laterResult = await apply();
+    expect(laterResult.state, SyncApplyState.applied);
+    expect(
+      (await receiver.tasks()).map((t) => t.title),
+      contains('Later safe group G2'),
+    );
+  });
 }

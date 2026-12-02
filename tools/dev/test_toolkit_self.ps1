@@ -112,6 +112,17 @@ Assert-Test "Process invocation safety (explicit .bat/.exe, non-interactive, no 
     $proc.ExitCode -eq 0
 }
 
+Assert-Test "Application automation host controls" {
+    $python = Resolve-TodorbitTool 'python'
+    Push-Location $repoRoot
+    try {
+        & $python -m unittest tools.test_app_automation
+        $LASTEXITCODE -eq 0
+    } finally {
+        Pop-Location
+    }
+}
+
 # 6. AI Feature Context Pack Generation
 Assert-Test "Deterministic AI feature context pack generator (derives tests from features.json)" {
     $packJson = Get-FeatureContextPack -Feature 'calendar' -Json
@@ -131,6 +142,24 @@ Assert-Test "Repository architecture map (topology and layer metrics)" {
 Assert-Test "Synthetic fixture generator (empty workspace)" {
     $fix = Invoke-GenerateFixture -Name 'empty' -Json | ConvertFrom-Json
     ($fix.Fixture -eq 'empty') -and ($fix.TaskCount -eq 0) -and (Test-Path -LiteralPath $fix.DatabasePath)
+}
+
+Assert-Test "Smart Import fixture bytes and hashes are deterministic" {
+    $first = Invoke-SmartImportFixture -Case course -Seed 432 -Items 25 -Json | ConvertFrom-Json
+    $second = Invoke-SmartImportFixture -Case course -Seed 432 -Items 25 -Json | ConvertFrom-Json
+    $invalid = Invoke-SmartImportFixture -Case references-1001 -Seed 432 -Json | ConvertFrom-Json
+    $hash = (Get-FileHash -LiteralPath $first.Path -Algorithm SHA256).Hash
+    ($first.Path -ne $second.Path) -and ($first.Sha256 -eq $second.Sha256) -and
+        ($first.Sha256 -eq $hash) -and ($first.Measures.items -eq 25) -and
+        ($invalid.ExpectedOutcome -eq 'rejected') -and ($invalid.ExpectedDiagnostic -eq 'limit')
+}
+
+Assert-Test "Smart Import runtime safety negative controls" {
+    $python = Resolve-TodorbitTool 'python'
+    $run = Invoke-BoundedProcess -FilePath $python -Arguments @('-m', 'unittest', 'tools.test_smart_import_runtime') `
+        -WorkingDirectory $repoRoot -RepoRoot $repoRoot -TimeoutSeconds 30
+    if ($run.ExitCode -ne 0) { throw "Runtime self-test failed. Log: $($run.LogFile)" }
+    $true
 }
 
 # 9. Release Package and Architecture Verification (never passes when 0 artifacts exist)

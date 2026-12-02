@@ -15,7 +15,7 @@ SKILLS = '.agents/skills'
 ROOT_ROUTES = {
     PROTOCOL, 'docs/ARCHITECTURE_MAP.md', 'docs/CODEX_WORKFLOW.md',
     *(f'{SKILLS}/{name}/SKILL.md' for name in
-      ('todorbit-engineering-quality', 'todorbit-regression', 'ultimate-ui-ux')),
+      ('todorbit-engineering-quality', 'todorbit-regression', 'ultimate-ui-ux', 'todorbit-app-automation')),
 }
 ADAPTERS = ('CLAUDE.md', 'GEMINI.md')
 DEFAULTS = (

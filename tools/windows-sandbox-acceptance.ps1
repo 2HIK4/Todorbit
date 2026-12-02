@@ -26,6 +26,20 @@ try {
   $installerVersion = if ($manifest.installerVersion) { $manifest.installerVersion } else { $manifest.version }
   if ($registration.DisplayVersion -ne $installerVersion -or $registration.InstallLocation.TrimEnd('\') -ne $installed) { throw 'Installer registration mismatch.' }
   $checks.Add('Fresh per-user installer succeeds with matching registered version/path')
+  $extensionKey = 'HKCU:\Software\Classes\.todorbit\OpenWithProgids'
+  $progId = 'Todorbit.Import.1'
+  $progIdKey = "HKCU:\Software\Classes\$progId"
+  function Test-SmartImportAssociation {
+    if (!(Test-Path -LiteralPath $extensionKey) -or !(Test-Path -LiteralPath "$progIdKey\shell\open\command")) { return $false }
+    $registration = Get-Item -LiteralPath $extensionKey
+    $command = (Get-Item -LiteralPath "$progIdKey\shell\open\command").GetValue('')
+    return ($registration.GetValueNames() -ccontains $progId) -and
+        ($command -ceq ('"{0}" --import-file "%1"' -f (Join-Path $installed 'Todorbit.exe')))
+  }
+  if ($manifest.verificationOnly -or $manifest.smartImport) {
+    if (!(Test-SmartImportAssociation)) { throw 'Smart Import Open with registration did not match the installed app.' }
+    $checks.Add('Enabled installer registers the correct Open with program and quoted delivery command')
+  }
   $portableParent = Join-Path $work 'Portable With Spaces'
   Expand-Archive -LiteralPath (Join-Path $PSScriptRoot "Todorbit-$($manifest.version)-win-x64-portable.zip") -DestinationPath $portableParent
   $portable = Join-Path $portableParent 'Todorbit'
@@ -114,6 +128,13 @@ public static class SandboxSQLite {
   $checks.Add('In-place setup preserves a populated database byte-for-byte and retains its sentinel task')
   $uninstall = Start-Process -FilePath (Join-Path $installed 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru -WindowStyle Hidden
   if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath $key) -or (Get-FileHash -LiteralPath $installedDb -Algorithm SHA256).Hash -ne $before) { throw 'Uninstall/profile preservation check failed.' }
+  if ($manifest.verificationOnly -or $manifest.smartImport) {
+    if ((Test-Path -LiteralPath $progIdKey) -or
+        ((Test-Path -LiteralPath $extensionKey) -and (Get-Item -LiteralPath $extensionKey).GetValueNames() -ccontains $progId)) {
+      throw 'Uninstall retained Smart Import registration.'
+    }
+    $checks.Add('Uninstall removes the Smart Import Open with entry and ProgID')
+  }
   Install-Candidate
   $checks.Add('Uninstall removes registration while preserving database bytes; reinstall succeeds')
   $status = 'PASS'
@@ -128,4 +149,4 @@ Write-Host "Sandbox process/schema smoke: $status. See C:\TodorbitResults\accept
 Write-Host 'Manual GUI/OAuth checks are still required. No user tokens were copied into this VM.'
 Write-Host "Installer: $installed\Todorbit.exe"
 Write-Host "Portable: $portable\Todorbit.exe"
-Read-Host 'Press Enter to close this report; keep Sandbox open for manual acceptance'
+if (!$manifest.verificationOnly) { Read-Host 'Press Enter to close this report; keep Sandbox open for manual acceptance' }

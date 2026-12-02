@@ -4,6 +4,9 @@ Run `.\dev verify governance -Plan` to preview the instruction, catalogue and
 receipt checks. Run `.\dev verify governance` for a fresh local result. See
 [Testing](TESTING.md#governance-checks) for scope and hosted evidence.
 
+For staged Smart Import upgrade and verification-only Sandbox commands, see
+the [Smart Import verification guide](SMART_IMPORT_VERIFICATION.md).
+
 ## 1. Overview & Mission
 
 The **Todorbit Developer Automation Toolkit (TDAT)** and **AI Engineering Harness** provides a unified, maintainable, automation-first engineering environment for Todorbit desktop (Windows 10/11) and mobile (Android) development.
@@ -66,6 +69,11 @@ dev self-test
 
 ## 3. CLI Command Reference
 
+Use [application automation](APPLICATION_AUTOMATION.md) for a real isolated
+Windows portable. `dev app list` discovers scenarios, `dev app run` executes
+a closed lifecycle, and `dev app show` and `dev app cleanup` use the exact
+session receipt. Native input requires explicit foreground opt-in.
+
 | Command | Subcommand / Options | Description |
 | :--- | :--- | :--- |
 | `dev help` | | Displays discoverable command help and syntax examples. |
@@ -89,7 +97,7 @@ dev self-test
 | `dev benchmark`| `<startup\|calendar\|search\|toolkit\|all>` | Measures cold/warm startup, memory consumption, calendar render latency, or toolkit hashing efficiency. |
 | `dev cleanup` | `[--dry-run] [--force]` | Cleans old logs, ephemeral test profiles, and lock files with path-traversal and junction protection. |
 | `dev registry`| `[--validate\|--refresh]` | Indexes repository tests into `registry.json` and enforces completeness/cache-ineligibility invariants. |
-| `dev self-test`| | Runs comprehensive 16-point toolkit self-test suite. |
+| `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
 
 ---
 
@@ -101,6 +109,13 @@ For downloaded Android signing evidence, run `dev package Android -RequireArtifa
 against the APKs in the isolated worktree's `build/app/outputs/flutter-apk`.
 That command checks package alignment. Follow [Android release verification](ANDROID_RELEASE.md)
 for signer, Play bundle, checksums, and source-bound provenance checks.
+
+For a Smart Import Android failure, use the individual scenario from the
+receipt. The unprotected workflow accepts a same-branch run ID to reuse
+its pinned debug APKs when build inputs match. The [Smart Import verification guide](SMART_IMPORT_VERIFICATION.md) lists
+`dev fixture smart-import`, `dev screenshot smart-import`, host suite scopes
+and isolated native delivery flags. Native checks emit a blocked receipt if
+explicit artifacts or an authorized emulator are unavailable.
 
 ## 4. Toolkit Architecture & Modules
 

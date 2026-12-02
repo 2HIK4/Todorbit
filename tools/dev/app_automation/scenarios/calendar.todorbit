@@ -1,0 +1,14 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "TDAT native Calendar",
+  "events": [
+    {
+      "id": "pointer-event",
+      "title": "TDAT pointer event",
+      "startsAt": "2026-11-30T10:00:00+03:00",
+      "endsAt": "2026-11-30T11:30:00+03:00"
+    }
+  ],
+  "tasks": [{"id": "pointer-task", "title": "TDAT pointer task"}]
+}

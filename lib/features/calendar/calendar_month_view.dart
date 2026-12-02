@@ -171,6 +171,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
 
                   return DragTarget<CalendarItem>(
                     onWillAcceptWithDetails: (details) {
+                      if (details.data.readOnly) return false;
                       setState(() => _dragHoverDate = date);
                       return true;
                     },
@@ -411,7 +412,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
                         ),
                       ),
                       Text(
-                        item.title,
+                        item.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -422,7 +423,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
                     ],
                   )
                 : Text(
-                    item.title,
+                    item.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -462,7 +463,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
             Icon(Icons.drag_indicator, size: 14, color: accent),
             const SizedBox(width: 4),
             Text(
-              item.title,
+              item.displayTitle,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -475,12 +476,17 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
     );
 
     final childWidget = InkWell(
-      onTap: () => widget.onItemTap(item),
-      onSecondaryTapDown: (details) =>
-          _showContextMenu(item.startsAt ?? date, details.globalPosition),
+      onTap: item.readOnly ? null : () => widget.onItemTap(item),
+      onSecondaryTapDown: item.readOnly
+          ? null
+          : (details) =>
+                _showContextMenu(item.startsAt ?? date, details.globalPosition),
       child: itemWidget,
     );
 
+    if (item.readOnly) {
+      return Tooltip(message: _buildTooltipMessage(item), child: childWidget);
+    }
     final draggableWidget = isMobile
         ? LongPressDraggable<CalendarItem>(
             data: item,
@@ -510,7 +516,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
     if (item.parentTitle != null && item.parentTitle!.isNotEmpty) {
       buffer.write('${item.parentTitle} · ');
     }
-    buffer.write(item.title);
+    buffer.write(item.displayTitle);
     if (item.isTimed && item.startsAt != null && item.endsAt != null) {
       final startStr = _formatTime(item.startsAt!);
       final endStr = _formatTime(item.endsAt!);

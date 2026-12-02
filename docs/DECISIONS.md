@@ -1,5 +1,94 @@
 # Decisions
 
+## 2026-12-01 Scoped conflict signatures, continuation timing & clean-profile defaults
+
+- Keep `ORDER BY g.first_sequence, g.device_id` in `SyncApplyRepository._prepareSyncGroup` rather than demoting all blocked groups in SQL; skip only `recordConflict` groups whose `conflictKeys`-scoped `recordSig` matches current local/journal state.
+- Arm `SyncEngine._continuation` in `_exchangeRequested`'s `finally` after `_running = null` and lease release, gated on `bounded && madeProgress && automatic` and preserved across `localOnly` (`pending == 0`) watcher notifications.
+- Omit factory-default keys when seeding `portable_preferences` on fresh profiles (`AppController.initialize`) while preserving explicit edits and non-default pre-existing settings; pair Sync immediately refreshes `snapshot` and `pairingInProgress`.
+- Preserve Nov 6–7 synthetic workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc` and earlier profiles read-only and stage fresh `client-a-clean` / `client-b-clean` profiles for empty-account live Sync verification. [Sync continuation rules](GOOGLE_DRIVE_SYNC.md#bounded-exchange-and-conflict-group-continuation)
+
+## 2026-12-01 Smart Import release verification routes
+
+Use the existing 16 KiB emulator workflow for a disposable Smart Import debug
+pair. For driver-only reruns, accept a completed run on the same branch
+after checking its source ancestry, build inputs and APK hashes. Collect
+per-scenario receipts on freshly reset synthetic profiles. Keep Android
+activity-result and permission request codes unique across `src/main` and all
+flavor handlers (`700`–`705` enforced by Dart and Python regression tests), and
+bind `SmartImportDelivery` pending/leased/picker callbacks to the originating
+profile identity across `Activity.recreate()` and host replacements. Keep the signed APK verification independent and behind the existing
+environment, signer checks and verification-only routing. Use the corrected
+portable bundle for laptop verification and reserve clean guest runs for
+installer and shell integration. Preserve the current capacity and resource
+limits while investigating history frame cost on the captured Profile traces.
+[Verification handover](SMART_IMPORT_PHASE5B.md#final-verification-checkpoint-2026-12-01)
+
+## 2026-12-01 TDAT application automation
+
+Keep the application driver outside production binaries. A versioned scenario
+owns the process tree and per-run portable profile. Reuse the PID/HWND-scoped
+MSAA bridge. Use WinApp UIA as an explicit optional backend on the Flutter
+child, and reserve physical input for interactions that need it. Validate
+dispatch through read-only UI or durable postconditions. App profile isolation
+allows laptop workspace testing. OS mutations still use a clean guest.
+[Application automation](APPLICATION_AUTOMATION.md)
+
+## 2026-11-30 Windows packaged consent evidence
+
+Bind the accessibility query to the launched process's Flutter view.
+Use the named MSAA button action and check schema and data before and
+after consent. Prove rollback with a separate restored copy, preserving
+the migrated profile for the older binary's rejection check.
+
+## 2026-11-30 Smart Import authorization at commit handoff
+
+Keep the initial and in-transaction access checks, then recheck foreground
+access after the outer transaction's Sync bookkeeping and before handing the
+write to Drift to commit. Revocation before that boundary rolls back planner
+rows, journal entries and the local receipt. A guarded Apply requires the
+outer transaction. See the [Phase 5 assessment](SMART_IMPORT_PHASE5.md).
+
+## 2026-11-30 Smart Import verification evidence
+
+Reuse TDAT's registry, bounded processes and receipts. Use independent parser
+outcomes and full disposable SQLite comparisons for transaction assertions.
+Keep test injection in synthetic SQLite and the Android provider in the test
+APK. Require fresh native evidence for the identified artifact and isolated
+profile. See the [verification guide](SMART_IMPORT_VERIFICATION.md).
+
+## 2026-11-30 Smart Import v1 protocol and delivery
+
+Use closed Draft 2020-12 shapes and local IDs, with runtime admission before
+draft replacement. Keep graph and interval diagnostics in the preview.
+Bind delivery to one foreground profile and distinguish OS replay from
+intentional selection. Windows uses per-user Open with and Android uses
+grant-bound content reads. Both use a prerelease build opt-in.
+See the [protocol and intake decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-protocol-and-intake-decision).
+
+## 2026-11-30 Smart Import preview and App Lock boundary
+
+Use one foreground draft workspace on both platforms. Pass typed origin and
+revision-scoped draft references into shared Calendar renderers. Share editor
+fields while keeping the draft save path separate. Revocation closes the
+route and its local navigation stack and gates checkpoint publication and the
+confirmed transaction. See the [preview decision](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-2-preview-design-decision).
+
+## 2026-11-29 Smart Import persistence decision
+
+Use SQLite storage schema 30 and retain Sync record schema 29. Commit a local
+receipt with the planner transaction and retain the receipt after cleanup.
+Reconcile uncertain attempts through explicit review. Keep imported events
+timed, preserve checklist order and keep task draft order independent from
+live sorts. See [Phase 1 decisions](proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
+## 2026-11-29 Smart Import Phase 0 proposal
+
+The [Smart Import decision register](proposals/SMART_IMPORT_ARCHITECTURE.md#decision-register)
+records the recommended create-only workflow, one recoverable local draft and
+one atomic repository commit after explicit review. The local commit receipt,
+mixed-version Sync policy, all-day semantics and launch scope are proposals
+pending owner review and implementation evidence.
+
 ## 2026-11-29 Todorbit Permanent Engineering Protocol
 
 Use a single [engineering protocol](TODORBIT_ENGINEERING_PROTOCOL.md) and one

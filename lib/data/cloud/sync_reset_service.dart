@@ -418,7 +418,7 @@ class SyncResetService {
           key,
           workspace: binding.workspace,
           account: binding.account,
-          expectedSchema: AppDatabase.currentSchemaVersion,
+          expectedSchema: AppDatabase.syncRecordSchemaVersion,
         );
         if (decoded.id != row['id']) {
           throw const FormatException('Seed identity differs');

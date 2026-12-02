@@ -8,6 +8,31 @@ reproduction details out of public issues.
 
 ## Data protection
 
+TDAT application sessions drive a staged synthetic portable and own the
+Windows process tree. The registry, desktop and shell remain shared.
+Run OS-side-effect scenarios in a clean guest.
+[Automation trust boundary](docs/APPLICATION_AUTOMATION.md#trust-boundary-and-remaining-platform-gates)
+
+- The unreleased Smart Import workspace writes recoverable drafts in private
+  profile storage outside normal snapshots, settings export and Sync.
+  OS-account storage protections apply. Full SQLite snapshots include only
+  confirmed planner rows and the minimal local receipt used for retry
+  recovery. App Lock revokes the foreground preview and its dialogs. The
+  preview checks access before publishing draft edits and while confirming
+  Apply inside the transaction and again at the outer commit handoff after
+  Sync bookkeeping. See [the storage decision](docs/proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
+- The .todorbit adapter treats external files as untrusted UTF-8 JSON.
+  Bounded reads, duplicate-key checks and exact version dispatch precede
+  preview admission. Delivery waits for the active foreground profile.
+  App Lock invalidates delayed results and Android uses temporary read
+  grants. File opening cannot confirm a transaction.
+  See [protocol limits](docs/import-protocol/SPECIFICATION.md#validation-and-limits).
+  TDAT fault injection uses disposable SQLite profiles, and the synthetic
+  Android provider ships in the test APK. Native delivery acceptance uses
+  explicit isolated artifacts and excludes owner profiles and credentials.
+  See [verification and evidence](docs/SMART_IMPORT_VERIFICATION.md).
+
 - The local SQLite database and local recovery copies are readable by the
   operating-system account that owns them. Todorbit's optional PIN locks the
   interface using PBKDF2-HMAC-SHA256 verification and wrong-attempt backoff;

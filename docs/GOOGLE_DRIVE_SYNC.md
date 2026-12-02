@@ -161,6 +161,12 @@ remain distinct from mocked exchange, host fixtures and widget-test rendering.
 
 ## Mixed-version compatibility
 
+The unreleased Smart Import foundation adds a local receipt in storage schema
+30 while retaining wire schema 29. The receipt has no Sync trigger, and both
+Sync modes keep the same portable records and encryption rules. Newer full
+SQLite backups require a client that supports storage schema 30. See the
+[migration decision and evidence scope](proposals/SMART_IMPORT_ARCHITECTURE.md#schema-and-recovery-decision).
+
 Upgrade all participating installations together before relying on new record
 fields. The schema 27 refinement introduced event-project assignment and named
 checklists. Older peers retain batches they cannot apply and require a compatible
@@ -176,3 +182,29 @@ selections only for the exact review fingerprint. Restored databases still
 require explicit reconciliation; snapshot absence never infers a cloud delete.
 The cause of the owner's unfamiliar items is not proven from personal data.
 See [diagnosis and validation](REFINEMENT_2026_11.md).
+
+## Bounded exchange and conflict-group continuation
+
+A Sync exchange separates **downloaded** journal rows (`sync_journal`),
+**materialized** groups (`sync_mutation_groups.materialized = 1`),
+conflict-**blocked** groups (`blocked_reason` present), and remaining **waiting**
+unmaterialized groups (`SyncExchangeStatus.waiting` / `SyncEngineStatus.waiting`):
+
+1. **Blocked `recordConflict` scoping and causal order:** `_prepareSyncGroup`
+   preserves causal `ORDER BY g.first_sequence, g.device_id`. Previously blocked
+   `recordConflict` groups store `recordSig` computed strictly over their
+   conflicting keys (`conflictKeys`), skipping redundant re-evaluation on
+   unrelated entity updates without letting unblocked later groups jump ahead of
+   an earlier group whose conflict state has changed.
+2. **Bounded continuation safety:** Each `SyncEngine` cycle caps group apply at
+   128 steps. When capped with forward progress (`uploaded > 0 || downloaded > 0
+   || remoteApplied || newlyBlocked > 0`) and `automatic == true`,
+   `_exchangeRequested` arms `_continuation` in `finally` **after** `_running`
+   clears and leases release. File-watcher `localOnly` ticks with zero local
+   pending return before cancelling `_continuation`.
+3. **Pairing status freshness and clean-profile defaults:** `SyncController`
+   tracks `pairingInProgress` and refreshes `snapshot` immediately when
+   `activateSyncCapture` commits before initial synchronization starts.
+   `AppController.initialize` omits factory-default values when seeding
+   `portable_preferences` on untouched new installs, emitting portable roots
+   only for pre-existing custom config files or intentional user changes.

@@ -65,6 +65,15 @@ Show the native Tasks or Calendar desktop widget from the sidebar or **Settings 
 it can remain running in the tray after the main window closes. Right-click any
 widget for quick view, opacity, layout lock, and theme controls.
 
+### Smart Import in the unreleased Experimental checkpoint
+
+An enabled installed build registers **Open with Todorbit** for .todorbit.
+Choose Todorbit in Explorer, or open the file from Library inside the
+app. Portable builds support Library, Explorer drag and drop, or
+`--import-file` with a quoted drive path. Open a file to review the draft
+in List and Calendar before Apply. Packaged file-association acceptance
+is tracked in the [verification backlog](DEFERRED_VERIFICATION.md).
+
 ## Android
 
 1. Download and verify the production-signed APK from the release.

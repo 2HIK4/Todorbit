@@ -1,5 +1,10 @@
 # AI Review Queue
 
+## Next integrated release / Sandbox acceptance review
+
+- No open blocking review findings remain on `codex/smart-import-phase-zero` for the `1.0.19-beta.31+54` Experimental integration PR (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8` completed independent read-only adversarial release-readiness review: 0 Blocker / 0 High / 0 Medium; all Low items resolved in pre-merge docs/commit cleanup).
+- Have the next acceptance reviewer verify live `Todorbit-Acceptance.wsb` / `Todorbit-Manual.wsb` Windows Sandbox telemetry and post-signing Android `release/android-candidate` artifacts against the integrated `1.0.19-beta.31+54` build. See [Smart Import Phase 5B](SMART_IMPORT_PHASE5B.md) and [Deferred Verification](DEFERRED_VERIFICATION.md).
+
 ## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 
 - **Scope & Changes (`security/hardening-supply-chain-and-notices`)**: Enabled `.NET 10` Roslyn analyzers (`widget-shell-probe.csproj`), added `tools/generate-sbom.py` + `tools/test_sbom.py` (SPDX 2.3), added `tools/check_security_hygiene.py` + `tools/test_security_hygiene.py`, pinned all external actions across Android/Pages/verification workflows, added `.github/workflows/codeql.yml` (`actions`, `python`, `csharp`, conditional `java-kotlin`) and `.github/workflows/ci.yml` `dotnet-checks` + aggregate `CI Gate` (`ci-gate`), added non-PR `actions/attest-build-provenance` + SPDX SBOM emission in `windows-ci.yml` and `android-release.yml` (GitHub artifacts only), updated `THIRD_PARTY_NOTICES.md` & `tools/test_prepare_android_release.py` (CRLF + split-APK notices/checksums), and wired TDAT `Impact.psm1` + `registry.json` (`233` tests).

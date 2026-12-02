@@ -23,6 +23,7 @@ UninstallDisplayIcon={app}\Todorbit.exe
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
+ChangesAssociations=yes
 RestartApplications=no
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
@@ -33,6 +34,17 @@ Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\third_party\*"; DestDir: "{app}\third_party"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Registry]
+#ifdef SmartImportEnabled
+Root: HKCU; Subkey: "Software\Classes\.todorbit\OpenWithProgids"; ValueType: string; ValueName: "Todorbit.Import.1"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Todorbit.Import.1"; ValueType: string; ValueData: "Todorbit import file"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Todorbit.Import.1\DefaultIcon"; ValueType: string; ValueData: "{app}\Todorbit.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Todorbit.Import.1\shell\open\command"; ValueType: string; ValueData: """{app}\Todorbit.exe"" --import-file ""%1"""
+#else
+Root: HKCU; Subkey: "Software\Classes\.todorbit\OpenWithProgids"; ValueName: "Todorbit.Import.1"; Flags: deletevalue
+Root: HKCU; Subkey: "Software\Classes\Todorbit.Import.1"; Flags: deletekey
+#endif
 
 [InstallDelete]
 Type: files; Name: "{app}\TodoPilot.exe"

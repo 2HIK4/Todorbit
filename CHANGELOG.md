@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased development
+
+## 1.0.19-beta.31+54 (Candidate)
+
+- Fix Sync apply-loop starvation past the 128-group cycle budget when blocked `recordConflict` groups coexist with unblocked groups, schedule automatic `SyncEngine` continuation after `_running` release without dropping `localOnly` watcher timers, propagate live `waiting` counts and immediate pairing UI states (`Setting up sync` / `Initial sync in progress`), and prevent untouched fresh profiles from emitting factory-default `portable_preferences` roots on workspace join.
+
+- Separate Android `SMART_IMPORT_PICKER` (`705`) from `AndroidUpdater` (`703`/`704`),
+  bind `SmartImportDelivery`/`SmartImportFiles` callbacks to the active profile identity
+  across activity recreation and profile replacement, add permanent request-code and
+  profile-isolation regression tests, and pass all 13 hosted 16 KiB Android verification
+  scenarios (`activity-recreation`, `grant-revocation`, `interrupted-lease`,
+  `profile-transition`, `delayed-picker`, `app-lock`, and lifecycle checks).
+- Extend the hosted 16 KiB Smart Import debug harness with per-scenario
+  receipts, draft lifecycle checks and exact APK reuse for driver corrections.
+
+- Add TDAT scenarios for isolated Windows inspection, guarded gestures,
+  durable-state assertions, screenshots and restart.
+- Cancel an active Smart Import Calendar gesture on Escape after native
+  navigation and add stable semantics identifiers to key preview controls.
+
+- Add the internal Smart Import draft and transactional apply foundation.
+- Add Smart Import List and Calendar previews with draft editing, scheduling,
+  recovery, and create-only review and Apply.
+- Add the experimental .todorbit v1 protocol, offline AI instructions and
+  examples, with opt-in Windows and Android file intake.
+  Storage schema 30 adds device-local import receipts. Sync records stay on
+  wire schema 29. Smart Import is available only in opt-in prerelease builds.
+- Add TDAT fixtures, protocol and data-safety checks, preview captures,
+  host benchmarks, and isolated native delivery harnesses for Smart Import.
+
+- Fix the compact Smart Import Unscheduled search label at enlarged text sizes.
+- Recheck App Lock at the Smart Import transaction's final commit handoff after
+  Sync bookkeeping. Verify wire schema 29 in synthetic Standard and Private exchanges.
+
 ## 1.0.19-beta.30+53
 
 - Fix Windows native Tasks & Calendar widget Light/Dark translucent contrast (`WidgetSurfaces.cs`, `WidgetText.cs` including `"taskRow"` underlay parity), hover alpha blending, and Tasks/Calendar `DateToday` & midnight scroll reset, eliminating boxy halos behind text over dark and mixed wallpapers.

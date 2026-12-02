@@ -1,3 +1,8 @@
+import '../settings/privacy_dialog.dart';
+import '../../platform/smart_import_files.dart';
+import '../smart_import/smart_import_host.dart';
+import '../smart_import/smart_import_fixture.dart';
+import '../smart_import/smart_import_workspace.dart';
 import '../time_tracking/compact_task_timer.dart';
 import '../../domain/time_tracking.dart';
 import '../time_tracking/task_timer_intent.dart';
@@ -1027,9 +1032,36 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                   onSelected: (action) {
                                     if (action == 'templates') _showTemplates();
                                     if (action == 'sequences') _showSequences();
+                                    handleSmartImportMenu(context, action);
+                                    if (action == 'smart-import' ||
+                                        action == 'smart-import-demo') {
+                                      openSmartImportPreview(
+                                        context,
+                                        app: controller,
+                                        privacy: ref.read(
+                                          privacyManagerProvider,
+                                        ),
+                                        document: action == 'smart-import-demo'
+                                            ? smartImportFixture()
+                                            : null,
+                                      );
+                                    }
                                   },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
+                                  itemBuilder: (_) => [
+                                    if (smartImportEnabled)
+                                      ...smartImportMenuItems(),
+                                    if (smartImportFixtureEnabled)
+                                      const PopupMenuItem(
+                                        value: 'smart-import-demo',
+                                        child: Text('Smart Import sample'),
+                                      ),
+                                    if (smartImportFixtureEnabled &&
+                                        !smartImportEnabled)
+                                      const PopupMenuItem(
+                                        value: 'smart-import',
+                                        child: Text('Resume import draft'),
+                                      ),
+                                    const PopupMenuItem(
                                       value: 'templates',
                                       child: Row(
                                         children: [
@@ -1042,7 +1074,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                         ],
                                       ),
                                     ),
-                                    PopupMenuItem(
+                                    const PopupMenuItem(
                                       value: 'sequences',
                                       child: Row(
                                         children: [

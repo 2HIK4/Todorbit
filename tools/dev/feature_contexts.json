@@ -1,4 +1,49 @@
 {
+  "smart-import": {
+    "summary": "Opt-in .todorbit v1 intake and one foreground draft with List, Calendar, recovery and create-only Apply.",
+    "primaryRequirements": [
+      "Share one draft and its history between preview panes.",
+      "Keep existing Calendar commitments read-only through rendering and command dispatch."
+    ],
+    "entryPoints": {
+      "sharedPresentation": ["lib/features/smart_import/smart_import_workspace.dart", "lib/features/smart_import/smart_import_host.dart"],
+      "platformIntake": ["lib/platform/smart_import_files.dart", "windows/runner/flutter_window.cpp", "android/app/src/main/kotlin/io/github/hik4/todorbit/SmartImportDelivery.kt"],
+      "protocol": ["lib/domain/smart_import/todorbit_v1.dart", "tools/validate_todorbit.dart"],
+      "logicAndPersistence": ["lib/app/smart_import/smart_import_controller.dart", "lib/data/smart_import_repository.dart"]
+    },
+    "architectureBoundaries": ["Review and commit through the profile controller and LifeRepository atomically.", "Pass foreground access through draft checkpoint publication and SQLite Apply."],
+    "designSystemTokens": ["AppSpacing, AppLayout and shared title/date controls.", "Semantic muted colors and explicit origin text for existing items."],
+    "historicalInvariants": ["Keep receipt recovery and Sync compatibility coverage in the Phase 1 deferred manifest."],
+    "applicableSkills": [".agents/skills/ultimate-ui-ux/SKILL.md", ".agents/skills/todorbit-engineering-quality/SKILL.md", ".agents/skills/todorbit-regression/SKILL.md"],
+    "documentation": ["docs/proposals/SMART_IMPORT_ARCHITECTURE.md", "docs/DEFERRED_VERIFICATION.md", "docs/import-protocol/README.md", "docs/SMART_IMPORT_VERIFICATION.md"],
+    "fixtures": ["dev fixture smart-import course -Items 25", "dev fixture smart-import bytes-1048577"]
+  },
+  "app-automation": {
+    "summary": "Windows isolated app sessions, accessibility, input and durable assertions.",
+    "primaryRequirements": ["Use a synthetic portable profile.", "Prove input with a visible or durable result."],
+    "entryPoints": {
+      "command": ["tools/dev/dev.ps1", "tools/dev/app_automation/cli.py"],
+      "runtime": ["tools/dev/app_automation/session.py", "tools/dev/app_automation/windows_desktop.py"],
+      "scenarios": ["tools/dev/app_automation/scenarios"]
+    },
+    "architectureBoundaries": ["Own the Windows job and exact HWND.", "Require opt-in and guard physical input.", "Read only from the session profile."],
+    "historicalInvariants": ["A dispatched action cannot prove a state change.", "Live scenario evidence is ineligible for reuse."],
+    "documentation": ["docs/APPLICATION_AUTOMATION.md"],
+    "applicableSkills": [".agents/skills/todorbit-app-automation/SKILL.md"],
+    "fixtures": ["dev fixture smart-import course -Items 25 -Seed 42"]
+  },
+  "smart-import-quick": {"summary": "Fast production parser, examples and deterministic boundaries.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-protocol": {"summary": "Production v1 decoder, parser outcomes and published field inventory.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-runtime-self": {"summary": "Negative controls for native artifact, isolation and persisted-state harnesses.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"]},
+  "smart-import-schema": {"summary": "Independent Draft 2020-12 and public example validation.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-data-safety": {"summary": "Draft isolation, atomic Apply, checkpoint and App Lock regression.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-ui": {"summary": "Production preview components in the Flutter widget test host.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-windows": {"summary": "Windows host path policy and native argv delivery entry point.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-android": {"summary": "Android manifest and Flutter byte/lifecycle boundary checks.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-performance": {"summary": "Synthetic host import phase timing and production oversize rejection.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-migration": {"summary": "SQLite schema 29 to 30 host migration and forward compatibility.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-sync": {"summary": "Local wire schema, journal capture and rollback.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
+  "smart-import-package-config": {"summary": "Release feature gate and association source contracts.", "documentation": ["docs/SMART_IMPORT_VERIFICATION.md"], "applicableSkills": [".agents/skills/todorbit-regression/SKILL.md"]},
   "calendar": {
     "summary": "Interactive calendar with day, week, month, and agenda views, time-grid event placement, drag-and-drop rescheduling, multi-event recurrence, and safe event drafting.",
     "primaryRequirements": [

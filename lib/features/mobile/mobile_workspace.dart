@@ -1,3 +1,8 @@
+import '../settings/privacy_dialog.dart';
+import '../../platform/smart_import_files.dart';
+import '../smart_import/smart_import_host.dart';
+import '../smart_import/smart_import_fixture.dart';
+import '../smart_import/smart_import_workspace.dart';
 import '../time_tracking/compact_task_timer.dart';
 import '../time_tracking/task_timer_intent.dart';
 import '../../domain/alarm_plan.dart';
@@ -535,6 +540,17 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
           ),
           onSelected: (value) {
             if (value == 'new-task') task();
+            handleSmartImportMenu(context, value);
+            if (value == 'smart-import' || value == 'smart-import-demo') {
+              openSmartImportPreview(
+                context,
+                app: c,
+                privacy: ref.read(privacyManagerProvider),
+                document: value == 'smart-import-demo'
+                    ? smartImportFixture()
+                    : null,
+              );
+            }
             if (value == 'filters') dialog(const AdvancedSearchDialog());
             if (value == 'calendar-filters') ItemFilters.open(context, c);
             if (value == 'calendar-clear-filters') {
@@ -556,6 +572,17 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
             }
           },
           itemBuilder: (_) => [
+            if (smartImportEnabled) ...smartImportMenuItems(),
+            if (smartImportFixtureEnabled)
+              const PopupMenuItem(
+                value: 'smart-import-demo',
+                child: Text('Smart Import sample'),
+              ),
+            if (smartImportFixtureEnabled && !smartImportEnabled)
+              const PopupMenuItem(
+                value: 'smart-import',
+                child: Text('Resume import draft'),
+              ),
             if (addTaskInMenu)
               const PopupMenuItem(value: 'new-task', child: Text('New task')),
             if (compactCalendarFilters)
