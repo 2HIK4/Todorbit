@@ -28,6 +28,47 @@ checksum on the coordinated prerelease. Reconcile the site and README
 with the published asset list in a focused presentation change to `main`.
 Retain the official Reddit links already published from `main`.
 
+### Community testing before release
+
+After the owner approves inviting testers, share the existing
+[Actions artifact](LINUX.md#get-the-experimental-preview) and
+[tester guide](LINUX.md#native-desktop-acceptance). GitHub sign-in is required.
+If a tester lacks access or the artifact expires, share the preserved
+four-file ZIP directly with that tester through a maintainer-approved
+channel. Keep the `.deb`, manifest, provenance and hosted receipt together.
+This route uses the existing candidate and runs independently of the
+coordinated release or Smart Import version allocation.
+
+The first public Linux release requires native desktop acceptance.
+Publishing a GitHub Release asset or activating public download links
+earlier would require a documented, one-off owner exception to that
+requirement and explicit publication approval. Record the exact source and
+SHA-256, unmet native checks, distribution scope and follow-up in the
+release record. Any departure from the coordinated version or final-source
+rules needs its own explicit decision. The current preview archive belongs
+to the Linux source commit recorded in its provenance. Keep it off the
+public Beta 30 tag, which points to different source.
+
+### Activate coordinated downloads after approval
+
+1. Confirm the reviewed prerelease has both
+   `Todorbit-<version>-linux-amd64.deb` and
+   `Todorbit-<version>-LINUX-SHA256SUMS.txt` at the same tag. Keep the
+   manifest scoped to the published file and match its digest to GitHub's
+   asset metadata.
+2. In a focused presentation change to `main`, replace the staged Linux
+   copy in `README.md` and `website/dist/index.html` using
+   **Linux Experimental · Ubuntu 24.04 x86-64**. Link the README to the
+   exact prerelease and the Linux guide. Add a Linux jump link, a Linux
+   download card with the Debian package and SHA-256 manifest, and a
+   link to the Linux guide. Use the published asset URLs. The existing
+   verifier checks that the pair matches the coordinated Windows/Android
+   prerelease. Use the
+   [coordinated release notes draft](LINUX.md#coordinated-linux-experimental-release-notes).
+3. Follow the [public presentation checks](#public-presentation-after-a-release)
+   and the separate approved Pages deployment. Keep Preview recruitment and
+   release announcements tied to their respective artifacts.
+
 ## Public presentation after a release
 
 When shipping a new public Experimental release or changing user-facing features,

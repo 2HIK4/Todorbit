@@ -2,13 +2,14 @@
 
 ## Linux Experimental release (2026-12-02)
 
-- **Blocked on an Ubuntu 24.04 amd64 graphical desktop.** Reuse the verified
-  package for the [native matrix](LINUX.md#native-desktop-acceptance) on Wayland
-  and X11. Check the default driver, scaling, GTK file pickers, snapshot restore,
-  PIN App Lock, accessibility and close/restart after editing and resizing.
-  Record the installed source and SHA-256. At integration, identify changes to
-  the candidate and recheck the affected gates on the release artifact.
-  [Current intake evidence](TEST_RUN_LEDGER.md#linux-native-acceptance-checkpoint-2026-12-02).
+- **Awaiting native tester reports for Ubuntu 24.04 amd64.** Reuse the
+  verified package for the [short checklist](LINUX.md#native-desktop-acceptance)
+  and collect reports for Wayland and X11 using their default graphics driver.
+  Record source, SHA-256 and actual results. Before the first public Linux
+  release, cover native DPI and basic accessibility per [Testing](TESTING.md#linux-desktop-candidate).
+  Broader desktop and exhaustive accessibility coverage are follow-up. At
+  integration, recheck gates affected by candidate changes.
+  [Existing evidence](TEST_RUN_LEDGER.md#linux-native-acceptance-checkpoint-2026-12-02).
 - Review the Windows account/widget wording in Linux PIN setup and recovery
   before shipping the integrated candidate.
 - An enabled Drive candidate requires an approved OAuth configuration, a fresh

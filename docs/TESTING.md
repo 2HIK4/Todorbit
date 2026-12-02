@@ -9,9 +9,13 @@ has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 Use [TDAT Linux commands](LINUX.md#build-from-source) for the release bundle,
 Debian packaging and isolated installed-app verification. The hosted Ubuntu
 job captures artifact identity, library checks and Xvfb runtime evidence.
-Verify GTK dialogs, native Wayland, DPI, backup restore and App Lock on a real
-desktop before the first public Linux release. Apply existing Windows and
-Android gates when those artifacts are part of the same release.
+Collect [community preview results](LINUX.md#native-desktop-acceptance) by
+native Wayland and X11 session for install, launch, rendering, persistence,
+GTK dialogs, backup restore, PIN and clean shutdown. Before the first public
+Linux release, review that native evidence and verify DPI and basic desktop
+accessibility. Treat exhaustive accessibility and broader desktop coverage
+as follow-up. Apply existing Windows and Android gates when those artifacts
+are part of the same release.
 
 ## Choose checks by changed boundary
 

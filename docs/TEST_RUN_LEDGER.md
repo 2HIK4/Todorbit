@@ -1,5 +1,23 @@
 # Persistent test run ledger
 
+## Linux Experimental Preview preparation (2026-12-02)
+
+- Reused the hosted candidate and runtime evidence on
+  `95f90d46799f6c2efd61e2ce2ef4b28963670222`, run `46915909624`. Kept the
+  existing package, manifest, provenance, runtime evidence and intake receipt.
+  No additional native testing, build or graphics investigation took place.
+- Actions artifact `15623009374` is downloadable with GitHub sign-in and
+  expires on December 16, 2026 at 15:36 UTC. The local fallback,
+  `.buildlog/linux/experimental-preview/Todorbit-Linux-Experimental-Preview-46915909624.zip`,
+  contains the four archived candidate files unchanged. Each ZIP entry was
+  compared byte for byte against its preserved input.
+- [Native test steps and feedback](LINUX.md#native-desktop-acceptance) are
+  prepared. The [release gates](RELEASE.md#community-testing-before-release)
+  still apply. No invitation, external transfer or public release has occurred.
+- TDAT Governance, the two README-affected public readiness checks and Bash
+  syntax checks for the new installer and launch snippets passed. Governance
+  receipt: `.buildlog/verify/20261202-234344-8677/result.json`.
+
 ## Linux native acceptance checkpoint (2026-12-02)
 
 - **Package identity passed.** Resumed `codex/linux-support` at
