@@ -13,8 +13,12 @@ struct _MyApplication {
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 static gchar* window_state_path() {
-  return g_build_filename(g_get_user_state_dir(), "todorbit", "window.ini",
-                          nullptr);
+  const gchar* state = g_get_user_state_dir();
+  if (g_path_is_absolute(state)) {
+    return g_build_filename(state, "todorbit", "window.ini", nullptr);
+  }
+  return g_build_filename(g_get_home_dir(), ".local", "state", "todorbit",
+                          "window.ini", nullptr);
 }
 
 static void restore_window_state(GtkWindow* window) {

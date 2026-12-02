@@ -33,7 +33,7 @@ poll() {
 }
 
 find_window() {
-  window="$(xdotool search --onlyvisible --pid "$app_pid" --name '^Todorbit$' 2>/dev/null | head -n 1)"
+  window="$(xdotool search --onlyvisible --all --pid "$app_pid" --name '^Todorbit$' 2>/dev/null | head -n 1)"
   [[ -n "$window" ]]
 }
 
@@ -54,9 +54,24 @@ stop() {
 process_stopped() { ! kill -0 "$app_pid" 2>/dev/null; }
 
 db="$XDG_DATA_HOME/TodoPilot/life_manager.sqlite"
+task_title='Linux package smoke task'
+edited_title='Linux package smoke task edited'
+
 task_saved() {
   [[ -f "$db" ]] &&
-    [[ "$(sqlite3 -readonly "$db" "SELECT count(*) FROM tasks WHERE title = 'Linux package smoke task';")" == 1 ]]
+    [[ "$(sqlite3 -readonly "$db" "SELECT count(*) FROM tasks WHERE title = '$1';")" == 1 ]]
+}
+
+open_task() {
+  xdotool key ctrl+k
+  sleep 1
+  xdotool type "$1"
+  xdotool key Return
+  sleep 1
+}
+
+window_size_is() {
+  xdotool getwindowgeometry "$window" | grep -Fq "Geometry: $1"
 }
 
 launch
@@ -64,6 +79,7 @@ test -f "$db"
 timeout 10 /usr/bin/todorbit
 test "$(xdotool search --onlyvisible --name '^Todorbit$' | wc -l)" -eq 1
 
+timeout 10 import -window "$window" "$output/today.png"
 xdotool key ctrl+3
 sleep 1
 timeout 10 import -window "$window" "$output/calendar.png"
@@ -71,14 +87,29 @@ xdotool key ctrl+2
 sleep 1
 xdotool key ctrl+n
 sleep 1
-xdotool type 'Linux package smoke task'
+xdotool type "$task_title"
 xdotool key ctrl+s
-poll task_saved
+poll task_saved "$task_title"
+
+open_task "$task_title"
 timeout 10 import -window "$window" "$output/task.png"
+# The fixed viewport starts with the default side panel. Focus its title field.
+width="$(xdotool getwindowgeometry --shell "$window" | awk -F= '$1 == "WIDTH" { print $2 }')"
+xdotool mousemove --window "$window" "$((width - 210))" 105 click 1
+xdotool key ctrl+a
+xdotool type "$edited_title"
+xdotool key ctrl+s
+poll task_saved "$edited_title"
+
+xdotool windowsize "$window" 1200 760
+poll window_size_is 1200x760
 stop
 test -s "$XDG_STATE_HOME/todorbit/window.ini"
 
 launch
-poll task_saved
+poll window_size_is 1200x760
+poll task_saved "$edited_title"
 [[ "$(sqlite3 -readonly "$db" 'PRAGMA quick_check;')" == ok ]]
+open_task "$edited_title"
+timeout 10 import -window "$window" "$output/reopened.png"
 stop

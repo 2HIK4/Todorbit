@@ -56,9 +56,14 @@ jobs:
           channel: stable
           cache: true
       - name: Install Linux build and smoke dependencies
+        timeout-minutes: 5
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          ubuntu=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${options[@]}" "${ubuntu[@]}" update
+          sudo apt-get "${options[@]}" "${ubuntu[@]}" install -y --no-install-recommends \
             clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
             desktop-file-utils xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11
       - name: Build Linux release using TDAT

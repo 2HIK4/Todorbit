@@ -15,8 +15,9 @@ class PlatformResourceDialog {
 
   Future<File?> chooseFile() async {
     if (Platform.isAndroid) return AndroidPlatform.importDocument();
-    if (!supportsDesktopPicker)
+    if (!supportsDesktopPicker) {
       throw UnsupportedError('Desktop file picker unavailable');
+    }
     final selected = await _channel.invokeMethod<String>('openFile');
     return selected == null ? null : File(selected);
   }

@@ -106,9 +106,10 @@ PY
     [[ "$(dpkg-query -W -f='${Version} ${Architecture}' todorbit)" == "$debian_version amd64" ]]
     installed=/usr/lib/todorbit/todorbit
     test -x "$installed"
-    packaged_hash="$(dpkg-deb --fsys-tarfile "$output/$package" |
-      tar -xOf - ./usr/lib/todorbit/todorbit | sha256sum | cut -d ' ' -f 1)"
-    [[ "$(sha256sum "$installed" | cut -d ' ' -f 1)" == "$packaged_hash" ]]
+    extracted="$(mktemp -d "$output/verify.XXXXXXXX")"
+    trap 'rm -rf -- "$extracted"' EXIT
+    dpkg-deb --extract "$output/$package" "$extracted"
+    diff --recursive --brief "$extracted/usr/lib/todorbit" /usr/lib/todorbit
     {
       ldd "$installed"
       for library in /usr/lib/todorbit/lib/*.so; do
@@ -118,23 +119,28 @@ PY
     if grep -F 'not found' "$output/runtime-libraries.txt"; then exit 1; fi
     timeout --kill-after=15 150 xvfb-run -a -s '-screen 0 1440x1000x24' \
       dbus-run-session -- bash tools/dev/linux-desktop-smoke.sh "$output"
-    python3 - "$output" "$commit" <<'PY'
+    python3 - "$output" "$commit" "$package" <<'PY'
+import hashlib
 import json
 from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
 provenance = json.loads((root / "provenance.json").read_text())
-if provenance["sourceCommit"] != sys.argv[2]:
-    sys.exit("Package provenance does not match the checked-out source.")
+if provenance["sourceCommit"] != sys.argv[2] or provenance["artifact"] != sys.argv[3]:
+    sys.exit("Package provenance does not match the source and artifact.")
+with (root / sys.argv[3]).open("rb") as binary:
+    digest = hashlib.file_digest(binary, "sha256").hexdigest()
+if provenance["sha256"] != digest:
+    sys.exit("The installed package does not match the provenance hash.")
 receipt = {
     "status": "pass",
     "scope": "Ubuntu installed .deb, isolated Xvfb/X11 and D-Bus session",
     "sourceCommit": provenance["sourceCommit"],
     "artifact": provenance["artifact"],
     "sha256": provenance["sha256"],
-    "checks": ["installed executable identity", "dynamic libraries", "window and screenshots",
-               "single instance", "task creation", "SQLite integrity and restart persistence"],
+    "checks": ["installed bundle identity", "dynamic libraries", "window size persistence",
+               "single instance", "task creation and edit", "SQLite integrity and restart persistence"],
 }
 (root / "result.json").write_text(json.dumps(receipt, indent=2) + "\n")
 PY
