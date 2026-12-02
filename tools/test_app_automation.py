@@ -223,9 +223,10 @@ class EvidenceTests(unittest.TestCase):
 
 class PersistentSessionTests(unittest.TestCase):
     def test_persistent_root_is_non_temp_and_distinct_from_production(self):
-        with patch.dict(os.environ, {"LOCALAPPDATA": r"C:\Users\TestUser\AppData\Local"}):
+        local_base = Path(r"C:\Users\TestUser\AppData\Local") if os.name == "nt" else Path("/home/testuser/.local/share")
+        with patch.dict(os.environ, {"LOCALAPPDATA": str(local_base)}):
             root = persistent_sessions.persistent_root()
-        self.assertEqual(root, Path(r"C:\Users\TestUser\AppData\Local\TodorbitDev\TDAT\profiles").resolve())
+        self.assertEqual(root, local_base.resolve() / "TodorbitDev" / "TDAT" / "profiles")
         self.assertNotIn("Temp", root.parts)
         self.assertNotIn("TodoPilot", root.parts)
         self.assertNotIn("Life Manager", root.parts)
