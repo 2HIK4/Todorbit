@@ -66,12 +66,12 @@ task_saved() {
     [[ "$(sqlite3 -readonly "$db" "SELECT count(*) FROM tasks WHERE title = '$1';")" == 1 ]]
 }
 
-open_task() {
-  xdotool key ctrl+k
-  sleep 1
-  xdotool type "$1"
-  xdotool key Return
-  sleep 1
+# The fixed viewport shows one task in All Tasks at this position.
+open_only_task() {
+  xdotool key ctrl+2
+  sleep 2
+  xdotool mousemove --window "$window" 400 220 click 1
+  sleep 2
 }
 
 window_size_is() {
@@ -84,10 +84,10 @@ test -f "$db"
 timeout 10 /usr/bin/todorbit
 test "$(xdotool search --onlyvisible --name '^Todorbit$' | wc -l)" -eq 1
 
-timeout 10 import -window "$window" "$output/today.png"
+timeout 10 scrot --focused --overwrite "$output/today.png"
 xdotool key ctrl+3
 sleep 1
-timeout 10 import -window "$window" "$output/calendar.png"
+timeout 10 scrot --focused --overwrite "$output/calendar.png"
 xdotool key ctrl+2
 sleep 1
 xdotool key ctrl+n
@@ -98,8 +98,8 @@ poll task_saved "$task_title"
 
 task_id="$(sqlite3 -readonly "$db" "SELECT id FROM tasks WHERE title = '$task_title';")"
 printf 'Created task. Editing its title\n'
-open_task "$task_title"
-timeout 10 import -window "$window" "$output/task.png"
+open_only_task
+timeout 10 scrot --focused --overwrite "$output/task.png"
 # The fixed viewport starts with the default side panel. Focus its title field.
 width="$(xdotool getwindowgeometry --shell "$window" | awk -F= '$1 == "WIDTH" { print $2 }')"
 xdotool mousemove --window "$window" "$((width - 210))" 105 click 1
@@ -119,6 +119,6 @@ launch
 poll window_size_is 1200x760
 poll task_saved "$edited_title"
 [[ "$(sqlite3 -readonly "$db" 'PRAGMA quick_check;')" == ok ]]
-open_task "$edited_title"
-timeout 10 import -window "$window" "$output/reopened.png"
+open_only_task
+timeout 10 scrot --focused --overwrite "$output/reopened.png"
 stop

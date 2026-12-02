@@ -102,7 +102,7 @@ diagnostics archive contains screenshots and bounded logs. To reproduce the
 installed-app check on a disposable Ubuntu host, use TDAT.
 
 ```bash
-sudo apt-get install xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11
+sudo apt-get install xvfb xauth openbox xdotool scrot sqlite3 dbus-x11
 pwsh -NoProfile -NonInteractive -File tools/dev/dev.ps1 linux verify
 ```
 
