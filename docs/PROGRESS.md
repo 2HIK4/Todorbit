@@ -1,5 +1,10 @@
 # Progress
 
+## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
+
+- Verified live Private Encrypted Sync and bidirectional mixed-version Private Sync across `private-client-a` (`Release-sync-fixed`), `private-client-b` (`Release-sync-fixed`), and `private-beta30` (`previous-beta30`, schema 29) on separate disposable workspace `628d9cb9-594e-40f6-9378-47593101b658` (`account_id = 02188732760954166424`).
+- Confirmed persisted Google auth + encryption access after restart, zero planner mutations before Apply, AES-256-GCM encrypted cloud payloads (`todorbit-sync:1:aes256gcm`), exact 3-way row parity across all 9 planner tables (`tasks = 21`, `task_parent_links = 15`, `task_dependencies = 4`, `task_checklist_groups = 2`, `task_checklist = 2`, `fixed_events = 1`, `work_sessions = 2`), duplicate/replay protection, local-only `smart_import_receipts` (`3` on A, `0` on B, absent on Beta 30), bidirectional old-to-current completion of `Review the drawings` (`4d405e86-a0cc-40de-9adb-b36f96571760`), and preservation of Standard Sync workspace `e3aaec56-ff99-50da-8479-9ad972823330`.
+
 ## Mixed-version Standard Sync & Private Sync preparation (2026-12-02)
 
 - Verified bidirectional mixed-version Standard Sync between `sync-beta30-standard` (`previous-beta30`, schema 29) and `sync-client-a` / `sync-client-b` (`Release-sync-fixed`, schema 30) on workspace `e3aaec56-ff99-50da-8479-9ad972823330`: exact row-level parity across all 9 planner tables (`categories = 2`, `projects = 2`, `tasks = 21`, `task_parent_links = 15`, `task_dependencies = 4`, `task_checklist_groups = 2`, `task_checklist = 2`, `fixed_events = 1`, `work_sessions = 2`), old-to-current completion of `Review the drawings` (`a5e1a282-232d-4882-bbf0-d3e7680958c9`) converged across all 3 peers after restart with zero duplicates, and `smart_import_receipts` remained local-only.

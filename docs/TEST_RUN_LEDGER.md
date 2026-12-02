@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Live Private Sync & mixed-version Private Sync verification (2026-12-02)
+
+- **PASS, live Private Encrypted Sync & bidirectional mixed-version Private Sync (`private-client-a`, `private-client-b` schema 30 ↔ `private-beta30` schema 29, workspace `628d9cb9-594e-40f6-9378-47593101b658`, separate disposable account `02188732760954166424`)**:
+  - **Auth & key persistence across restart**: Resumed all 3 closed Private profiles; all authenticated and decrypted (`Sync · Up to date` / `Changes pending`) without re-entering credentials or recovery material.
+  - **Zero planner mutations before Apply**: Delivering `course.todorbit` to `private-client-a` wrote `draft-1.json` (`sequence = 1`, `digestValid = true`) locally while all 9 planner tables and `smart_import_receipts` remained `0`.
+  - **Encrypted cloud payloads**: Verified `sync_batches.payload` on `private-client-a` uses `todorbit-sync:1:aes256gcm` (`['ciphertext', 'format', 'nonce', 'tag']`, `hasPlaintextTitles = False`).
+  - **Atomic Apply + 3-way convergence (`course.todorbit`, `mixed.todorbit`, `dependencies.todorbit`)**: All 3 peers converged with zero row differences across `categories` (`2`), `projects` (`2`), `tasks` (`21`), `task_parent_links` (`15`), `task_dependencies` (`4`), `task_checklist_groups` (`2`), `task_checklist` (`2`), `fixed_events` (`1`), and `work_sessions` (`2`).
+  - **Duplicate protection & local-only receipts**: Re-delivering `course.todorbit` to `private-client-a` flagged duplicate category/task titles with zero duplicate mutations; `smart_import_receipts` remained `3` on `private-client-a`, `0` on `private-client-b`, and absent on schema-29 `private-beta30`.
+  - **Bidirectional old-to-current & workspace preservation**: Completing `Review the drawings` (`4d405e86-a0cc-40de-9adb-b36f96571760`, `completed_at = 2026-12-02T14:32:16.874054Z`) on `private-beta30` synced across all 3 peers after restart with identical domain fields and zero duplicates; Standard Sync workspace `e3aaec56-ff99-50da-8479-9ad972823330` (`sync-client-a`, `21` tasks, `3` receipts) remained untouched.
+
 ## Mixed-version Standard Sync verification (2026-12-02)
 
 - **PASS, bidirectional mixed-version Standard Sync (`sync-beta30-standard` schema 29 ↔ `sync-client-a` & `sync-client-b` schema 30, workspace `e3aaec56-ff99-50da-8479-9ad972823330`)**:
