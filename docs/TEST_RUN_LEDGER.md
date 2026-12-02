@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Live Standard Sync Smart Import verification (2026-12-02)
+
+- **PASS, live Standard Sync Smart Import verification on persistent `sync-client-a` & `sync-client-b` (`workspace_id = e3aaec56-ff99-50da-8479-9ad972823330`, `Release-sync-fixed`)**:
+  - **Auth survival across close/resume**: Resumed both clients via `./dev app session-resume` (`sync-client-a`, `sync-client-b`); both authenticated with Drive (`last_sync_at` updated `13:55:42Z` → `13:56:24Z`/`13:56:30Z`, `Up to date` in MSAA UI) with zero errors.
+  - **Zero Sync mutations before Apply**: Delivering `course.todorbit` wrote `draft-1.json` (`sequence = 1`, `digestValid = true`) locally while all planner & sync tables remained `0`.
+  - **Atomic Apply + cross-client convergence (`course.todorbit`, `mixed.todorbit`, `dependencies.todorbit`)**: After applying all three fixtures on `sync-client-a` and restarting `sync-client-b`, both converged to identical schema-30 counts (`categories = 2`, `projects = 2`, `tasks = 21`, `fixed_events = 1`, `work_sessions = 2`, `task_parent_links = 15`, `task_checklist_groups = 2`, `task_checklist = 2`, `task_dependencies = 4`, `sync_journal = 51`, `sync_entity_heads = 51`, `sync_remote_objects = 3`).
+  - **Duplicate/replay protection**: Re-delivering `course.todorbit` to `sync-client-a` flagged duplicate category/task titles in UI (`"Choose an existing destination or change the proposed name."`, `"An existing task has the same title."`) with zero duplicate SQLite/journal mutations.
+  - **Local-only receipts & unrelated record preservation**: `smart_import_receipts` remained `3` on `sync-client-a` and `0` on `sync-client-b`; `course.todorbit` records remained intact after applying `mixed.todorbit` and `dependencies.todorbit`.
+  - **Pending owner-authorized live gates**: Live Drive Private Sync (requires owner-held encryption recovery material) and live Drive mixed-version `previous-beta30` peer sign-in on `WinSta0\Default`.
+
 ## TDAT persistent session lifecycle & isolated-launcher hardening (2026-12-02)
 
 - **PASS, `tools/isolated-launcher` persistent lifecycle, TDAT session management, and `sync-client-a`/`sync-client-b` verification**:

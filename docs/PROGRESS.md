@@ -1,5 +1,11 @@
 # Progress
 
+## Live Standard Sync Smart Import verification (2026-12-02)
+
+- Verified Google authorization survival across close/reopen on persistent TDAT sessions `sync-client-a` and `sync-client-b` (new Standard workspace `e3aaec56-ff99-50da-8479-9ad972823330`, distinct from production and the Nov workspace `315ab404-bbd0-55d3-b0d1-10afafe13fbc`).
+- Verified zero Sync mutations before Apply (`draft-1.json` saved locally, `tasks = 0`, `sync_journal = 0`), atomic Apply + cross-client convergence across `course.todorbit`, `mixed.todorbit`, and `dependencies.todorbit` (`categories = 2`, `projects = 2`, `tasks = 21`, `fixed_events = 1`, `work_sessions = 2`, `task_parent_links = 15`, `task_checklist_groups = 2`, `task_checklist = 2`, `task_dependencies = 4`, `sync_journal = 51`, `sync_remote_objects = 3`), duplicate/replay protection, local-only `smart_import_receipts` (`3` on A, `0` on B), preservation of prior records, and restart convergence on `sync-client-b`.
+- Remaining owner-authorized live Drive gates: Private Sync (requires owner-held encryption recovery material) and mixed-version `previous-beta30` peer sign-in from `WinSta0\Default`.
+
 ## TDAT persistent session lifecycle & launcher hardening (2026-12-02)
 
 - Investigated `--resume` `ArgumentException` at `tools/isolated-launcher/Program.cs:line 34`: `%TEMP%\Todorbit isolated GUI 136d8edf...` and `27751dd7...` had their contents purged during `%TEMP%` cleanup (`2026-12-02 10:55`), leaving empty directories without `launcher-owner.txt`.
