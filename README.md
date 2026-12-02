@@ -4,7 +4,7 @@
 
 Todorbit is a free, open-source planner for Windows and Android. Use it to organize tasks and fixed events, build habits, work toward goals, and see where your time went. A task's planned day, deadline, and recorded work stay separate. The everyday planner works offline without an account.
 
-[Download Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) · [Official website](https://2hik4.github.io/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
+[Download Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) · [Official website](https://2hik4.github.io/Todorbit/) · [Reddit community](https://www.reddit.com/r/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
 
 **Current public download:** Experimental Beta 30. Windows packages are unsigned. Windows 11 is the primary desktop test platform, and Windows 10 testing is limited. Android APKs require Android 8.0 or later on ARM64 or x86-64.
 
@@ -36,13 +36,20 @@ Choose an asset from [Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1
 
 Planner data and managed attachments are stored on the device in SQLite. The optional PIN locks the app interface. Use operating-system protections for encryption at rest. Local backups work offline. Configured cloud builds can store client-encrypted Drive snapshots, send planner changes using Standard Sync, or use Private Encrypted Sync with a passphrase or recovery code. Standard Sync sends planner operations without client-side encryption. Public Google OAuth approval and universal account compatibility remain unverified. [Privacy and data handling](docs/PRIVACY.md)
 
+## Community
+
+Participate in Todorbit through the channel that fits your topic (see the [Code of Conduct](CODE_OF_CONDUCT.md) before posting):
+
+- **General discussion & feedback:** Join [r/Todorbit](https://www.reddit.com/r/Todorbit/) on Reddit for general discussion, feedback, development updates, feature ideas, and community interaction.
+- **Bug reports & feature tracking:** Use [GitHub Issues](https://github.com/2HIK4/Todorbit/issues/new/choose) for actionable bug reports and tracked feature requests.
+- **Code & documentation contributions:** Submit [pull requests](https://github.com/2HIK4/Todorbit/pulls) following [Contributing](CONTRIBUTING.md).
+- **Security vulnerabilities:** Report sensitive security concerns privately through the [security policy](SECURITY.md) — never post private databases, credentials, or vulnerability details publicly.
+
 ## Source and contributions
 
 - **Release source:** [Beta 30 tag](https://github.com/2HIK4/Todorbit/tree/v1.0.19-beta.30) at `253f4ed`, app build `1.0.19-beta.30+53`.
 - **App development:** [Experimental branch](https://github.com/2HIK4/Todorbit/tree/feature/todorbit-beta27-refinement). Flutter handles the app, Drift/SQLite handles storage, and native Windows and Android components provide platform integrations.
 - **Public documentation and site:** `main` also carries the older Windows app source. Use the tagged source to reproduce a release or the Experimental branch to contribute to the current app.
 - **Start here:** [Contributing](CONTRIBUTING.md) · [Starter tasks](docs/CONTRIBUTOR_TASKS.md) · [Roadmap](docs/ROADMAP.md) · [Open-source evidence](docs/OPEN_SOURCE_EVIDENCE.md)
-
-Report bugs or suggest features through [GitHub Issues](https://github.com/2HIK4/Todorbit/issues/new/choose). Report security concerns privately using the [security policy](SECURITY.md). See the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
 Created by [Hussam Alkhatib](https://2hik4.github.io/). [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Contributors](assets/contributors.json)

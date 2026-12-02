@@ -1,5 +1,12 @@
 # Progress
 
+## Official Reddit community integration (2026-12-02)
+
+- Integrated `https://www.reddit.com/r/Todorbit/` across public GitHub documentation (`README.md`, `CONTRIBUTING.md`, `docs/README.md`) and the static website (`website/dist/index.html`, `website/dist/privacy.html`, `website/dist/terms.html`, `website/dist/assets/site.css`) on branch `docs/reddit-community-integration` from `origin/main` (`f9ef575`).
+- Distinguished community channels: Reddit (`r/Todorbit`) for general discussion, feedback, development updates, and feature ideas; GitHub Issues for actionable bug reports and feature tracking; GitHub pull requests for code and documentation contributions; and `SECURITY.md` for private security reporting.
+- Verified with `python tools/dev/check-docs.py` (17 Markdown files, 93 local destinations, 0 errors), `python website/verify.py` (3 pages, contrast, static-only CSP, responsive/accessibility CSS), `python website/verify_live.py --preview` (18 external HTTPS links including Reddit returning HTTP 200 and Beta 30 SHA-256 checksums), `python tools/check_security_hygiene.py`, `git diff --check`, and headless Chromium desktop/mobile dark & light renders.
+- Pending owner actions: review and merge the PR into `main`, then trigger `.github/workflows/pages.yml` via `workflow_dispatch` with `publish_approved=true` on `main` to deploy to GitHub Pages, followed by `python website/verify_live.py`.
+
 ## v1.0.18 widget hotfix published (2026-10-28)
 
 - [Public Windows x64 pre-release v1.0.18](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.18),

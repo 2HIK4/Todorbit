@@ -1,6 +1,6 @@
 # Contributing to Todorbit
 
-Start with the [contributor tasks](docs/CONTRIBUTOR_TASKS.md) or [open an issue](https://github.com/2HIK4/Todorbit/issues/new/choose). Hussam Alkhatib maintains Todorbit and reviews changes. Focus each contribution on one documented behavior or maintenance problem. Changes to persistent data, integrations, or the release process need a design discussion before implementation. See the [Code of Conduct](CODE_OF_CONDUCT.md).
+Start with the [contributor tasks](docs/CONTRIBUTOR_TASKS.md) or [open an issue](https://github.com/2HIK4/Todorbit/issues/new/choose). For general discussion, feedback, development updates, or early feature ideas, join [r/Todorbit on Reddit](https://www.reddit.com/r/Todorbit/). Use [GitHub Issues](https://github.com/2HIK4/Todorbit/issues/new/choose) for actionable bug reports and tracked feature requests, pull requests for code and documentation contributions, and [private security reporting](SECURITY.md) for sensitive vulnerabilities. Hussam Alkhatib maintains Todorbit and reviews changes. Focus each contribution on one documented behavior or maintenance problem. Changes to persistent data, integrations, or the release process need a design discussion before implementation. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Choose your base
 
