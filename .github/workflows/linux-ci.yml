@@ -58,14 +58,19 @@ jobs:
           channel: stable
           cache: true
       - name: Install Linux build and smoke dependencies
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
-          ubuntu=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          # Use the signed Ubuntu archive over HTTPS. Leave runner sources intact.
+          sources="$RUNNER_TEMP/todorbit-ubuntu.sources"
+          sed -E 's|https?://[^ /]+[.]archive[.]ubuntu[.]com/ubuntu/?|https://archive.ubuntu.com/ubuntu/|g;
+                  s|http://security.ubuntu.com/ubuntu/?|https://security.ubuntu.com/ubuntu/|g' \
+            /etc/apt/sources.list.d/ubuntu.sources > "$sources"
+          options=(-o Acquire::Retries=1 -o Acquire::https::Timeout=25)
+          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
           sudo apt-get "${options[@]}" "${ubuntu[@]}" update
-          sudo apt-get "${options[@]}" "${ubuntu[@]}" install -y --no-install-recommends \
+          sudo apt-get "${options[@]}" "${ubuntu[@]}" install -y --no-install-recommends --no-upgrade \
             clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
             desktop-file-utils xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11
       - name: Build Linux release using TDAT
@@ -108,6 +113,7 @@ jobs:
             .buildlog/linux/*SHA256SUMS.txt
             .buildlog/linux/provenance.json
             .buildlog/linux/result.json
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
       - name: Upload bounded runtime evidence
@@ -120,5 +126,6 @@ jobs:
             .buildlog/linux/*.log
             .buildlog/linux/runtime-libraries.txt
             .buildlog/verify/*/result.json
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
