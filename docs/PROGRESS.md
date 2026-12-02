@@ -1,5 +1,10 @@
 # Progress
 
+## Smart Import Beta 31 release completion scope & signing preparation (2026-12-02)
+
+- Applied owner-approved risk-based verification reduction for Beta 31 Experimental (`1.0.19-beta.31+54`) in [Deferred verification](DEFERRED_VERIFICATION.md): elevated Windows WPR GPU/DesktopComposition capture, full physical Android Profile timing/memory capture, and nonessential optimizations/refactoring/exhaustive retests are formally deferred past Beta 31 Experimental with explicit justification, limitations, and Stable-promotion conditions while keeping data safety, migration, signing, Sandbox acceptance, 16 KiB signed upgrade, and physical Android smoke mandatory.
+- Confirmed clean `feature/todorbit-beta27-refinement` integration, existing `1.0.19-beta.31+54` Windows artifacts/Sandbox payload (`.buildlog/sandbox-acceptance-2c9f80b4b374445589756a4e2050f428/`, host free RAM `1,185 MB`), and zero attached ADB devices; preparing protected `android-release.yml` signing dispatch (`verify_only=false`, `smart_import=true`, Play AAB disabled).
+
 ## Smart Import Beta 31 (`1.0.19-beta.31+54`) Experimental integration & release candidate (2026-12-02)
 
 - Integrated Smart Import, Sync starvation/continuation/pairing/clean-profile fixes (`c2c10dc`), TDAT persistent sessions, and Beta 31 candidate preparation (`1.0.19-beta.31+54`) into `feature/todorbit-beta27-refinement` via [PR #29](https://github.com/2HIK4/Todorbit/pull/29) (commit `f1ab0aa931fe19fe79c47bc753827eb6934bdcac`, all CI Gate / CodeQL / Android / .NET / Fast / Hygiene checks green).
