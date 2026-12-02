@@ -8,6 +8,7 @@ on:
       - 'lib/**'
       - 'assets/**'
       - 'pubspec.*'
+      - 'analysis_options.yaml'
       - 'config/google-drive.json'
       - 'test/profile_isolation_test.dart'
       - 'tools/dev/dev.ps1'
@@ -24,6 +25,7 @@ on:
       - 'lib/**'
       - 'assets/**'
       - 'pubspec.*'
+      - 'analysis_options.yaml'
       - 'config/google-drive.json'
       - 'test/profile_isolation_test.dart'
       - 'tools/dev/dev.ps1'
@@ -56,7 +58,7 @@ jobs:
           channel: stable
           cache: true
       - name: Install Linux build and smoke dependencies
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
@@ -80,8 +82,10 @@ jobs:
         shell: pwsh
         run: |
           ./tools/dev/dev.ps1 linux package
-          $package = Get-ChildItem .buildlog/linux/*.deb
-          sudo apt-get install -y --no-install-recommends $package.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $packages = @(Get-ChildItem .buildlog/linux/*.deb)
+          if ($packages.Count -ne 1) { throw 'Expected one staged Linux package.' }
+          sudo apt-get install -y --no-install-recommends $packages[0].FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise installed application using TDAT
         shell: pwsh
@@ -104,7 +108,6 @@ jobs:
             .buildlog/linux/*SHA256SUMS.txt
             .buildlog/linux/provenance.json
             .buildlog/linux/result.json
-            .buildlog/verify/*/result.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload bounded runtime evidence
@@ -116,5 +119,6 @@ jobs:
             .buildlog/linux/*.png
             .buildlog/linux/*.log
             .buildlog/linux/runtime-libraries.txt
+            .buildlog/verify/*/result.json
           if-no-files-found: ignore
           retention-days: 7

@@ -18,26 +18,33 @@ sums="Todorbit-$version-LINUX-SHA256SUMS.txt"
 app_id=io.github.hik4.todorbit
 mkdir -p "$output"
 
+require_clean_checkout() {
+  local changes
+  changes="$(git status --porcelain)" || return
+  if [[ -n "$changes" ]]; then
+    printf 'Linux candidate needs a clean checkout. Found:\n%s\n' "$changes" >&2
+    return 1
+  fi
+}
+
 case "${1:-}" in
   build)
     rm -f -- "$output/build-commit"
     [[ "$(uname -sm)" == "Linux x86_64" ]]
-    [[ -z "$(git status --porcelain)" ]] || {
-      echo "Commit the candidate sources before building a Linux package." >&2
-      exit 1
-    }
+    require_clean_checkout
     python3 -c 'import json; config = json.load(open("config/google-drive.json")); assert config["GOOGLE_DRIVE_ENABLED"] is False and not config["GOOGLE_DRIVE_CLIENT_ID"] and not config["GOOGLE_DRIVE_CLIENT_SECRET"], "Linux candidate requires the tracked disabled Drive configuration"'
     flutter pub get --enforce-lockfile
     flutter build linux --release --no-pub --dart-define-from-file=config/google-drive.json
     test -x "$bundle/todorbit"
     test -f "$bundle/lib/libapp.so"
     test -f "$bundle/data/icudtl.dat"
-    printf '%s\n' "$commit" > "$output/build-commit"
+    require_clean_checkout
     flutter --version --machine > "$output/flutter-version.json"
+    printf '%s\n' "$commit" > "$output/build-commit"
     ;;
   package)
     [[ "$(cat "$output/build-commit")" == "$commit" ]]
-    [[ -z "$(git status --porcelain)" ]]
+    require_clean_checkout
     stage="$(mktemp -d "$output/staging.XXXXXXXX")"
     trap 'rm -rf -- "$stage"' EXIT
     chmod 0755 "$stage"
