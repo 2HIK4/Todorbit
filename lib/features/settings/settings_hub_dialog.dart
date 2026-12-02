@@ -105,6 +105,15 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(appControllerProvider);
+    final pages = _SettingsPage.values.where(
+      (item) =>
+          Theme.of(context).platform != TargetPlatform.linux ||
+          !const {
+            _SettingsPage.notifications,
+            _SettingsPage.widget,
+            _SettingsPage.updates,
+          }.contains(item),
+    );
     final media = MediaQuery.of(context);
     final size = media.size;
     final insets = media.viewInsets;
@@ -152,7 +161,7 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
                               labelText: 'Settings section',
                             ),
                             items: [
-                              for (final item in _SettingsPage.values)
+                              for (final item in pages)
                                 DropdownMenuItem(
                                   value: item,
                                   child: Text(item.title),
@@ -173,7 +182,7 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
                           child: FadingListView(
                             padding: const EdgeInsets.all(8),
                             children: [
-                              for (final item in _SettingsPage.values)
+                              for (final item in pages)
                                 ListTile(
                                   dense: true,
                                   selected: page == item,
@@ -344,7 +353,7 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
               Icons.lock_outline,
               () => _open(const PrivacyDialog()),
             ),
-            if (Platform.isWindows)
+            if (Platform.isWindows || Platform.isLinux)
               _action(
                 'Data profile and location',
                 'See which local profile is active',

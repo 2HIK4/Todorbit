@@ -117,7 +117,7 @@ class _DraftResourcesSectionState extends State<DraftResourcesSection> {
               icon: const Icon(Icons.link),
               label: const Text('Add URL'),
             ),
-            if (Platform.isWindows) ...[
+            if (PlatformResourceDialog.supportsDesktopPicker) ...[
               TextButton(
                 onPressed: picking
                     ? null

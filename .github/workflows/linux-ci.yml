@@ -1,0 +1,104 @@
+name: Linux desktop Experimental candidate
+
+on:
+  push:
+    branches: ['codex/linux-support', 'feature/todorbit-beta27-refinement']
+    paths:
+      - 'linux/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - 'config/google-drive.json'
+      - 'test/profile_isolation_test.dart'
+      - 'tools/dev/dev.ps1'
+      - 'tools/dev/linux-desktop*.sh'
+      - '.github/workflows/linux-ci.yml'
+  pull_request:
+    branches: ['feature/todorbit-beta27-refinement']
+    paths:
+      - 'linux/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - 'config/google-drive.json'
+      - 'test/profile_isolation_test.dart'
+      - 'tools/dev/dev.ps1'
+      - 'tools/dev/linux-desktop*.sh'
+      - '.github/workflows/linux-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - name: Install Linux build and smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
+            desktop-file-utils xvfb xauth openbox xdotool imagemagick sqlite3 dbus-x11
+      - name: Build Linux release using TDAT
+        shell: pwsh
+        run: ./tools/dev/dev.ps1 linux build
+      - name: Verify profile and settings paths using TDAT
+        shell: pwsh
+        run: |
+          ./tools/dev/verify.ps1 -Mode Quick -Plan -ChangedPaths lib -Tests test/profile_isolation_test.dart,test/settings_hub_test.dart
+          ./tools/dev/verify.ps1 -Mode Quick -ChangedPaths lib -Tests test/profile_isolation_test.dart,test/settings_hub_test.dart
+      - name: Package and install the candidate
+        shell: pwsh
+        run: |
+          ./tools/dev/dev.ps1 linux package
+          $package = Get-ChildItem .buildlog/linux/*.deb
+          sudo apt-get install -y --no-install-recommends $package.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise installed application using TDAT
+        shell: pwsh
+        run: ./tools/dev/dev.ps1 linux verify
+      - name: Check uninstall and user data retention
+        run: |
+          profile="$(mktemp -d)"
+          mkdir -p "$profile/TodoPilot"
+          touch "$profile/TodoPilot/preserve"
+          sudo env XDG_DATA_HOME="$profile" dpkg --purge todorbit
+          test ! -e /usr/bin/todorbit
+          test -f "$profile/TodoPilot/preserve"
+          rm -r -- "$profile"
+      - name: Upload verified candidate package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-experimental-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            .buildlog/linux/*.deb
+            .buildlog/linux/*SHA256SUMS.txt
+            .buildlog/linux/provenance.json
+            .buildlog/linux/result.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload bounded runtime evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .buildlog/linux/*.png
+            .buildlog/linux/*.log
+            .buildlog/linux/runtime-libraries.txt
+          if-no-files-found: ignore
+          retention-days: 7

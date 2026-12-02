@@ -22,6 +22,10 @@ migration:
       create_revision: abaf9c523780a608bd46686fd5e53740a07077f8
       base_revision: abaf9c523780a608bd46686fd5e53740a07077f8
 
+    - platform: linux
+      create_revision: abaf9c523780a608bd46686fd5e53740a07077f8
+      base_revision: abaf9c523780a608bd46686fd5e53740a07077f8
+
   # User provided section
 
   # List of Local paths (relative to this file) that should be

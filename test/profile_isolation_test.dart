@@ -9,6 +9,29 @@ import 'package:life_manager/data/profile_paths.dart';
 import 'package:life_manager/domain/models.dart';
 
 void main() {
+  test('Linux profile accepts only absolute XDG base directories', () {
+    expect(
+      ProfilePaths.linuxDataRoot({
+        'XDG_DATA_HOME': '/isolated/data',
+        'HOME': '/isolated/home',
+      }),
+      '/isolated/data',
+    );
+    for (final value in ['', 'relative/data']) {
+      expect(
+        ProfilePaths.linuxDataRoot({
+          'XDG_DATA_HOME': value,
+          'HOME': '/isolated/home',
+        }),
+        '/isolated/home/.local/share',
+      );
+    }
+    expect(
+      () => ProfilePaths.linuxDataRoot({'HOME': 'relative/home'}),
+      throwsStateError,
+    );
+  });
+
   test(
     'a new data root starts empty while an existing root keeps its task',
     () async {

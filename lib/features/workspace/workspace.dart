@@ -518,9 +518,8 @@ class _WorkspaceState extends ConsumerState<Workspace> {
       builder: (context) => AlertDialog(
         title: const Text('Data profile'),
         content: SelectableText(
-          'Todorbit stores this Windows user’s tasks and settings in the '
-          'per-user data folder. Updating or reinstalling the app keeps this '
-          'profile. A different Windows user starts with an empty profile.\n\n'
+          'Todorbit stores tasks and settings in your per-user data folder. '
+          'Updating or reinstalling the app keeps this profile.\n\n'
           'Database: ${file.path}\n\n'
           'To move data to another computer, use Settings > Backups & Cloud and Export. '
           'This screen does not change any records.',
@@ -1890,58 +1889,62 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                   ),
           ),
           const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-            child: PopupMenuButton<String>(
-              tooltip: nativeWidget.isAvailable
-                  ? 'Native Windows widget'
-                  : 'Native widget companion is unavailable in this build',
-              enabled: nativeWidget.isAvailable,
-              onSelected: (action) => _run(() async {
-                switch (action) {
-                  case 'show':
-                    await nativeWidget.show();
-                    return;
-                  case 'hide':
-                    await nativeWidget.hide();
-                    return;
-                  case 'today':
-                    await nativeWidget.setView('today');
-                    return;
-                  case 'inbox':
-                    await nativeWidget.setView('inbox');
-                    return;
-                  case 'all':
-                    await nativeWidget.setView('all');
-                    return;
-                  case 'upcoming':
-                    await nativeWidget.setView('upcoming');
-                    return;
-                  case 'close':
-                    await nativeWidget.close();
-                    return;
-                }
-              }),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'show', child: Text('Show widget')),
-                PopupMenuItem(value: 'hide', child: Text('Hide widget')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: 'today', child: Text('Show Today')),
-                PopupMenuItem(value: 'inbox', child: Text('Show Inbox')),
-                PopupMenuItem(value: 'all', child: Text('Show All Tasks')),
-                PopupMenuItem(value: 'upcoming', child: Text('Show Upcoming')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: 'close', child: Text('Close widget')),
-              ],
-              child: ListTile(
-                dense: true,
+          if (Theme.of(context).platform != TargetPlatform.linux)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              child: PopupMenuButton<String>(
+                tooltip: nativeWidget.isAvailable
+                    ? 'Native Windows widget'
+                    : 'Native widget companion is unavailable in this build',
                 enabled: nativeWidget.isAvailable,
-                leading: const Icon(Icons.widgets_outlined),
-                title: const Text('Windows widget'),
-                trailing: const Icon(Icons.expand_more),
+                onSelected: (action) => _run(() async {
+                  switch (action) {
+                    case 'show':
+                      await nativeWidget.show();
+                      return;
+                    case 'hide':
+                      await nativeWidget.hide();
+                      return;
+                    case 'today':
+                      await nativeWidget.setView('today');
+                      return;
+                    case 'inbox':
+                      await nativeWidget.setView('inbox');
+                      return;
+                    case 'all':
+                      await nativeWidget.setView('all');
+                      return;
+                    case 'upcoming':
+                      await nativeWidget.setView('upcoming');
+                      return;
+                    case 'close':
+                      await nativeWidget.close();
+                      return;
+                  }
+                }),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'show', child: Text('Show widget')),
+                  PopupMenuItem(value: 'hide', child: Text('Hide widget')),
+                  PopupMenuDivider(),
+                  PopupMenuItem(value: 'today', child: Text('Show Today')),
+                  PopupMenuItem(value: 'inbox', child: Text('Show Inbox')),
+                  PopupMenuItem(value: 'all', child: Text('Show All Tasks')),
+                  PopupMenuItem(
+                    value: 'upcoming',
+                    child: Text('Show Upcoming'),
+                  ),
+                  PopupMenuDivider(),
+                  PopupMenuItem(value: 'close', child: Text('Close widget')),
+                ],
+                child: ListTile(
+                  dense: true,
+                  enabled: nativeWidget.isAvailable,
+                  leading: const Icon(Icons.widgets_outlined),
+                  title: const Text('Windows widget'),
+                  trailing: const Icon(Icons.expand_more),
+                ),
               ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: ListTile(

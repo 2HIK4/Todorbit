@@ -918,7 +918,7 @@ class _UnifiedResourcesSectionState extends State<UnifiedResourcesSection> {
                   ),
                 ),
               ),
-              if (Platform.isWindows) ...[
+              if (PlatformResourceDialog.supportsDesktopPicker) ...[
                 OutlinedButton.icon(
                   onPressed: busy || picking
                       ? null

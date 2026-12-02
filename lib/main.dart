@@ -6,6 +6,7 @@ import 'features/shared/pointer_cancellation_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -355,9 +356,13 @@ Future<void> _prepareApplication(
   }
   final legacyWidgetMode =
       Platform.isWindows && args.contains('--legacy-flutter-widget');
-  final sync = (Platform.isWindows || Platform.isAndroid)
+  final sync =
+      (Platform.isWindows ||
+          Platform.isAndroid ||
+          (Platform.isLinux && GoogleDriveAuth.publicConnectionEnabled))
       ? createSyncRuntime(controller, privacy)
       : null;
+  Future<void>? syncInitialization;
   if (sync != null) {
     if (PrivateTestEnvironment.enabled &&
         (args.contains('--private-cloud-preflight') ||
@@ -365,12 +370,23 @@ Future<void> _prepareApplication(
       await sync.initialize();
       await runPrivateAcceptanceProbe(args, sync);
     } else {
-      unawaited(sync.initialize());
+      syncInitialization = sync.initialize();
+      unawaited(syncInitialization);
     }
   }
   var restarting = false;
+  Future<AppExitResponse>? linuxExit;
+  Future<AppExitResponse> closeLinuxProfile() async {
+    sync?.auth.flow.cancel();
+    await syncInitialization;
+    await sync?.shutdown();
+    await privacy.shutdown();
+    await database.close();
+    return AppExitResponse.exit;
+  }
+
   Future<void> restartAfterRestore() async {
-    if (restarting) return;
+    if (restarting || linuxExit != null) return;
     restarting = true;
     try {
       // Drain exchanges and privacy writes before detaching their consumers.
@@ -443,6 +459,12 @@ Future<void> _prepareApplication(
                 },
               )
             : LifeManagerApp(
+                onExitRequested: Platform.isLinux
+                    ? () async {
+                        if (restarting) return AppExitResponse.cancel;
+                        return linuxExit ??= closeLinuxProfile();
+                      }
+                    : null,
                 databaseFile: databaseFile,
                 appearanceFile: appearanceStore.file,
                 openAppearance: args.contains('--appearance'),
@@ -655,6 +677,7 @@ class LifeManagerApp extends ConsumerStatefulWidget {
     super.key,
     this.databaseFile,
     this.appearanceFile,
+    this.onExitRequested,
     this.openAppearance = false,
     this.editWidget,
     this.initialNavigation,
@@ -664,6 +687,7 @@ class LifeManagerApp extends ConsumerStatefulWidget {
 
   final File? databaseFile;
   final File? appearanceFile;
+  final Future<AppExitResponse> Function()? onExitRequested;
   final bool openAppearance;
   final DesktopWidgetKind? editWidget;
   final String? initialNavigation;
@@ -753,6 +777,10 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
       });
     }
   }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async =>
+      await widget.onExitRequested?.call() ?? AppExitResponse.exit;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

@@ -10,16 +10,20 @@ class PlatformResourceDialog {
   const PlatformResourceDialog();
   static const _channel = MethodChannel('life_manager/file_dialog');
 
+  static bool get supportsDesktopPicker =>
+      Platform.isWindows || Platform.isLinux;
+
   Future<File?> chooseFile() async {
     if (Platform.isAndroid) return AndroidPlatform.importDocument();
-    if (!Platform.isWindows) throw UnsupportedError('Windows file picker only');
+    if (!supportsDesktopPicker)
+      throw UnsupportedError('Desktop file picker unavailable');
     final selected = await _channel.invokeMethod<String>('openFile');
     return selected == null ? null : File(selected);
   }
 
   Future<Directory?> chooseFolder() async {
-    if (!Platform.isWindows) {
-      throw UnsupportedError('Windows folder picker only');
+    if (!supportsDesktopPicker) {
+      throw UnsupportedError('Desktop folder picker unavailable');
     }
     final selected = await _channel.invokeMethod<String>('openFolder');
     return selected == null ? null : Directory(selected);
@@ -46,8 +50,21 @@ class PlatformResourceDialog {
       }
       return;
     }
+    if (Platform.isLinux) {
+      final uri = File(target).isAbsolute
+          ? Uri.file(target)
+          : Uri.tryParse(target);
+      if (uri == null ||
+          !['file', 'https', 'http', 'mailto', 'tel'].contains(uri.scheme) ||
+          (uri.scheme == 'file' &&
+              (uri.authority.isNotEmpty || !uri.path.startsWith('/')))) {
+        throw UnsupportedError('Choose a local path or a supported link.');
+      }
+      await _channel.invokeMethod<void>('openResource', uri.toString());
+      return;
+    }
     if (!Platform.isWindows) {
-      throw UnsupportedError('Windows resource opening only');
+      throw UnsupportedError('Desktop resource opening unavailable');
     }
     await _channel.invokeMethod<void>('openResource', target);
   }

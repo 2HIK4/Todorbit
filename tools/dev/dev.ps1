@@ -110,6 +110,7 @@ function Show-Help {
     Write-Host "Laboratory & Diagnostics:" -ForegroundColor Yellow
     Write-Host "  dev fixture <name>                     Generate synthetic workspace (empty, small, typical, large)." -ForegroundColor Gray
     Write-Host "  dev screenshot <scenario>              Capture offscreen UI layout / theme render." -ForegroundColor Gray
+    Write-Host "  dev linux <build|package|verify>      Build and verify Linux x64 on Ubuntu." -ForegroundColor Gray
     Write-Host "  dev runtime <windows|android>          Execute isolated runtime verification." -ForegroundColor Gray
     Write-Host "  dev diagnose last                      Extract diagnostics and logs for last test failure." -ForegroundColor Gray
     Write-Host "  dev reproduce <failure-id>             Generate self-contained reproduction script." -ForegroundColor Gray
@@ -491,9 +492,20 @@ try {
             throw "Lab module not loaded."
         }
     }
+    'linux' {
+        if (-not $IsLinux) { throw 'Linux desktop verification requires a Linux host. Use the Linux desktop GitHub workflow.' }
+        if ($Subcommand -notin @('build', 'package', 'verify')) {
+            throw 'Usage: dev linux <build|package|verify>'
+        }
+        & bash (Join-Path $scriptDir 'linux-desktop.sh') $Subcommand
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
     'runtime' {
         Ensure-TodorbitEnvironment
         $targetPlatform = if ($Platform -and $Platform -ne 'None') { $Platform } elseif ($Subcommand) { $Subcommand } else { 'windows' }
+        if ($targetPlatform -eq 'linux') {
+            throw 'Use dev linux verify for an installed Linux desktop smoke check.'
+        }
         if ($targetPlatform.ToLowerInvariant() -match 'android') {
             if (Get-Command 'Invoke-AndroidRuntimeAutomation' -ErrorAction SilentlyContinue) {
                 if ($Json) { Invoke-AndroidRuntimeAutomation -Json }

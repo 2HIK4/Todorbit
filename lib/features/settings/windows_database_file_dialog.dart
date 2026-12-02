@@ -16,8 +16,8 @@ class WindowsDatabaseFileDialog {
     if (Platform.isAndroid && method == 'openDatabase') {
       return AndroidPlatform.importDocument();
     }
-    if (!Platform.isWindows) {
-      throw UnsupportedError('Database file dialogs are Windows only.');
+    if (!Platform.isWindows && !Platform.isLinux) {
+      throw UnsupportedError('Database file dialogs require a desktop picker.');
     }
     final selected = await _channel.invokeMethod<String>(method);
     return selected == null ? null : File(selected);

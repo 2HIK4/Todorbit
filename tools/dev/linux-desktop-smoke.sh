@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Invoked by TDAT under a disposable Xvfb and D-Bus session.
+set -euo pipefail
+output="$1"
+profile="$(mktemp -d)"
+export XDG_DATA_HOME="$profile/data"
+export XDG_CONFIG_HOME="$profile/config"
+export XDG_CACHE_HOME="$profile/cache"
+export XDG_STATE_HOME="$profile/state"
+export XDG_RUNTIME_DIR="$profile/runtime"
+export LIBGL_ALWAYS_SOFTWARE=1
+mkdir -m 0700 "$XDG_RUNTIME_DIR"
+app_pid=
+wm_pid=
+cleanup() {
+  for pid in "$app_pid" "$wm_pid"; do
+    if [[ -n "$pid" ]] && jobs -pr | grep -Fxq "$pid"; then kill "$pid" || true; fi
+  done
+  wait || true
+  rm -rf -- "$profile"
+}
+trap cleanup EXIT
+openbox > "$output/window-manager.log" 2>&1 &
+wm_pid=$!
+
+poll() {
+  for _ in {1..50}; do
+    if "$@"; then return; fi
+    sleep 0.3
+  done
+  echo "Timed out: $*" >&2
+  return 1
+}
+
+find_window() {
+  window="$(xdotool search --onlyvisible --pid "$app_pid" --name '^Todorbit$' 2>/dev/null | head -n 1)"
+  [[ -n "$window" ]]
+}
+
+launch() {
+  /usr/bin/todorbit >> "$output/application.log" 2>&1 &
+  app_pid=$!
+  poll find_window
+  timeout 5 xdotool windowactivate --sync "$window"
+}
+
+stop() {
+  xdotool key alt+F4
+  poll process_stopped
+  wait "$app_pid"
+  app_pid=
+}
+
+process_stopped() { ! kill -0 "$app_pid" 2>/dev/null; }
+
+db="$XDG_DATA_HOME/TodoPilot/life_manager.sqlite"
+task_saved() {
+  [[ -f "$db" ]] &&
+    [[ "$(sqlite3 -readonly "$db" "SELECT count(*) FROM tasks WHERE title = 'Linux package smoke task';")" == 1 ]]
+}
+
+launch
+test -f "$db"
+timeout 10 /usr/bin/todorbit
+test "$(xdotool search --onlyvisible --name '^Todorbit$' | wc -l)" -eq 1
+
+xdotool key ctrl+3
+sleep 1
+timeout 10 import -window "$window" "$output/calendar.png"
+xdotool key ctrl+2
+sleep 1
+xdotool key ctrl+n
+sleep 1
+xdotool type 'Linux package smoke task'
+xdotool key ctrl+s
+poll task_saved
+timeout 10 import -window "$window" "$output/task.png"
+stop
+test -s "$XDG_STATE_HOME/todorbit/window.ini"
+
+launch
+poll task_saved
+[[ "$(sqlite3 -readonly "$db" 'PRAGMA quick_check;')" == ok ]]
+stop

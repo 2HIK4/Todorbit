@@ -32,11 +32,22 @@ class ProfilePaths {
       return Platform.environment['APPDATA'] ??
           (throw StateError('Windows APPDATA directory is unavailable'));
     }
+    if (Platform.isLinux) return linuxDataRoot(Platform.environment);
     final home = Platform.environment['HOME'];
     return Platform.environment['XDG_DATA_HOME'] ??
         (home == null
             ? throw StateError('User data directory is unavailable')
             : path.join(home, '.local', 'share'));
+  }
+
+  static String linuxDataRoot(Map<String, String> environment) {
+    final data = environment['XDG_DATA_HOME'];
+    if (data != null && path.posix.isAbsolute(data)) return data;
+    final home = environment['HOME'];
+    if (home == null || !path.posix.isAbsolute(home)) {
+      throw StateError('Linux user data directory is unavailable');
+    }
+    return path.posix.join(home, '.local', 'share');
   }
 
   static Directory todoPilotDirectoryIn(String root) =>

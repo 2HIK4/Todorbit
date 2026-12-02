@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Todorbit
+Comment=Plan tasks, schedules, habits and goals
+Exec=todorbit
+Icon=io.github.hik4.todorbit
+Terminal=false
+StartupNotify=true
+Categories=Office;ProjectManagement;

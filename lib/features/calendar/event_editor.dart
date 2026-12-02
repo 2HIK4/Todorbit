@@ -1304,22 +1304,27 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                     ],
                   ),
                   SettingsSection(
-                    title: 'Recurrence and reminders',
+                    title: Theme.of(context).platform == TargetPlatform.linux
+                        ? 'Recurrence'
+                        : 'Recurrence and reminders',
                     initiallyExpanded:
                         repeatKind != null || reminderMinutes != null,
                     children: [
-                      AlarmField(
-                        value: alarm,
-                        event: true,
-                        recurring:
-                            repeatKind != null &&
-                            widget.event?.nominalDate == null,
-                        onChanged: (value) => setState(() {
-                          alarm = value;
-                          if (value.enabled) reminderMinutes = null;
-                        }),
-                      ),
-                      if (reminderMinutes != null && !alarm.enabled)
+                      if (Theme.of(context).platform != TargetPlatform.linux)
+                        AlarmField(
+                          value: alarm,
+                          event: true,
+                          recurring:
+                              repeatKind != null &&
+                              widget.event?.nominalDate == null,
+                          onChanged: (value) => setState(() {
+                            alarm = value;
+                            if (value.enabled) reminderMinutes = null;
+                          }),
+                        ),
+                      if (Theme.of(context).platform != TargetPlatform.linux &&
+                          reminderMinutes != null &&
+                          !alarm.enabled)
                         AnchoredSelectField<int?>(
                           initialValue: reminderMinutes,
                           decoration: InputDecoration(

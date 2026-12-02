@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.hik4.todorbit</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Todorbit</name>
+  <summary>Local-first task and schedule planner</summary>
+  <description>
+    <p>Plan tasks, track work sessions, and organize habits and goals on your computer. Todorbit stores its workspace locally.</p>
+  </description>
+  <launchable type="desktop-id">io.github.hik4.todorbit.desktop</launchable>
+  <url type="homepage">https://2hik4.github.io/Todorbit/</url>
+  <url type="bugtracker">https://github.com/2HIK4/Todorbit/issues</url>
+  <content_rating type="oars-1.1"/>
+</component>

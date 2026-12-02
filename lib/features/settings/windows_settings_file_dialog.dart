@@ -16,8 +16,8 @@ class WindowsSettingsFileDialog {
     if (Platform.isAndroid && method == 'openSettings') {
       return AndroidPlatform.importDocument(mime: 'application/json');
     }
-    if (!Platform.isWindows) {
-      throw UnsupportedError('Settings file dialogs are Windows only.');
+    if (!Platform.isWindows && !Platform.isLinux) {
+      throw UnsupportedError('Settings file dialogs require a desktop picker.');
     }
     final selected = await _channel.invokeMethod<String>(method);
     return selected == null ? null : File(selected);

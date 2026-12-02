@@ -1380,7 +1380,8 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                                 keyboardType: TextInputType.text,
                                 textInputAction: TextInputAction.done,
                                 inputFormatters: [
-                                  FilteringTextInputFormatter.singleLineFormatter,
+                                  FilteringTextInputFormatter
+                                      .singleLineFormatter,
                                 ],
                                 decoration: InputDecoration(
                                   labelText: 'Title *',
@@ -1900,128 +1901,132 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                               ),
                             ],
                           ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Column(
-                            children: [
-                              AlarmField(
-                                value: alarm,
-                                recurring:
-                                    recurrenceKind != null ||
-                                    currentTask?.recurrenceSeriesId != null,
-                                allowCustom: !alarmForFamily,
-                                onChanged: (value) => setState(() {
-                                  alarm = value;
-                                  if (value.enabled) {
-                                    notification = const TaskNotification();
-                                  }
-                                }),
-                              ),
-                              if (alarm.enabled &&
-                                  alarm.mode == 'planned' &&
-                                  scheduled == null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(
-                                        Icons.info_outline,
-                                        size: 16,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Waiting for a planned day. Choose a day above or use an exact alarm time.',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                        if (theme.platform != TargetPlatform.linux)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(
+                              children: [
+                                AlarmField(
+                                  value: alarm,
+                                  recurring:
+                                      recurrenceKind != null ||
+                                      currentTask?.recurrenceSeriesId != null,
+                                  allowCustom: !alarmForFamily,
+                                  onChanged: (value) => setState(() {
+                                    alarm = value;
+                                    if (value.enabled) {
+                                      notification = const TaskNotification();
+                                    }
+                                  }),
                                 ),
-                              if (alarm.enabled &&
-                                  alarm.mode == 'relative' &&
-                                  !ref
-                                      .read(appControllerProvider)
-                                      .sessions
-                                      .any(
-                                        (s) =>
-                                            s.taskId == currentTask?.id &&
-                                            s.outcome ==
-                                                SessionOutcome.upcoming &&
-                                            s.startsAt.isAfter(DateTime.now()),
-                                      ))
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(
-                                        Icons.info_outline,
-                                        size: 16,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Waiting for an upcoming work session. An exact alarm time works without one.',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
+                                if (alarm.enabled &&
+                                    alarm.mode == 'planned' &&
+                                    scheduled == null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline,
+                                          size: 16,
+                                          color: theme.colorScheme.primary,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (currentTask?.recurrenceSeriesId != null &&
-                                  alarm.enabled)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: CheckboxListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: const Text('Use as series alarm'),
-                                    subtitle: Text(
-                                      "Updates the series rule and replaces this occurrence's override. Other occurrence overrides stay unchanged.",
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Waiting for a planned day. Choose a day above or use an exact alarm time.',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                           ),
-                                    ),
-                                    value: alarmForFamily,
-                                    onChanged: (v) => setState(
-                                      () => alarmForFamily = v ?? false,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                              if (notification.enabled && !alarm.enabled)
-                                TaskNotificationField(
-                                  value: notification,
-                                  onChanged: (value) =>
-                                      setState(() => notification = value),
-                                ),
-                            ],
+                                if (alarm.enabled &&
+                                    alarm.mode == 'relative' &&
+                                    !ref
+                                        .read(appControllerProvider)
+                                        .sessions
+                                        .any(
+                                          (s) =>
+                                              s.taskId == currentTask?.id &&
+                                              s.outcome ==
+                                                  SessionOutcome.upcoming &&
+                                              s.startsAt.isAfter(
+                                                DateTime.now(),
+                                              ),
+                                        ))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline,
+                                          size: 16,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Waiting for an upcoming work session. An exact alarm time works without one.',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (currentTask?.recurrenceSeriesId != null &&
+                                    alarm.enabled)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: CheckboxListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: const Text('Use as series alarm'),
+                                      subtitle: Text(
+                                        "Updates the series rule and replaces this occurrence's override. Other occurrence overrides stay unchanged.",
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                      value: alarmForFamily,
+                                      onChanged: (v) => setState(
+                                        () => alarmForFamily = v ?? false,
+                                      ),
+                                    ),
+                                  ),
+                                if (notification.enabled && !alarm.enabled)
+                                  TaskNotificationField(
+                                    value: notification,
+                                    onChanged: (value) =>
+                                        setState(() => notification = value),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
                         SettingsSection(
                           divider: true,
                           initiallyExpanded:
                               status != TaskStatus.notStarted || priority != 0,
                           title: 'Status and priority',
-                          description:
-                              widget.task == null ? 'Optional for a new task' : null,
+                          description: widget.task == null
+                              ? 'Optional for a new task'
+                              : null,
                           children: [
                             AnchoredSelectField<TaskStatus>(
                               key: ValueKey('status:$status:$recurrenceKind'),
@@ -2140,13 +2145,18 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                           SettingsSection(
                             divider: true,
                             title: 'Prerequisites',
-                            description: controller
+                            description:
+                                controller
                                     .unmetPrerequisites(widget.task!.id)
                                     .isEmpty
                                 ? 'No unmet prerequisites'
                                 : 'Blocked by ${controller.unmetPrerequisites(widget.task!.id).length} task(s)',
-                            contentPadding:
-                                const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                            contentPadding: const EdgeInsets.fromLTRB(
+                              8,
+                              0,
+                              8,
+                              16,
+                            ),
                             children: [
                               const Text(
                                 'A task can appear in any project. Sequence order is separate.',
