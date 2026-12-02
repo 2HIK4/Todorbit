@@ -1,5 +1,11 @@
 # Progress
 
+## Smart Import Beta 31 (`1.0.19-beta.31+54`) Experimental integration & release candidate (2026-12-02)
+
+- Integrated Smart Import, Sync starvation/continuation/pairing/clean-profile fixes (`c2c10dc`), TDAT persistent sessions, and Beta 31 candidate preparation (`1.0.19-beta.31+54`) into `feature/todorbit-beta27-refinement` via [PR #29](https://github.com/2HIK4/Todorbit/pull/29) (commit `f1ab0aa931fe19fe79c47bc753827eb6934bdcac`, all CI Gate / CodeQL / Android / .NET / Fast / Hygiene checks green).
+- Built exact-candidate Windows Release (`-SmartImport`, `googleDriveEnabled: true`, `smartImportEnabled: true`, `privateDriveTest: false`), verified CRT packaging, portable ZIP (`a6c53035672ab3f2e32f6526a1b0fe1523e137c8885caaa3e4ab1059addd306d`), installer (`995cc3e5ac1601e05402fdf041c8c8702b357ff7f686d6130cb7e32b1d65c6c6`), SBOM (`3ec843691854a8fd772a98e933756d95943160267395eed02845b0bfd3fcebf4`), `dev package Windows -RequireArtifacts`, isolated `TodorbitWidget.exe --self-test`, `test-background-sync.py`, Beta 30 → Beta 31 portable `upgrade`, `all`, and `restart` runtime receipts, and staged fresh Windows Sandbox payload `.buildlog/sandbox-acceptance-2c9f80b4b374445589756a4e2050f428/` (`Todorbit-Acceptance.wsb`, `Todorbit-Manual.wsb`).
+- Fixed transient Windows `[WinError 32]` handle-release retry in `tools/smart_import/windows_delivery.py` temp cleanup (`test_smart_import_runtime.py`: `20` passed) and documented exact remaining owner-dependent gates in [Deferred verification](DEFERRED_VERIFICATION.md) and [Persistent test run ledger](TEST_RUN_LEDGER.md).
+
 ## Smart Import Beta 31 (`1.0.19-beta.31+54`) pre-merge preparation (2026-12-02)
 
 - Completed pre-merge checks, independent read-only adversarial release-readiness review (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8`: `0 Blocker`, `0 High`, `0 Medium`, `3 Low` resolved), and Beta 31 candidate preparation (`1.0.19-beta.31+54` in `pubspec.yaml` and `widget-shell-probe.csproj`).
