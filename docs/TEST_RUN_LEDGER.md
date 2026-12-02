@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## TDAT persistent session lifecycle & isolated-launcher hardening (2026-12-02)
+
+- **PASS, `tools/isolated-launcher` persistent lifecycle, TDAT session management, and `sync-client-a`/`sync-client-b` verification**:
+  - `dotnet build tools/isolated-launcher/isolated-launcher.csproj -c Release -p:EnableNETAnalyzers=true -p:AnalysisLevel=latest`: **PASS (`0` warnings, `0` errors)**.
+  - `python -m unittest discover -s tools -p test_app_automation.py`: **PASS (`19` tests passed)**, including persistent root non-`%TEMP%` isolation, production-path rejection, `.buildlog` binary validation, and temporary-vs-persistent cleanup separation.
+  - `python -m unittest discover -s tools -p test_smart_import_runtime.py`: **PASS (`20` tests passed in `15.005s`)**, including `test_isolated_launcher_persistent_lifecycle_and_protections` (bounded create/launch, duplicate-instance rejection, active cleanup refusal, close & persistence, resume with same executable, wrong-executable rejection, production-profile rejection, missing `launcher-owner.txt` rejection, incomplete profile diagnostic, and controlled stopped cleanup).
+  - Validated `.buildlog/smart-import-live-sync/Release-sync-fixed/Todorbit.exe` provenance (`mainSha256` & `aotSha256` match `todorbit-build.json`, `googleDriveEnabled: true`, `smartImportEnabled: true`, `privateDriveTest: false`, `TodorbitWidget.exe --self-test` exit `0`).
+  - Created and verified two clean persistent schema-30 isolated profiles (`sync-client-a`, `sync-client-b`) under `%LOCALAPPDATA%\TodorbitDev\TDAT\profiles`, proving launch -> close -> resume -> close and `tasks = 0`, `sync_journal = 0`, `fixed_events = 0`, `smart_import_receipts = 0` via `./dev app session-show`.
+
 ## Sync starvation, pairing state & fresh-profile preference verification (2026-12-01)
 
 - **PASS, Sync starvation, stale pairing UI, and fresh-profile preference fixes**:

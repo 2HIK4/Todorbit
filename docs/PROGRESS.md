@@ -1,5 +1,11 @@
 # Progress
 
+## TDAT persistent session lifecycle & launcher hardening (2026-12-02)
+
+- Investigated `--resume` `ArgumentException` at `tools/isolated-launcher/Program.cs:line 34`: `%TEMP%\Todorbit isolated GUI 136d8edf...` and `27751dd7...` had their contents purged during `%TEMP%` cleanup (`2026-12-02 10:55`), leaving empty directories without `launcher-owner.txt`.
+- Hardened `tools/isolated-launcher/Program.cs` and added `tools/dev/app_automation/persistent_sessions.py` + `cli.py` subcommands (`sessions`, `session-create`, `session-resume`, `session-show`, `session-cleanup`) to support two lifecycles: temporary (`%TEMP%` / `.buildlog/app/run-*`) and persistent (`%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\<id>`), with strict `launcher-owner.txt` + `launcher-meta.json` SHA-256 ownership, duplicate-instance protection, production-path rejection, actionable diagnostics, and controlled non-automatic cleanup.
+- Added permanent regression tests in `tools/test_app_automation.py` (`19` passed) and `tools/test_smart_import_runtime.py` (`20` passed), validated `Release-sync-fixed` provenance, and prepared two clean persistent schema-30 profiles (`sync-client-a`, `sync-client-b`) verified across launch, close, and resume for interactive Google sign-in handover.
+
 ## Sync apply-loop starvation, pairing UI & fresh-profile defaults (2026-12-01)
 
 - Fixed `SyncApplyRepository` (`lib/data/sync_apply_repository.dart`, `lib/data/sync_exchange_models.dart`) so previously blocked `recordConflict` groups store `recordSig` + `conflictKeys` restricted to `needsDecision` records and skip unchanged re-evaluations while keeping causal `ORDER BY g.first_sequence, g.device_id`.

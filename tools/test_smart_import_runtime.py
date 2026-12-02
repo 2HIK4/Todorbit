@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import uuid
 import zipfile
 
 from tools.smart_import import android_delivery, windows_delivery
@@ -340,6 +341,137 @@ class AndroidEvidenceTest(unittest.TestCase):
                      f"Stop-Process -Id {pid} -ErrorAction SilentlyContinue"],
                     capture_output=True, timeout=10,
                 )
+            if profile is not None and profile.exists():
+                shutil.rmtree(profile, ignore_errors=True)
+
+    def test_isolated_launcher_persistent_lifecycle_and_protections(self):
+        root = Path(__file__).resolve().parents[1]
+        staged = root / ".buildlog/smart-import-live-sync/Release-sync-fixed/Todorbit.exe"
+        other_staged = root / ".buildlog/smart-import-live-sync/Release/Todorbit.exe"
+        launcher = root / "tools/isolated-launcher/bin/Release/net10.0-windows/TodorbitIsolatedLauncher.exe"
+        if os.name != "nt" or not launcher.is_file() or not staged.is_file():
+            self.skipTest("Requires Windows, built TodorbitIsolatedLauncher.exe, and staged Release-sync-fixed Todorbit.exe")
+
+        session_id = f"test-regression-{uuid.uuid4().hex[:12]}"
+        profile = None
+        pids = []
+
+        def stop_pid(pid):
+            subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 f"Stop-Process -Id {pid} -ErrorAction SilentlyContinue; "
+                 f"Wait-Process -Id {pid} -Timeout 5 -ErrorAction SilentlyContinue"],
+                capture_output=True, timeout=10,
+            )
+
+        def is_running(pid):
+            probe = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 f"Get-Process -Id {pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id"],
+                capture_output=True, text=True, timeout=10,
+            )
+            return probe.returncode == 0 and probe.stdout.strip() == str(pid)
+
+        try:
+            # 1. Create and launch persistent session (bounded timeout while app stays running)
+            created = subprocess.run(
+                [str(launcher), str(staged), "--persistent", "--name", session_id],
+                cwd=root, capture_output=True, text=True, timeout=30, check=True,
+            )
+            receipt1 = json.loads(created.stdout.strip().splitlines()[-1])
+            pid1 = int(receipt1["ProcessId"])
+            pids.append(pid1)
+            profile = Path(receipt1["Profile"])
+            self.assertEqual(receipt1["Lifecycle"], "persistent")
+            self.assertEqual(receipt1["SessionId"], session_id)
+            self.assertNotIn("Temp", profile.parts)
+            self.assertTrue((profile / "launcher-owner.txt").is_file())
+            self.assertTrue((profile / "launcher-meta.json").is_file())
+            self.assertTrue(is_running(pid1))
+
+            # 2. Duplicate instance protection while running
+            dup = subprocess.run(
+                [str(launcher), str(staged), "--resume", session_id],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(dup.returncode, 0)
+            self.assertIn("already running", dup.stderr + dup.stdout)
+
+            # 3. Cleanup while running must be refused
+            busy_cleanup = subprocess.run(
+                [str(launcher), "--cleanup", session_id],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(busy_cleanup.returncode, 0)
+            self.assertIn("active profile", busy_cleanup.stderr + busy_cleanup.stdout)
+
+            # 4. Close and verify persistence across launcher termination
+            stop_pid(pid1)
+            self.assertFalse(is_running(pid1))
+            self.assertTrue((profile / "launcher-owner.txt").is_file())
+
+            # 5. Resume using the same verified executable
+            resumed = subprocess.run(
+                [str(launcher), str(staged), "--resume", str(profile)],
+                cwd=root, capture_output=True, text=True, timeout=30, check=True,
+            )
+            receipt2 = json.loads(resumed.stdout.strip().splitlines()[-1])
+            pid2 = int(receipt2["ProcessId"])
+            pids.append(pid2)
+            self.assertTrue(is_running(pid2))
+            stop_pid(pid2)
+            self.assertFalse(is_running(pid2))
+
+            # 6. Incorrect executable rejection
+            if other_staged.is_file():
+                wrong_exe = subprocess.run(
+                    [str(launcher), str(other_staged), "--resume", session_id],
+                    cwd=root, capture_output=True, text=True, timeout=15,
+                )
+                self.assertNotEqual(wrong_exe.returncode, 0)
+                self.assertIn("Resume a profile created by this launcher", wrong_exe.stderr + wrong_exe.stdout)
+
+            # 7. Production profile isolation
+            prod_path = Path(os.environ["APPDATA"]) / "TodoPilot"
+            prod_attempt = subprocess.run(
+                [str(launcher), str(staged), "--resume", str(prod_path)],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(prod_attempt.returncode, 0)
+            self.assertIn("production profile", prod_attempt.stderr + prod_attempt.stdout)
+
+            # 8. Missing ownership marker rejection
+            owner_file = profile / "launcher-owner.txt"
+            owner_backup = owner_file.read_text(encoding="utf-8")
+            owner_file.unlink()
+            missing_marker = subprocess.run(
+                [str(launcher), str(staged), "--resume", session_id],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(missing_marker.returncode, 0)
+            self.assertIn("Missing ownership marker", missing_marker.stderr + missing_marker.stdout)
+            owner_file.write_text(owner_backup, encoding="utf-8")
+
+            # 9. Partially deleted profile diagnostic (missing Roaming)
+            roaming = profile / "Roaming"
+            shutil.rmtree(roaming)
+            incomplete = subprocess.run(
+                [str(launcher), str(staged), "--resume", session_id],
+                cwd=root, capture_output=True, text=True, timeout=15,
+            )
+            self.assertNotEqual(incomplete.returncode, 0)
+            self.assertIn("incomplete", incomplete.stderr + incomplete.stdout)
+
+            # 10. Controlled cleanup succeeds once stopped
+            cleaned = subprocess.run(
+                [str(launcher), "--cleanup", session_id],
+                cwd=root, capture_output=True, text=True, timeout=15, check=True,
+            )
+            self.assertTrue(json.loads(cleaned.stdout.strip().splitlines()[-1])["Cleaned"])
+            self.assertFalse(profile.exists())
+        finally:
+            for pid in pids:
+                stop_pid(pid)
             if profile is not None and profile.exists():
                 shutil.rmtree(profile, ignore_errors=True)
 

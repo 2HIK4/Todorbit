@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from tools.dev.app_automation import cli, session, state, windows_process
+from tools.dev.app_automation import cli, persistent_sessions, session, state, windows_process
 from tools.dev.app_automation.windows_desktop import Desktop
 from tools.dev.app_automation.windows_job import OwnedProcess
 
@@ -219,6 +219,48 @@ class EvidenceTests(unittest.TestCase):
                 self.assertNotEqual(before["tables"]["tasks"]["sha256"], after["tables"]["tasks"]["sha256"])
             finally:
                 db.close()
+
+
+class PersistentSessionTests(unittest.TestCase):
+    def test_persistent_root_is_non_temp_and_distinct_from_production(self):
+        with patch.dict(os.environ, {"LOCALAPPDATA": r"C:\Users\TestUser\AppData\Local"}):
+            root = persistent_sessions.persistent_root()
+        self.assertEqual(root, Path(r"C:\Users\TestUser\AppData\Local\TodorbitDev\TDAT\profiles").resolve())
+        self.assertNotIn("Temp", root.parts)
+        self.assertNotIn("TodoPilot", root.parts)
+        self.assertNotIn("Life Manager", root.parts)
+
+    def test_resolve_session_target_rejects_production_and_outside_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            local_app_data = Path(temp) / "Local"
+            local_app_data.mkdir()
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(local_app_data)}):
+                self.assertEqual(persistent_sessions.resolve_session_target("sync-client-a"), "sync-client-a")
+                prod = Path(temp) / "Roaming" / "TodoPilot"
+                with self.assertRaisesRegex(ValueError, "TDAT persistent root"):
+                    persistent_sessions.resolve_session_target(str(prod))
+                with self.assertRaisesRegex(ValueError, "TDAT persistent root"):
+                    persistent_sessions.resolve_session_target("invalid space name")
+
+    def test_safe_binary_requires_buildlog_todorbit_exe(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            outside = root / "Todorbit.exe"
+            outside.write_bytes(b"exe")
+            with patch.object(persistent_sessions, "ROOT", root):
+                with self.assertRaisesRegex(ValueError, r"\.buildlog"):
+                    persistent_sessions.safe_binary(str(outside))
+
+    def test_temporary_cleanup_never_accepts_persistent_root_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            runs = root / ".buildlog" / "app"
+            runs.mkdir(parents=True)
+            persistent_dir = root / "TodorbitDev" / "TDAT" / "profiles" / "sync-client-a"
+            persistent_dir.mkdir(parents=True)
+            with patch.object(session, "ROOT", root), patch.object(session, "RUNS", runs):
+                with self.assertRaisesRegex(ValueError, "Unsafe cleanup target"):
+                    session.cleanup(persistent_dir, True)
 
 
 if __name__ == "__main__":

@@ -229,7 +229,13 @@ Failed runs keep synthetic inputs, profile and screenshots under
 `.buildlog/app/<session>`. A successful run removes copied data by default.
 Receipts and captures remain. `-KeepSession` retains closed-run data for
 diagnosis. Cleanup requires a matching worktree receipt, confirmed job stop and
-an ordinary non-reparse tree. Persistent connections, arbitrary commands,
+an ordinary non-reparse tree.
+
+TDAT supports two isolated session lifecycles:
+- **Temporary sessions** (`.buildlog/app/run-*` and `%TEMP%\Todorbit isolated GUI *`) for short-lived automated checks. Because OS temp maintenance can purge `%TEMP%`, never store multi-stage OAuth, Sync or owner-handover profiles in `%TEMP%`.
+- **Persistent sessions** under `%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\<session-id>` for multi-stage verification, application restarts, OAuth sign-in, Sync testing and owner handovers. Manage them with `./dev app sessions`, `./dev app session-create <id> -ApplicationBinary <exe>`, `./dev app session-resume <id> -ApplicationBinary <exe>`, `./dev app session-show <id>`, and `./dev app session-cleanup <id>` (or directly via `TodorbitIsolatedLauncher.exe`). Persistent sessions are never auto-deleted, enforce strict `launcher-owner.txt` + `launcher-meta.json` executable/SHA-256 ownership, reject duplicate running instances, reject production profile paths, and never print OAuth tokens, secrets or encryption keys.
+
+Persistent connections, arbitrary commands,
 OS-level account isolation, screen recording and automated visual comparisons
 are outside the app command's current scope. `tools/isolated-launcher/Program.cs` spawns via `CreateProcessW` with
 `bInheritHandles = false` and `DETACHED_PROCESS`, then runs a bounded startup

@@ -10,6 +10,10 @@ import subprocess
 import sys
 import time
 
+from tools.dev.app_automation.persistent_sessions import (
+    cleanup_persistent_session, create_persistent_session, list_all_sessions,
+    resume_session, show_persistent_session,
+)
 from tools.dev.app_automation.session import (
     Blocked, RUNS, RUN_ID, Session, artifact, cleanup, element,
     regular_path, run_directory, safe_input, save_json, source_identity,
@@ -396,7 +400,13 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["run", "list", "show", "cleanup"])
+    parser.add_argument(
+        "command",
+        choices=[
+            "run", "list", "show", "cleanup",
+            "sessions", "session-create", "session-resume", "session-show", "session-cleanup",
+        ],
+    )
     parser.add_argument("target", nargs="?")
     parser.add_argument("--binary")
     parser.add_argument("--winapp-binary")
@@ -426,6 +436,16 @@ def main():
                 result = {"status": status, "runs": runs}
         elif args.command == "list":
             result = {"status": "PASS", "scenarios": sorted(path.stem for path in SCENARIOS.glob("*.json"))}
+        elif args.command == "sessions":
+            result = list_all_sessions()
+        elif args.command == "session-create":
+            result = create_persistent_session(args.target, args.binary)
+        elif args.command == "session-resume":
+            result = resume_session(args.target, args.binary)
+        elif args.command == "session-show":
+            result = show_persistent_session(args.target)
+        elif args.command == "session-cleanup":
+            result = cleanup_persistent_session(args.target)
         else:
             if not RUN_ID.fullmatch(args.target or ""):
                 raise ValueError("Pass the exact closed session ID from its TDAT receipt.")

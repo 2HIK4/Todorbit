@@ -122,14 +122,16 @@ distinct processes and synthetic profiles. See `client-a.json` and
 `client-b.json`. Authorize disposable workspaces and sign in directly in
 Settings > Sync.
 
-If a client closed, run the following from this worktree with `client-a`
-or `client-b`, after its previous process exits. It validates that the
-launcher created the temporary profile for the staged executable.
+If a client closed, reopen it from the owner's interactive desktop using its
+persistent TDAT session (`sync-client-a` or `sync-client-b` under
+`%LOCALAPPDATA%\TodorbitDev\TDAT\profiles`), after its previous process exits.
+The launcher validates ownership (`launcher-owner.txt` + `launcher-meta.json`
+SHA-256), executable identity, and duplicate-instance protection.
 
 ```powershell
-$stage = '.buildlog/smart-import-live-sync'
-$receipt = Get-Content "$stage/client-a.json" -Raw | ConvertFrom-Json
-dotnet.exe run --project tools/isolated-launcher/isolated-launcher.csproj -- "$stage/Release/Todorbit.exe" --resume $receipt.Profile
+$exe = '.buildlog/smart-import-live-sync/Release-sync-fixed/Todorbit.exe'
+./dev app session-resume sync-client-a -ApplicationBinary $exe
+./dev app session-resume sync-client-b -ApplicationBinary $exe
 ```
 
 Create an empty Standard workspace on client A and join it from B.

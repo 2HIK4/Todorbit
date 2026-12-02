@@ -34,6 +34,10 @@ Never block waiting for a launched GUI app to exit when capturing stdout:
 agent shell runs on an isolated Windows desktop (`WinSta0\exebox-*`),
 interactive sign-in windows must be launched from the owner's desktop
 (`WinSta0\Default`).
+
+Use two distinct session lifecycles:
+- **Temporary sessions** (`.buildlog/app/run-*` or `%TEMP%\Todorbit isolated GUI *`) for short-lived automated runs that clean up on pass. Never use `%TEMP%` for multi-stage OAuth, Sync, or owner-handover verification because OS temp cleanup can purge `%TEMP%` contents.
+- **Persistent sessions** (`%LOCALAPPDATA%\TodorbitDev\TDAT\profiles\<session-id>`) via `./dev app session-create`, `session-resume`, `sessions`, `session-show`, and `session-cleanup` (or `TodorbitIsolatedLauncher.exe --persistent --name <id>` / `--resume <id>`). Persistent sessions enforce `launcher-owner.txt` + `launcher-meta.json` executable/SHA-256 ownership, duplicate-instance protection, and production-path isolation, and are never auto-deleted. Never print OAuth tokens, secrets, or encryption keys.
 For timing, use the [Calendar Profile workflow](../../../docs/TESTING.md#profile-calendar-and-capture-the-workspace).
 For Android Smart Import, use a serial-bound, disposable 16 KiB emulator
 with a hash-checked application and test APK pair (`lifecycle`, `native`,

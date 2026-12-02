@@ -5020,10 +5020,29 @@
                                         "Windows"
                                     ],
                       "EvidenceReuse":  "Ineligible",
-                      "Description":  "app automation",
+                      "Description":  "app automation (temporary scenarios and persistent TDAT sessions)",
                       "Prerequisites":  [
                                             "python",
                                             "windows_release_bundle"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:isolated_launcher",
+                      "Type":  "developer_tool",
+                      "Path":  "tools/isolated-launcher/Program.cs",
+                      "Command":  "dotnet run --project tools/isolated-launcher/isolated-launcher.csproj -c Release -- <exe> [--persistent --name <id> | --resume <target>]",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "app-automation",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Non-blocking isolated Windows launcher supporting temporary %TEMP% and persistent %LOCALAPPDATA%\\TodorbitDev\\TDAT\\profiles sessions with strict ownership and duplicate-instance validation",
+                      "Prerequisites":  [
+                                            "dotnet"
                                         ]
                   },
                   {
