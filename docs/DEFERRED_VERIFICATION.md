@@ -2,10 +2,15 @@
 
 ## Linux Experimental release (2026-12-02)
 
-- Native Ubuntu acceptance needs the final candidate and a disposable profile.
-  Check Wayland and X11 with the default graphics driver, especially resizing
-  and closing immediately after an edit. Verify scaling, accessibility,
-  picker flows, snapshot restore and PIN App Lock. Follow the [Linux guide](LINUX.md#verification-and-release-acceptance).
+- **Blocked on an Ubuntu 24.04 amd64 graphical desktop.** Reuse the verified
+  package for the [native matrix](LINUX.md#native-desktop-acceptance) on Wayland
+  and X11. Check the default driver, scaling, GTK file pickers, snapshot restore,
+  PIN App Lock, accessibility and close/restart after editing and resizing.
+  Record the installed source and SHA-256. At integration, identify changes to
+  the candidate and recheck the affected gates on the release artifact.
+  [Current intake evidence](TEST_RUN_LEDGER.md#linux-native-acceptance-checkpoint-2026-12-02).
+- Review the Windows account/widget wording in Linux PIN setup and recovery
+  before shipping the integrated candidate.
 - An enabled Drive candidate requires an approved OAuth configuration, a fresh
   test workspace, secure storage and restart evidence, and Standard and Private
   cross-platform tests.

@@ -1,5 +1,22 @@
 # Progress
 
+## Linux native acceptance handoff (2026-12-02)
+
+Branch `codex/linux-support` resumed from
+`f5dc8cae14a749e40bad7c5a859dac46d5820542`. Owner approved native acceptance.
+The exact candidate from source `95f90d46799f6c2efd61e2ce2ef4b28963670222`
+matched [hosted run 46915909624](https://github.com/2HIK4/Todorbit/actions/runs/46915909624),
+its package checksum and provenance. The Windows host has no accessible native
+Ubuntu desktop. Release readiness is blocked on the graphical matrix and
+default-driver shutdown. See the [intake and graphics evidence](TEST_RUN_LEDGER.md#linux-native-acceptance-checkpoint-2026-12-02).
+
+Resume by providing access to an existing Ubuntu 24.04 amd64 desktop or VM
+with Wayland and X11, or by returning the results of the
+[native desktop procedure](LINUX.md#native-desktop-acceptance). Reuse the verified
+[artifact](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374).
+Integration, version allocation with Smart Import, publication and public
+download activation still require owner coordination and approval.
+
 ## Linux Experimental candidate (2026-12-02)
 
 Dedicated branch `codex/linux-support` in

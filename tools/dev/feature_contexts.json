@@ -1,7 +1,10 @@
 {
   "linux-desktop": {
     "summary": "Ubuntu 24.04 x86-64 GTK desktop runner and Experimental Debian candidate.",
-    "primaryRequirements": ["Use disposable XDG roots and a separate D-Bus session.", "Keep hosted Xvfb evidence separate from native Wayland and DPI acceptance."],
+    "primaryRequirements": [
+      "Use disposable XDG roots. Use a private D-Bus session for hosted smoke and the existing graphical session bus for native desktop acceptance.",
+      "Keep hosted Xvfb evidence separate from native Wayland, X11, display scaling and default-driver acceptance."
+    ],
     "entryPoints": {
       "native": ["linux/runner/my_application.cc"],
       "storage": ["lib/data/profile_paths.dart"],

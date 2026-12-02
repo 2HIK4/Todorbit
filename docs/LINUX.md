@@ -29,9 +29,10 @@ on a different device.
 
 Window-only state lives in `$XDG_STATE_HOME/todorbit/window.ini` or
 `~/.local/state/todorbit/window.ini`. There is currently no separate Todorbit
-cache or configuration directory. Isolate Linux testing with fresh absolute
-XDG roots and a private D-Bus session. Leave personal profiles and existing
-Drive test workspaces outside verification.
+cache or configuration directory. Use fresh absolute XDG roots for testing.
+Give automation its own D-Bus session and keep the desktop's existing session
+bus for native acceptance. Leave personal profiles and Drive test workspaces
+outside verification.
 
 ## Build from source
 
@@ -106,24 +107,78 @@ sudo apt-get install xvfb xauth openbox xdotool scrot sqlite3 dbus-x11
 pwsh -NoProfile -NonInteractive -File tools/dev/dev.ps1 linux verify
 ```
 
-Before publication, validate the exact artifact with a native Ubuntu graphical
-session, preferably GNOME Wayland and an X11 session. Launch with a disposable
-profile. Run the same command again with the same profile to verify restart.
+### Native desktop acceptance
+
+Use an existing **Ubuntu 24.04 LTS amd64 graphical desktop or desktop VM**
+with Wayland and X11 login sessions and at least two available display scales.
+Use a disposable login or guest and close other Todorbit instances first.
+Download and extract the [candidate artifact](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374).
+From the extracted package directory, verify and install it once.
 
 ```bash
-profile="$(mktemp -d)"
-env XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" \
-  XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state" \
-  dbus-run-session -- todorbit
+package=Todorbit-1.0.19-beta.30-linux-amd64.deb
+printf '%s  %s\n' bbfa6bc3e7b3450df2ad457f6dff3a0e36359a84934886af019b2b3c4a371614 "$package" \
+  | sha256sum --check - && sudo apt install "./$package"
+dpkg-query -W -f='${Version} ${Architecture}\n' todorbit
+# Expected installed package: 1.0.19~beta.30 amd64
 ```
 
-Create and edit a task, restart and reopen it, exercise Calendar navigation and
-drag/resize, resize the window at 100% and scaled DPI, and check operation by
-keyboard. Export a snapshot and settings through the GTK picker. Cancel once,
-then import a verified snapshot into the disposable profile, accept the restart,
-and verify the restored task and the Before Restore backup. Enable PIN App Lock
-and confirm lock on restart. Compare the installed artifact SHA-256 and report
-the OS, desktop, display server and results.
+Log in to Wayland first and use the session chooser at login for X11 on the
+second pass. On Ubuntu GNOME, the chooser typically offers **Ubuntu** and
+**Ubuntu on Xorg**. Confirm the backend each time. In a desktop terminal, run
+the block below once per session. Keep that terminal for subsequent
+`run_todorbit` launches in the same profile. The test uses the desktop's
+session bus, display and default graphics driver.
+
+```bash
+grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release
+dpkg --print-architecture
+printf 'Session=%s Desktop=%s\n' "${XDG_SESSION_TYPE:-unset}" "${XDG_CURRENT_DESKTOP:-unset}"
+if [[ "$XDG_SESSION_TYPE" == x11 ]] && command -v glxinfo >/dev/null; then glxinfo -B; fi
+if [[ "$XDG_SESSION_TYPE" == wayland ]] && command -v eglinfo >/dev/null; then eglinfo -B; fi
+if command -v lspci >/dev/null; then lspci -k | grep -EA3 'VGA|3D|Display'; fi
+
+profile="$(mktemp -d "$HOME/todorbit-accept-${XDG_SESSION_TYPE}.XXXXXXXX")"
+printf 'Disposable test directory: %s\n' "$profile"
+run_todorbit() {
+  case "$XDG_SESSION_TYPE" in
+    wayland|x11) ;;
+    *) printf 'Log in to a graphical Wayland or X11 session first.\n' >&2; return 1 ;;
+  esac
+  local log status=0
+  log="$(mktemp "$profile/launch.XXXXXXXX")" || return 1
+  env -u LIBGL_ALWAYS_SOFTWARE -u GALLIUM_DRIVER -u DRAW_USE_LLVM \
+    -u MESA_LOADER_DRIVER_OVERRIDE -u LP_NUM_THREADS \
+    GDK_BACKEND="$XDG_SESSION_TYPE" XDG_DATA_HOME="$profile/data" \
+    XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache" \
+    XDG_STATE_HOME="$profile/state" "$@" todorbit >"$log" 2>&1 || status=$?
+  printf 'Todorbit exit=%s log=%s\n' "$status" "$log"
+  return "$status"
+}
+run_todorbit
+```
+
+| Check | Pass condition |
+| --- | --- |
+| Launch and render | In each session, Today and Calendar render. Create a synthetic task and reopen it after a clean restart. |
+| Resize and scale | In each session, resize repeatedly, maximize and restore at 100% and one higher supported scale. At both scales, content catches up with the window and remains legible and usable. Restore the desktop's original scale afterward. |
+| GTK picker | In each session, go to **Settings > Backups & Cloud > Local Backups**. Open and cancel **Import SQLite** without changing data. Use **Export SQLite** to select a file in the printed test directory and confirm the file was created. |
+| Backup and restore | In one session, export a snapshot with a task named `Linux acceptance A`. Rename it to `Linux acceptance B`, use **Import SQLite** to choose that snapshot, then select **Apply replacement**. After automatic restart, confirm the task is back to A and that **Before restore** appears in backup history. |
+| PIN App Lock | In one session, open **Settings > Privacy & Data > Privacy and app lock**, enable App Lock with a temporary 6–12 digit PIN and turn on **Lock on every launch**. Close and rerun `run_todorbit`. A wrong PIN is rejected and the correct PIN reopens the planner. The candidate's help text mentions Windows and its widget. On Linux App Lock protects the interface only. |
+| Basic accessibility | In each session, use Tab and Shift+Tab to reach and visibly focus controls, then activate one with Enter or Space. In one session, enable the desktop's screen reader (Orca on GNOME, if available) and check that it announces focus and understandable labels in Settings and the backup picker. Record keyboard and screen-reader results separately. |
+| Clean shutdown | In each session, save an edit, resize, and close using the title-bar button. Check for exit status 0 and no running Todorbit window. Run `run_todorbit` again from the same terminal and confirm the saved edit and window size. |
+
+Return the package SHA-256 and results by session, including desktop, driver
+(if reported), tested scales, exit statuses and any redacted log tail or
+screenshot for failures. Leave any unavailable check marked as blocked. Keep
+the temporary PIN and SQLite snapshots private.
+
+If the default driver is LLVMpipe and a resize or close fails, record the
+default-driver failure, then try the same short sequence once with
+`run_todorbit LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe DRAW_USE_LLVM=0`.
+A successful retry helps identify a driver dependency. Native failures remain
+open even if the hosted Softpipe smoke passed. See the
+[graphics investigation](TEST_RUN_LEDGER.md#linux-native-acceptance-checkpoint-2026-12-02).
 
 Use an owner-approved OAuth desktop configuration and a fresh nonproduction
 Google account and workspace for any enabled Drive candidate. Confirm browser
@@ -134,29 +189,36 @@ Pair enabled artifacts with this evidence before considering cloud availability.
 
 ## Release notes draft
 
-Todorbit's first Linux Experimental build brings the desktop planner to Ubuntu
-24.04 x86-64. It includes the task workspace, Calendar, projects, saved views,
-hotkeys, themes and local SQLite backup tools. The Debian package installs a
-desktop launcher and keeps data in your user profile. Google Drive, desktop
-widgets, scheduled reminders and background execution are unavailable in
-this package. See the installation guide for the verified checksum and how
-to remove the package without removing your data.
+Use this copy after native acceptance, version coordination and release approval.
 
-## Community copy for approved publication
+Todorbit's first Linux Experimental build brings the offline desktop planner
+to Ubuntu 24.04 x86-64. It includes the task workspace, Calendar, projects,
+saved views, hotkeys, themes, PIN App Lock and local SQLite backup tools. The
+Debian package installs a desktop launcher and keeps data in your user profile.
+See [Compatibility](#compatibility) for deferred features, including Google
+Drive, widgets, the tray companion, scheduled reminders, launch on login and
+in-app Linux updates. The installation guide includes checksum verification and
+uninstall instructions.
+
+## Reddit drafts for approved publication
+
+Use these drafts once the approved release and its checksum are public.
 
 **Reply to the original request**
 
 > Thanks for asking about Linux support. The first Todorbit Linux Experimental
-> build is available for Ubuntu 24.04 x86-64. It includes the desktop planner
-> and local backups. I’d be glad to hear how it runs on your desktop. The
-> release notes and verified .deb are on the GitHub release page.
+> build is available for Ubuntu 24.04 x86-64. It includes the offline planner
+> and local backups. Google Drive and desktop widgets are deferred. I’d be
+> glad to hear how it runs on your desktop. The release notes, .deb and
+> checksum are on the GitHub release page.
 
 **Short announcement**
 
 > I started Todorbit to plan university work and personal projects. After a
 > request for Linux support, I’ve released a first Experimental build for
 > Ubuntu 24.04 x86-64. It runs offline and includes tasks, Calendar, keyboard
-> shortcuts, and local backups. Install the .deb from the GitHub prerelease.
+> shortcuts, and local backups. Google Drive, desktop widgets and scheduled
+> reminders are deferred. Find the .deb and checksum in the GitHub prerelease.
 > If you try it, I’d love to know which desktop and display server you used
 > and what worked or got in your way.
 
@@ -164,8 +226,8 @@ to remove the package without removing your data.
 
 > Todorbit now has an Experimental Linux build for Ubuntu 24.04 x86-64. It
 > uses the existing Flutter desktop workspace and SQLite schema, with a GTK
-> runner for window behavior and file pickers. The Debian artifact includes
-> its SHA-256. The repository's TDAT commands build it and check installation,
+> runner for window behavior and file pickers. A SHA-256 checksum ships with
+> the Debian package. TDAT builds it and checks installation,
 > launch and restart with a synthetic profile in CI. This package works
 > offline. Google Drive, tray integration, widgets, and scheduled reminders
 > are outside the first build. Reports with the desktop environment, X11 or

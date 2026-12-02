@@ -1,5 +1,55 @@
 # Persistent test run ledger
 
+## Linux native acceptance checkpoint (2026-12-02)
+
+- **Package identity passed.** Resumed `codex/linux-support` at
+  `f5dc8cae14a749e40bad7c5a859dac46d5820542`. Recomputed SHA-256 for the
+  saved 11,018,982-byte `Todorbit-1.0.19-beta.30-linux-amd64.deb` and matched
+  the checksum file, provenance and installed-runtime receipt.
+  SHA-256 `bbfa6bc3e7b3450df2ad457f6dff3a0e36359a84934886af019b2b3c4a371614`.
+  GitHub confirmed the available [artifact](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009374)
+  belongs to [passing run 46915909624](https://github.com/2HIK4/Todorbit/actions/runs/46915909624)
+  at `95f90d46799f6c2efd61e2ce2ef4b28963670222`. The package uses Flutter
+  3.47.7 and has Drive disabled. The hosted checks were reused as recorded below.
+- **Environment blocked.** The Windows host has no WSL distribution or
+  accessible Ubuntu desktop VM. The local inventory found no usable VM
+  manager or guest, configured SSH target, or repository self-hosted runner.
+  No virtualization configuration or other worktree was changed. Hosted
+  Xvfb provides no native Wayland, display scaling or desktop accessibility
+  evidence. All checks in the [native desktop matrix](LINUX.md#native-desktop-acceptance)
+  remain blocked.
+- **Graphics triage.** The two archived crashes show a Mesa 25.2.8 Gallium
+  worker compiling a shader inside LLVM 20.1 while the process main thread
+  runs LLVM static destruction in `exit()`. This happened with both Flutter
+  rendering paths used in those runs. Explicit GTK destruction left the crash
+  intact. The strongest lead is LLVMpipe teardown during hosted software
+  rendering. The stock driver on a real desktop still needs verification.
+  [Skia trace](https://github.com/2HIK4/Todorbit/actions/runs/46908105645/artifacts/15620661115)
+  and [Impeller trace](https://github.com/2HIK4/Todorbit/actions/runs/46911471118/artifacts/15622711806).
+- **Softpipe resize behavior recovered in the hosted run.** Flutter's GTK
+  OpenGL compositor logged twice while waiting for a 1200×760 framebuffer and
+  still holding a 1280×800 frame. The warning path continues with the available
+  framebuffer. The edited task and restored window dimensions passed after
+  restart, with no crash. Native resize responsiveness and scaling remain
+  open. [Hosted log and screenshots](https://github.com/2HIK4/Todorbit/actions/runs/46915909624/artifacts/15623009380).
+- **Candidate copy limitation.** The PIN setup and recovery help contain Windows
+  references, including a widget in the setup copy. The [compatibility table](LINUX.md#compatibility)
+  describes the Linux behavior. Flagged for the integrated candidate. PIN
+  behavior itself awaits the native run.
+- **Public copy checked.** Branch README and staged website present Linux as
+  a candidate. Live Pages returned HTTP 200 and offered Windows and Android
+  links only. The public Beta 30 assets contain neither the Debian package nor
+  its checksum. The release and Reddit drafts name the offline features and
+  deferred integrations. [Live downloads](https://2hik4.github.io/Todorbit/#download)
+  and [release assets](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30).
+- TDAT Governance passed for the documentation and context update. Both
+  owner-command blocks passed Bash syntax checks, and `dev context linux-desktop`
+  loaded the updated session guidance. Local intake receipt:
+  `.buildlog/linux/native-acceptance/result.json`.
+  Continue with the exact package on a native Ubuntu 24.04 amd64 desktop with
+  Wayland and X11. Use the [acceptance commands](LINUX.md#native-desktop-acceptance)
+  and record each session's results before deciding release readiness.
+
 ## Linux Experimental candidate (2026-12-02)
 
 - Base `4b5e36065eb3dc29b11e0aa47d04e71c58f98cd6` includes the engineering

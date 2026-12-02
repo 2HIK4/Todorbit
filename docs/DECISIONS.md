@@ -7,6 +7,12 @@ is the first target. A Debian package lets apt resolve system libraries and
 handle removal. Keep Drive disabled pending Linux keyring and OAuth acceptance.
 Assign the public beta number at integration. See [Linux desktop](LINUX.md).
 
+Reuse the recorded Xvfb/Softpipe receipt for the exact candidate. Require
+native Wayland and X11 evidence with the desktop session bus and default
+graphics driver for release acceptance. Keep the Softpipe override scoped
+to the hosted smoke, with an optional comparison after a native LLVMpipe
+failure. See the [native acceptance procedure](LINUX.md#native-desktop-acceptance).
+
 ## 2026-11-29 Todorbit Permanent Engineering Protocol
 
 Use a single [engineering protocol](TODORBIT_ENGINEERING_PROTOCOL.md) and one
