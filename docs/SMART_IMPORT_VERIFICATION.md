@@ -5,7 +5,7 @@ List and Calendar inspection and the native Calendar scenario. See the
 [hosted verification checkpoint](SMART_IMPORT_PHASE5B.md#hosted-android-verification-2026-12-01)
 for current guest, remote Android and protected signing routes.
 
-Phase 4 adds reusable automation for the unreleased opt-in importer. Phase 4
+For the published Experimental packages, see the [Beta 31 publication record](TODORBIT_BETA_31_CANDIDATE.md). Phase 4 added reusable automation for the opt-in importer. Phase 4
 establishes the harnesses. The [Phase 1–3 manifests](proposals/SMART_IMPORT_ARCHITECTURE.md)
 remain the acceptance inventory. See the [Phase 5 assessment](SMART_IMPORT_PHASE5.md)
 for tested scenarios and outstanding release gates.

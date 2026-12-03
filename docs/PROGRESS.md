@@ -1,5 +1,19 @@
 # Progress
 
+## Smart Import Beta 31 publication verification (2026-12-03)
+
+- [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) is public.
+  [Publication evidence](TODORBIT_BETA_31_CANDIDATE.md) ties the tag, Windows
+  and Android builds, all 11 release assets, Sandbox results and live Sync to
+  their receipts. The [signed Android upgrade](https://github.com/2HIK4/Todorbit/actions/runs/46972402613)
+  and Beta 30 updater discovery passed. See the [test ledger](TEST_RUN_LEDGER.md).
+- Reconciled publication and public documentation and added the
+  [Smart Import walkthrough](import-protocol/AI-GUIDE.md). The public site
+  follows the separate `main` documentation and Pages workflow.
+- The next Smart Import phase is owner use and feedback. Physical Android
+  smoke, profiling and elevated Windows GPU/composition capture remain in
+  [Deferred verification](DEFERRED_VERIFICATION.md).
+
 ## Smart Import Beta 31 release completion scope & signing preparation (2026-12-02)
 
 - Applied owner-approved risk-based verification reduction for Beta 31 Experimental (`1.0.19-beta.31+54`) in [Deferred verification](DEFERRED_VERIFICATION.md): elevated Windows WPR GPU/DesktopComposition capture, full physical Android Profile timing/memory capture, and nonessential optimizations/refactoring/exhaustive retests are formally deferred past Beta 31 Experimental with explicit justification, limitations, and Stable-promotion conditions while keeping data safety, migration, signing, Sandbox acceptance, 16 KiB signed upgrade, and physical Android smoke mandatory.

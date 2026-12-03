@@ -1,6 +1,6 @@
-# Todorbit Android 1.0.19-beta.31 (Build 54) — Candidate Notes (Draft)
+# Todorbit Android 1.0.19-beta.31 (Build 54) — Experimental GitHub Release Notes
 
-Production-signed Experimental Android candidate for GitHub distribution (`io.github.hik4.todorbit`), version `1.0.19-beta.31`, versionCode `54`, SQLite schema `30`, Sync protocol `2` (wire schema `29`). Previous published code: `53` (`v1.0.19-beta.30`).
+Production-signed Experimental Android release for GitHub distribution (`io.github.hik4.todorbit`), version `1.0.19-beta.31`, versionCode `54`, SQLite schema `30`, Sync protocol `2` (wire schema `29`). Previous published code: `53` (`v1.0.19-beta.30`).
 
 ## Changes
 
@@ -23,4 +23,9 @@ Production-signed Experimental Android candidate for GitHub distribution (`io.gi
 - **Architecture**: `arm64-v8a`, `x86_64`, `universal`
 - **Production Certificate SHA-256**: `00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`
 - **16-KiB Page Alignment**: Required across all native `.so` ELF libraries (`PAGE_SIZE=16384`).
-- **Pre-Publication Gates**: Protected signing (`android-release.yml` with `verify_only=false`, `smart_import=true`), draft-asset API 36 16-KiB upgrade acceptance (`53 -> 54`), physical spare-OEM file open/share/picker acceptance, and physical Android Profile timing/memory capture remain required before publication.
+- **Acceptance**: The hosted API 36 16 KiB [signed upgrade](https://github.com/2HIK4/Todorbit/actions/runs/46972402613)
+  retained synthetic task data and Calendar view mode from Beta 30 (53) to
+  Beta 31 (54) after migration consent. Physical OEM smoke and Android
+  performance/memory capture are [deferred](DEFERRED_VERIFICATION.md).
+  See the [Smart Import user guide](import-protocol/AI-GUIDE.md) and
+  [publication record](TODORBIT_BETA_31_CANDIDATE.md).

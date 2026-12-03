@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-03 Beta 31 publication provenance and channels
+
+Preserve the published tag and asset identities. PR #33 changes the signed
+upgrade harness only, so its verified rerun can exercise the already-signed
+APK. Record the Windows compiled-input-equivalent build commit separately
+from the release tag and Android signing commit. Keep public website and
+documentation integration scoped to docs and static site content. The
+owner-approved Experimental exceptions remain open for Stable acceptance.
+[Publication evidence](TODORBIT_BETA_31_CANDIDATE.md) ·
+[Deferred verification](DEFERRED_VERIFICATION.md)
+
 ## 2026-12-01 Scoped conflict signatures, continuation timing & clean-profile defaults
 
 - Keep `ORDER BY g.first_sequence, g.device_id` in `SyncApplyRepository._prepareSyncGroup` rather than demoting all blocked groups in SQL; skip only `recordConflict` groups whose `conflictKeys`-scoped `recordSig` matches current local/journal state.

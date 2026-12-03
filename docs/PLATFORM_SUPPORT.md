@@ -1,7 +1,7 @@
 # Todorbit platform support
 
 This matrix describes the
-[1.0.19-beta.30 public pre-release](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`253f4ed`, build `53`) on SQLite schema 29. The
+[1.0.19-beta.31 public pre-release](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) (`35e90e4`, build `54`) on SQLite schema 30 (Sync wire schema 29). The
 features marked **Included** are available in the experimental build.
 **Experimental** marks cloud features whose availability and recovery depend
 on configuration, account access, and the chosen mode. See the
@@ -12,6 +12,7 @@ on configuration, account access, and the chosen mode. See the
 | --- | --- | --- |
 | Offline planner | Included. Tasks, projects, recurrence, habits, goals, templates, plans, archive/trash, search, focus timers, and reports. | Included through the touch-oriented `MobileWorkspace` shell. |
 | Calendar and Smart Reschedule | Included. Day, week, and month timeline grid with drag/resize/zoom and reviewed Smart Reschedule proposals. | Included. Touch date picker and agenda with day/week/month filtering plus Smart Reschedule review. |
+| [Smart Import](import-protocol/AI-GUIDE.md) | Included in published Installer and Portable packages. Open with Explorer or the app. | Included in published GitHub APKs. Open with a compatible file app or the in-app picker. |
 | Hotkeys and keyboard navigation | Included. Embedded **Settings > Hotkeys** editor, conflict checks, and named presets. | Not applicable (touch navigation). |
 | Local snapshots and restore | Included. Reviewed SQLite export, import, restore, and selective settings transfer. | Included. Uses Android's system file picker for external backup files and selective settings transfer. |
 | Google Drive incremental Sync | Experimental. Standard or Private Encrypted Sync (`SyncEngine`, protocol 2). Windows companion provides background opportunities while running. | Experimental. Standard or Private Encrypted Sync. Android WorkManager controls background job timing. |
@@ -26,10 +27,9 @@ The public Android build uses GitHub APK distribution; Google Play publishing
 remains separate, and the repository's iOS scaffold is outside the supported
 distribution.
 
-For Beta 30 exact-source receipts see
-[Beta 30 Candidate Receipt](TODORBIT_BETA_30_CANDIDATE.md). Physical Windows
-keyboard/focus/multi-monitor DPI behavior, live wallpaper visual acceptance,
-Android multi-file Share Sheet/OEM behaviors, and two-client live Drive tests
-remain recorded in [deferred verification](DEFERRED_VERIFICATION.md). For Sync
+See the [Beta 31 publication record](TODORBIT_BETA_31_CANDIDATE.md) for
+Windows Sandbox, signed Android emulator upgrade, and live Drive Sync
+acceptance. Physical Android OEM and performance checks and elevated Windows
+GPU/composition capture remain in [deferred verification](DEFERRED_VERIFICATION.md). For Sync
 and backup account requirements, see [Sync setup](GOOGLE_DRIVE_SYNC.md) and
 [backup and restore](GOOGLE_DRIVE_BACKUP.md).

@@ -47,10 +47,8 @@ The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities acros
 ---
 
 The [.todorbit v1 specification and examples](docs/import-protocol/README.md)
-document the opt-in Smart Import feature prepared for Experimental Beta 31
-(`1.0.19-beta.31+54`, SQLite schema `30`, Sync wire schema `29`). The published
-Beta 30 feature list describes the latest public prerelease until Beta 31 is
-published.
+document Smart Import in the published Experimental Beta 31 packages
+(`1.0.19-beta.31+54`, SQLite schema `30`, Sync wire schema `29`). Start with the [Smart Import user guide](docs/import-protocol/AI-GUIDE.md).
 
 ## Architecture & Engineering Principles
 
@@ -86,8 +84,8 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 
 | Channel / Line | Version / Commit | SQLite / Sync | Notes |
 | --- | --- | --- | --- |
-| **Latest Public Prerelease** | [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`253f4ed`) | Schema `29` / Protocol `2` | Windows x64 installer (`setup.exe`), portable ZIP, and production-signed Android APKs (`universal`, `arm64`, `x86-64`) with desktop widget contrast/pixel-scroll fixes, embedded **Settings > Hotkeys**, and PR #3 hardening. |
-| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.31+54` candidate) | Schema `30` / Protocol `2` (wire `29`) | Active Experimental stabilization and Beta 31 Smart Import candidate branch (`Stable` remains separate; `smartImportEnabled` is opt-in prerelease only). |
+| **Latest Public Prerelease** | [`v1.0.19-beta.31`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) (`35e90e4`) | Schema `30` / Protocol `2` (wire `29`) | Windows x64 installer (`setup.exe`), portable ZIP, and production-signed Android APKs (`universal`, `arm64`, `x86-64`) with opt-in Smart Import (`.todorbit` v1) and Sync starvation, continuation, pairing UI, and clean-profile fixes. |
+| **Development Branch (`HEAD`)** | `feature/todorbit-beta27-refinement` (`1.0.19-beta.31+54`) | Schema `30` / Protocol `2` (wire `29`) | Active Experimental stabilization and Smart Import branch (`Stable` remains separate; `smartImportEnabled` is opt-in prerelease only). |
 | **Public Default (`main`)** | Older Windows source and public project pages | — | Public documentation and website updates target `main`. |
 
 - **Disclosures**: Windows binaries are unsigned (Windows 11 primary; Windows 10 limited). Google Drive OAuth branding verification and broad public compliance remain unresolved (disabled by default in source builds until OAuth parameters are supplied). Trademark review remains open ([docs/NAMING_REVIEW.md](docs/NAMING_REVIEW.md)).
@@ -99,13 +97,13 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Architecture Map](docs/ARCH
 
 ### Windows (x64)
 
-1. Download the installer or portable ZIP from [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) and compare the `Todorbit-1.0.19-beta.30-SHA256SUMS.txt` checksum.
+1. Download the installer or portable ZIP from [`v1.0.19-beta.31`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) and compare the `Todorbit-1.0.19-beta.31-SHA256SUMS.txt` checksum.
 2. Run the installer, or extract the **entire** portable ZIP (`Todorbit.exe`, `TodorbitWidget.exe`, DLLs, `data/`) and launch `Todorbit.exe`.
 3. **Profile isolation**: Portable folders use `%APPDATA%\TodoPilot\portable-<location-id>`; moving the folder picks a different profile, so export a backup from **Settings > Backups & Cloud** first. See [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ### Android 8.0+ (Beta)
 
-1. Download `Todorbit-1.0.19-beta.30-android-universal.apk` (or architecture-specific `arm64`/`x64`) and verify `ANDROID-SHA256SUMS.txt`.
+1. Download `Todorbit-1.0.19-beta.31-android-universal.apk` (or architecture-specific `arm64`/`x64`) and verify `ANDROID-SHA256SUMS.txt`.
 2. Existing production-signed installs can check **Settings > Software Updates** (Pre-release channel) for native signature-verified in-app updates ([docs/ANDROID_UPDATES.md](docs/ANDROID_UPDATES.md)).
 
 ---
