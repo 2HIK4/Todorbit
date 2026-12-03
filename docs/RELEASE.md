@@ -30,7 +30,12 @@ Retain the official Reddit links already published from `main`.
 
 ### Community testing before release
 
-After the owner approves inviting testers, share the existing
+On 2026-12-03 the owner approved community-assisted testing of the existing
+Linux Experimental Preview and took responsibility for outreach. Native
+desktop acceptance, Smart Import integration, final version allocation
+and public release remain pending.
+
+For tester outreach, use the existing
 [Actions artifact](LINUX.md#get-the-experimental-preview) and
 [tester guide](LINUX.md#native-desktop-acceptance). GitHub sign-in is required.
 If a tester lacks access or the artifact expires, share the preserved

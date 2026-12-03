@@ -5,18 +5,16 @@
 Prepared community testing on `codex/linux-support` from `d6b26e6`.
 Reuse the reviewed `.deb` from source `95f90d46799f6c2efd61e2ce2ef4b28963670222`
 and [run 46915909624](https://github.com/2HIK4/Todorbit/actions/runs/46915909624).
-The [distribution and tester guide](LINUX.md#get-the-experimental-preview)
-and [Reddit drafts](LINUX.md#reddit-drafts) are ready for owner review.
-The team can share the existing signed-in Actions download after approval.
-A local four-file ZIP is ready for approved direct transfer if needed.
+The owner approved community-assisted Experimental Preview testing on
+2026-12-03 and is handling outreach. The
+[distribution and tester guide](LINUX.md#get-the-experimental-preview) and
+[Reddit drafts](LINUX.md#reddit-drafts) support that effort. The signed-in
+Actions download and preserved four-file ZIP remain available for testing.
 See the [preview intake record](TEST_RUN_LEDGER.md#linux-experimental-preview-preparation-2026-12-02).
 
-Owner action is to approve the invitation and confirm the original Reddit
-comment permalink, then collect native Wayland and X11 results. GitHub Release
-assets and public download activation remain behind the
-[Linux release gate](RELEASE.md#linux-experimental-candidate). Version
-allocation and integration remain separate from this preview and must be
-coordinated with Smart Import.
+Resume when the owner provides native Linux tester feedback. Native desktop
+acceptance, Smart Import integration, final version allocation and public
+release remain pending. See the [Linux release gate](RELEASE.md#linux-experimental-candidate).
 
 ## Linux native acceptance handoff (2026-12-02)
 
