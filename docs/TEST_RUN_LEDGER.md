@@ -1,5 +1,34 @@
 # Persistent test run ledger
 
+## Beta 31 Experimental publication and public updater (2026-12-03)
+
+- **PASS, public asset verification.** Release `466867053`, tag `v1.0.19-beta.31`
+  at `35e90e4`. Rechecked 11 anonymous links, GitHub sizes and SHA-256
+  metadata, platform checksum manifests, and retained package hashes against
+  the [publication inventory](TODORBIT_BETA_31_PUBLICATION_ASSETS.json).
+  Reused the original full public download check.
+- **PASS, Android signing and provenance.** Retained universal, ARM64 and x64
+  APKs match public digests, the production signer, and the build attestation
+  at source `35e90e4`. [Signing workflow](https://github.com/2HIK4/Todorbit/actions/runs/46955728584).
+- **PASS, signed Android API 36 upgrade.** [Run 46972402613](https://github.com/2HIK4/Todorbit/actions/runs/46972402613)
+  used 16,384-byte pages and published APKs at codes 53 and 54. After schema
+  consent, it retained a task and Calendar view mode across restart. The
+  harness at `a751f85` fixes the first run's missed consent. See the
+  [publication record](TODORBIT_BETA_31_CANDIDATE.md) for digests and receipts.
+- **PASS, Windows Sandbox acceptance.** Automated receipt reports eight
+  checks passed. The owner separately confirmed essential manual acceptance,
+  including upgrade, Explorer file open, preview and Apply.
+- **PASS, discovery.** `test/published_update_discovery_test.dart` against live
+  GitHub with tag `v1.0.19-beta.31`, code `54`, prior version
+  `1.0.19-beta.30` and prior code `53`. Windows installer and portable plus
+  Android ARM64 and x64 all discovered Beta 31 on Experimental. Stable
+  excluded it for all four cases. Verified at `a751f85` with unchanged Dart
+  and test inputs (Flutter 3.47.7). Log:
+  `.buildlog/phase-beta31-android/published-update-discovery.log`.
+- **Reused.** All four live Drive Sync stages, including bidirectional
+  Beta 30/Beta 31 exchange for Standard and Private Encrypted Sync. Physical
+  Android checks and elevated Windows capture remain [deferred](DEFERRED_VERIFICATION.md).
+
 ## Smart Import Beta 31 (`1.0.19-beta.31+54`) integrated Windows candidate verification (2026-12-02)
 
 - **PASS, exact-candidate `1.0.19-beta.31+54` Windows Release build, packaging, runtime upgrade/cold/warm/restart, and Sandbox payload staging on Experimental commit `f1ab0aa931fe19fe79c47bc753827eb6934bdcac` ([PR #29](https://github.com/2HIK4/Todorbit/pull/29))**:

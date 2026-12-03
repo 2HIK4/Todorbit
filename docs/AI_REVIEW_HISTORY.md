@@ -1,5 +1,13 @@
 # Independent AI review history
 
+## Beta 31 Experimental acceptance review (2026-12-03)
+
+The independent pre-merge review `a66e8ab1` had no open Blocker, High or
+Medium findings. The post-publication review checked the eight automated
+Windows Sandbox results, owner-confirmed essential manual acceptance, and the
+signed Android asset and upgrade receipts. Remaining acceptance gates are in
+[Deferred verification](DEFERRED_VERIFICATION.md). See the [publication record](TODORBIT_BETA_31_CANDIDATE.md).
+
 ## Smart Import Beta 31 release-readiness review (2026-12-02)
 
 Independent read-only adversarial review (`a66e8ab1-34b4-45c4-bf49-061025a5bfa8`) inspected the full diff against `origin/feature/todorbit-beta27-refinement` (`4b5e360`) plus working-tree candidate changes (`1.0.19-beta.31+54`). Result: **0 Blocker, 0 High, 0 Medium, 3 Low**. Confirmed App Lock commit guard rollback safety, dual-slot `ImportDraftStore` locking/hashing, SQLite schema 30 / Sync wire 29 compatibility, `c2c10dc` Sync starvation/continuation/pairing/fresh-profile preference fixes, default-off Smart Import gating on Dart/Android/Windows, and `taskkill /T /F` test cleanup. Low items resolved: stale `pubspec.yaml` reference in [Deferred Verification](DEFERRED_VERIFICATION.md), committing untracked Beta 31 release-note files, and documenting direct `windows-ci.yml -f smart_import=true` dispatch vs default-off `android-release.yml` Windows regression.

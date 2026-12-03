@@ -1,0 +1,76 @@
+﻿{
+    "releaseId":  466867053,
+    "tag":  "v1.0.19-beta.31",
+    "commit":  "35e90e48076bd0f251970ada7e97b3d20749e960",
+    "draft":  false,
+    "prerelease":  true,
+    "assets":  [
+                   {
+                       "name":  "ANDROID-RELEASE-NOTES.md",
+                       "size":  2443,
+                       "sha256":  "68436ef1ba364492308aa3a63bca734f50fb813e08d1d3ca20949045a38e06fe",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/ANDROID-RELEASE-NOTES.md"
+                   },
+                   {
+                       "name":  "ANDROID-SHA256SUMS.txt",
+                       "size":  532,
+                       "sha256":  "e551cb7c9daccef74417783b70733c14c2f11a8fc01a2f71728dc116a7fec717",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/ANDROID-SHA256SUMS.txt"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-android-arm64.apk",
+                       "size":  27661115,
+                       "sha256":  "95a35abe5645c58e188b7dc10ca04b79cad62e44814bad2567a748aff273a2a7",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-android-arm64.apk"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-android-universal.apk",
+                       "size":  55901687,
+                       "sha256":  "75082744600822a7aa455cde32e9107c1e56e59123600401cecc8bdbe3442b02",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-android-universal.apk"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-android-update.json",
+                       "size":  880,
+                       "sha256":  "26cf1cc8e9c23169de4908ddea3fd82448cddad886775557ef83f4de9a67a219",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-android-update.json"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-android-x64.apk",
+                       "size":  29244631,
+                       "sha256":  "40da1cb3462acd25da45d0eb8a5518323a70d60fe752decae20470594b01baa9",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-android-x64.apk"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-SHA256SUMS.txt",
+                       "size":  221,
+                       "sha256":  "01acc4038bddbea896baed0a1ed1bfe6fd4f6745b1d32220d79515144d330ede",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-SHA256SUMS.txt"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-win-x64-portable.zip",
+                       "size":  63801059,
+                       "sha256":  "a6c53035672ab3f2e32f6526a1b0fe1523e137c8885caaa3e4ab1059addd306d",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-win-x64-portable.zip"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-win-x64-portable.zip.sha256",
+                       "size":  112,
+                       "sha256":  "41edc49e2fda80655db6f99f5b733d1a69127fdb8b04315ac15cc30048c211cf",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-win-x64-portable.zip.sha256"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-win-x64-setup.exe",
+                       "size":  48199602,
+                       "sha256":  "995cc3e5ac1601e05402fdf041c8c8702b357ff7f686d6130cb7e32b1d65c6c6",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-win-x64-setup.exe"
+                   },
+                   {
+                       "name":  "Todorbit-1.0.19-beta.31-win-x64-setup.exe.sha256",
+                       "size":  109,
+                       "sha256":  "76c4d03e19cf38b256850407cb01e510e415b778f446b6eee07cbd3c8d57778f",
+                       "url":  "https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-win-x64-setup.exe.sha256"
+                   }
+               ],
+    "anonymousLinksVerified":  true
+}

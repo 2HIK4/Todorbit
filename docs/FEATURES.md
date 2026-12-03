@@ -3,20 +3,15 @@
 [Home](../README.md) · [Architecture map](ARCHITECTURE_MAP.md) ·
 [Platform support](PLATFORM_SUPPORT.md) · [Install Todorbit](INSTALLATION.md)
 
-This catalogue describes [Experimental Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)
-(`1.0.19-beta.30+53`, SQLite schema 29), built from
-[commit `253f4ed`](https://github.com/2HIK4/Todorbit/tree/253f4ed560018bfbb9acc9f1e110c823c77041d1). The default branch contains
-an earlier application snapshot alongside the public documentation. This
-Experimental development branch may contain changes since Beta 30. The source
-and test links below are pinned to the release commit. Consult the
-[changelog](../CHANGELOG.md) before attributing later changes to a release.
-
-An Experimental Beta 31 candidate (`1.0.19-beta.31+54`, SQLite schema 30, Sync
-wire schema 29) integrates opt-in `.todorbit` v1 Smart Import intake, preview,
-and atomic Apply plus Sync continuation and clean-profile preference fixes.
-See the [format resources](import-protocol/README.md),
-[Beta 31 candidate notes](TODORBIT_BETA_31_RELEASE_NOTES.md), and
-[verification scope](proposals/SMART_IMPORT_ARCHITECTURE.md#phase-3-implementation-and-tdat-handover).
+This catalogue describes [Experimental Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)
+(`1.0.19-beta.31+54`, SQLite schema 30, Sync wire schema 29), tagged at
+[`35e90e4`](https://github.com/2HIK4/Todorbit/tree/35e90e48076bd0f251970ada7e97b3d20749e960).
+The public default branch carries an earlier application snapshot. The
+[release notes](TODORBIT_BETA_31_RELEASE_NOTES.md) and
+[publication record](TODORBIT_BETA_31_CANDIDATE.md) document Beta 31.
+The numbered catalogue carries forward the explicitly pinned Beta 30
+source and coverage links for existing capabilities. See the Smart Import
+entry below for the Beta 31 addition.
 
 ## How to read the catalogue
 
@@ -24,10 +19,10 @@ See the [format resources](import-protocol/README.md),
   modes, and interactions stay in the same capability. F54 records developer
   tooling separately.
 - **Released in Experimental** means the linked source implements the
-  capability in Beta 30. The platform and limitations apply to this prerelease.
+  capability carried forward into Beta 31. The platform and limitations apply to this prerelease.
   Optional Drive features require an enabled build and an authorized account.
 - **Tests** identify automated coverage. The [verification record](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/TODORBIT_BETA_30_CANDIDATE.md)
-  reports checks executed on the release commit. See the runtime section for
+  reports checks executed on the Beta 30 release commit. See the runtime section for
   which journeys have manual or installed-app evidence.
 
 ## Summary by Feature Area
@@ -234,5 +229,5 @@ and [toolkit guide](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc
 
 ## Experimental Beta 31 candidate additions (pending publication)
 
-- **Smart Import (`.todorbit` v1, prerelease opt-in `TODORBIT_SMART_IMPORT_ENABLED=true`)**: Reads local UTF-8 JSON `.todorbit` v1 documents (up to `1 MiB` / `250` items / `1,000` references) via Windows file association / Explorer drop or Android `content://` `VIEW` / picker, stages one dual-slot local draft with List & Calendar previews and Undo/Redo, and commits create-only records atomically with App Lock commit-handoff guarding and device-local `smart_import_receipts` (`SQLite schema 30`).
+- **Smart Import (`.todorbit` v1, enabled in the published Beta 31 packages)**: Reads local UTF-8 JSON `.todorbit` v1 documents (up to `1 MiB` / `250` items / `1,000` references) via Windows file association / Explorer drop or Android `content://` `VIEW` / picker, stages one dual-slot local draft with List & Calendar previews and Undo/Redo, and commits create-only records atomically with App Lock commit-handoff guarding and device-local import receipts (SQLite schema 30). Source builds default off. See the [Smart Import user guide](import-protocol/AI-GUIDE.md).
 - **Sync reliability & clean-profile defaults (`wire schema 29`)**: Preserves bidirectional schema-29 / schema-30 Standard and Private Encrypted Sync interoperability (verified live), fixes `SyncApplyRepository` 128-group apply-loop starvation (`recordConflict` key-scoped `recordSig`), hardens `SyncEngine` continuation scheduling and pairing UI progress, and avoids seeding factory defaults into `portable_preferences` on untouched fresh profiles.

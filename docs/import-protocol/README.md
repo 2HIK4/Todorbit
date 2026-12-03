@@ -1,8 +1,8 @@
 # Todorbit import format
 
-These v1 resources accompany the unreleased Smart Import implementation
-checkpoint. Use the copy bundled with the target app or the files from
-that application's release tag once an enabled build is published.
+Use the resources bundled with the enabled app or the files from its
+release tag. Smart Import is available in [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)
+for Windows and Android.
 
 - [Protocol specification and capability matrix](SPECIFICATION.md)
 - [JSON Schema Draft 2020-12](schemas/todorbit-import-v1.schema.json)

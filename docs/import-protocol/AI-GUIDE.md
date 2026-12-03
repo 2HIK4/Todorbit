@@ -1,15 +1,12 @@
-# Generate a .todorbit file with an AI assistant
+# Import a study or project plan into Todorbit
 
-Copy the [ready-to-use instructions](AI-INSTRUCTIONS.txt) and attach the
-[v1 schema](schemas/todorbit-import-v1.schema.json). Give the assistant
-your source material and identify facts that can be shared with that
-service. Ask for the .todorbit file as an attachment or save the returned
-JSON as UTF-8 with that extension. The instructions work in an ordinary
-AI chat. Todorbit does not call the assistant.
+Smart Import is enabled in the published [Beta 31 Experimental packages](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) for Windows and Android. The source build flag defaults off. Todorbit reads the file locally. Use an external AI assistant of your choice and share only material you are comfortable sending to that service.
 
-In an enabled Todorbit build, choose **Smart Import instructions** from
-the Windows Library or Android Workspace actions. Copy the offline
-instructions, schema or minimal example. Use **Open .todorbit file** to
-review the resulting draft. Check relationships, unverified facts and
-any proposed dates before Apply. See the [specification](SPECIFICATION.md)
-for supported fields and [validation](README.md) for local checks.
+1. **Give the assistant your plan.** Paste a syllabus, course outline, study plan or project breakdown. Add the [copyable instructions](AI-INSTRUCTIONS.txt) and the [v1 JSON Schema](schemas/todorbit-import-v1.schema.json). Tell the assistant which dates and times are confirmed and which items should stay unscheduled. The [course](examples/course.todorbit) and [study sessions](examples/study-sessions.todorbit) examples show how to structure this.
+2. **Save the result.** Ask for a `.todorbit` attachment, or save the raw JSON as UTF-8 with a name such as `biology-study-plan.todorbit`. Leave Markdown fences out of the file. Start with the [minimal example](examples/minimal.todorbit) to try the workflow.
+3. **Open the file.** In Windows **Library** or Android **Workspace** actions, choose **Open .todorbit file**. You can also open an associated file from Windows Explorer, or choose Todorbit from an Android file app that offers it. If the Android file app does not offer Todorbit, use the in-app picker.
+4. **Review the draft.** In **List**, check titles, parent and dependency links, checklist items, and any errors or duplicate warnings. In **Calendar**, check fixed events, planned sessions, and overlaps. Make corrections or exclude unwanted items in the preview. Use draft Undo/Redo as needed.
+5. **Confirm Apply.** Resolve blocking errors, check the final review, and confirm **Apply** when the proposed items are ready. Keep a copy of the source file if you want a record of the plan. Apply creates new planner items together. Whole-import Undo is unavailable after Apply.
+6. **Avoid creating a second copy.** Check the planner and the preview's duplicate warnings before applying a file again. Reworded or regenerated plans may still overlap. Exclude those items or close the draft if the plan was already imported. Import receipts are device-local, so review carefully before importing again on another synced device.
+
+V1 supports categories and projects, tasks with one subtask level, checklists, task dependencies, timed events, and planned work sessions for open tasks. Planned days, deadlines, and timed sessions are separate. Use explicit time-zone offsets for timed items. Each file needs at least one task or event and supports up to 250 total items, 1,000 references, and 1 MiB. V1 has no recurrence, all-day events, reminders, attachments, tags, recorded work, or updates to existing items. See the [specification](SPECIFICATION.md) and [examples and validation](README.md) for the full contract.

@@ -2,10 +2,12 @@
 
 Open [GitHub Releases](https://github.com/2HIK4/Todorbit/releases) and choose
 the experimental pre-release you want to install (currently
-[Beta 30 (`v1.0.19-beta.30`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)).
+[Beta 31 (`v1.0.19-beta.31`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)).
 Its **Assets** list includes the available packages and SHA-256 checksums. Back
 up your current profile before upgrading and keep any passphrase you need for
-recovery.
+recovery. Beta 31 prompts before upgrading a schema-29 database to schema 30 and
+saves a *Before upgrade* backup. Restore it in a compatible Beta 30 installation
+if you need to roll back.
 
 | Platform | Choose this download |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Todorbit open-source evidence
 
-Snapshot recorded on **2026-11-27 (UTC+03:00)**. This document summarizes
+Release evidence updated **2026-12-03 (UTC+03:00)**. This document summarizes
 publicly verifiable evidence of Todorbit's engineering maturity and distribution
 without inventing user counts, telemetry, or adoption metrics.
 
@@ -10,21 +10,16 @@ Todorbit is an independently maintained, MIT-licensed cross-platform planner
 for Windows x64 (`Workspace` + native .NET 10 Explorer-hosted
 `TodorbitWidget.exe`) and Android API 26+ (`MobileWorkspace` + `RemoteViews`
 home-screen widgets).
-[Beta 30 (`v1.0.19-beta.30`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)
-ships Windows x64 and Android ARM64/x86-64/universal packages from source
-[`253f4ed`](https://github.com/2HIK4/Todorbit/commit/253f4ed560018bfbb9acc9f1e110c823c77041d1)
-on SQLite schema 29. See [Platform support](PLATFORM_SUPPORT.md) and the full
-[Feature catalogue](FEATURES.md). Optional Google Drive Sync and AES-256-GCM
-cloud backups remain experimental.
-
-The verified automated CI baseline on `253f4ed` includes:
-- [Windows checks (`46066659736`)](https://github.com/2HIK4/Todorbit/actions/runs/46066659736): full Dart analysis & serial Flutter tests, TDAT safety/watchdog/hygiene/registry/docs checks, Windows Release build (`googleDriveEnabled: true`), Microsoft-signed CRT packaging gate, portable ZIP (`1.0.19.53`), native sync writer/background barriers, `TodorbitWidget.exe --self-test`, Inno Setup installer compilation, and SHA-256 checksums.
-- [Android validation (`46066664484`)](https://github.com/2HIK4/Todorbit/actions/runs/46066664484): static analysis, mobile Flutter suites, release verification (`test_prepare_android_release.py`), APK validation, and API 35 KVM emulator run.
-- [Android 16 KiB runtime (`46068388702`)](https://github.com/2HIK4/Todorbit/actions/runs/46068388702): API 36 `PAGE_SIZE=16384` in-place upgrade (`build 52 -> 53`) retaining synthetic planner state across upgrade.
-
-Exact Beta 30 asset digests, portable upgrade verification, and open physical/manual
-acceptance gates are recorded in [Beta 30 candidate receipt](TODORBIT_BETA_30_CANDIDATE.md),
-[Test run ledger](TEST_RUN_LEDGER.md), and [Deferred verification](DEFERRED_VERIFICATION.md).
+[Beta 31 (`v1.0.19-beta.31`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)
+ships Windows x64 packages and Android ARM64/x86-64/universal APKs.
+The tag resolves to [`35e90e4`](https://github.com/2HIK4/Todorbit/commit/35e90e48076bd0f251970ada7e97b3d20749e960).
+The Windows packages were built from compiled-input-equivalent `f1ab0aa`;
+the Android signing run built at the tag commit. The [publication record](TODORBIT_BETA_31_CANDIDATE.md)
+links the [11-asset inventory](TODORBIT_BETA_31_PUBLICATION_ASSETS.json),
+Windows Sandbox acceptance, live Drive Sync evidence, and the
+[signed Android 16 KiB upgrade](https://github.com/2HIK4/Todorbit/actions/runs/46972402613).
+The release uses SQLite schema 30 with Sync wire schema 29. See
+[Platform support](PLATFORM_SUPPORT.md) and the [feature catalogue](FEATURES.md).
 
 ## Public activity (verified via GitHub API on 2026-11-27 / 2026-11-28 UTC+03:00)
 

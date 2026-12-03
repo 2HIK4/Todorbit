@@ -8,11 +8,13 @@
   1. **Elevated Windows WPR GPU & DesktopComposition capture** (`wpr.exe -start GPU -start DesktopComposition`): Deferred to the post-Beta-31 verification milestone. *Justification*: Reused Windows Profile `25`/`100`/`250` UI/raster telemetry (`9a18e68`), unchanged UI rendering since `9a18e68`, and Experimental prerelease scope. *Known limitation*: Native elevated Windows GPU/composition frame attribution on the integrated `1.0.19-beta.31+54` binary remains unmeasured. *Future condition*: Required before any Stable promotion or further Calendar/UI rendering optimization.
   2. **Full physical Android Profile performance & memory capture**: Deferred to the post-Beta-31 verification milestone. *Justification*: Shared Dart domain/UI bounds (`1 MiB` / `250` items), hosted 16 KiB emulator coverage (`13/13`), and Android `--profile` runtime telemetry deferral for Experimental. *Known limitation*: Physical device frame timing and RSS memory envelope during large imports are unmeasured on target hardware. *Future condition*: Required prior to Stable promotion or Smart Import limit/performance tuning.
   3. **Nonessential optimizations, TDAT/refactoring expansion, cosmetic polish & exhaustive unchanged-feature retests**: Deferred until after practical owner use and feedback on Beta 31 (no further Smart Import adapters, browser extensions, advanced scheduling, or MCP integrations in this release).
-- **Mandatory remaining gates before Beta 31 publication**:
-  1. **Windows Sandbox installer & Explorer acceptance (`WinSta0\Default`, needs `>= 4 GiB` free host RAM; host currently `~1.16 GiB` free)**: Run `.buildlog/sandbox-acceptance-2c9f80b4b374445589756a4e2050f428/Todorbit-Acceptance.wsb` (install, launch, `.todorbit` file association, uninstall cleanup) and reduced 4-step `Todorbit-Manual.wsb` (Beta 30 → Beta 31 upgrade, migration/data preservation, Explorer `.todorbit` open, preview + Apply).
-  2. **Protected Android signing & hosted 16 KiB upgrade (`53 -> 54`)**: Owner approves `android-release.yml` (`feature/todorbit-beta27-refinement`, `1.0.19-beta.31+54`, `smart_import=true`, `verify_only=false`, Play AAB off, `notes_path=docs/ANDROID_BETA_31_RELEASE_NOTES.md`), verify signer/checksums/attestation + stage unpublished draft release + run `android-16k-runtime.yml` upgrade verification (`53 -> 54`).
-  3. **Focused physical Android smoke session**: One attached-device session covering Beta 30 → Beta 31 in-place upgrade, existing data preservation, opening/sharing `.todorbit`, review + Apply, restart/recovery, and Drive Sync convergence.
-  4. **Post-publication updates (after Beta 31 goes live)**: Public link & updater discovery checks, `website/` & `README.md` / `FEATURES.md` / `OPEN_SOURCE_EVIDENCE.md` / `RELEASE.md` reconciliation, and non-automated `r/Todorbit` announcement draft.
+  4. **Physical Android smoke**: Before Stable promotion, exercise the in-place
+     upgrade, existing data retention, OEM file open/share/picker, preview and
+     Apply, restart/recovery, and Drive Sync convergence on supported hardware.
+- **Completed publication gates**: Windows Sandbox automated acceptance (8 checks)
+  and essential owner-confirmed manual acceptance, protected Android signing,
+  [signed 16 KiB upgrade](https://github.com/2HIK4/Todorbit/actions/runs/46972402613), and all four live Drive Sync stages.
+  See the [publication record](TODORBIT_BETA_31_CANDIDATE.md).
 
 ## Smart Import hosted continuation and release gates (2026-12-01)
 

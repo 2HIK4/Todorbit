@@ -1,6 +1,8 @@
-# Todorbit v1.0.19-beta.31 (`1.0.19-beta.31+54`) — Release Candidate Notes (Draft)
+# Todorbit v1.0.19-beta.31 (`1.0.19-beta.31+54`) — Experimental Release Notes
 
-Experimental prerelease candidate targeting `feature/todorbit-beta27-refinement`, SQLite schema `30`, Sync protocol `2` (wire schema `29`). Previous published experimental version: [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`53`). `Stable` and `main` remain untouched.
+Experimental prerelease from [`35e90e4`](https://github.com/2HIK4/Todorbit/commit/35e90e48076bd0f251970ada7e97b3d20749e960) on `feature/todorbit-beta27-refinement`, SQLite schema `30`, Sync protocol `2` (wire schema `29`). Previous published experimental version: [`v1.0.19-beta.30`](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) (`53`). `Stable` and `main` remain separate.
+
+See the [Smart Import user guide](import-protocol/AI-GUIDE.md) and the [publication record](TODORBIT_BETA_31_CANDIDATE.md).
 
 ## Summary of Changes
 
@@ -24,4 +26,4 @@ Experimental prerelease candidate targeting `feature/todorbit-beta27-refinement`
 - **Database Upgrade**: Upgrading from Beta 30 (`schema 29`) to Beta 31 (`schema 30`) prompts for approval and writes a verified *Before upgrade* SQLite backup before migrating. Export an independent backup before updating.
 - **No Downgrade Migration**: Do not open a migrated schema-30 database in Beta 30 or earlier binaries; to roll back, restore the *Before upgrade* snapshot in a compatible prior installation.
 - **Mixed-Version Sync**: Schema-30 Beta 31 and schema-29 Beta 30 peers can coexist in Standard and Private Encrypted Sync workspaces (`wire schema 29`), with Smart Import receipts remaining strictly local to the importing device.
-- **Channel & Verification Disclosures**: Windows binaries remain unsigned and may trigger SmartScreen; Android GitHub APKs require the matching production signing certificate (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`). See [DEFERRED_VERIFICATION.md](DEFERRED_VERIFICATION.md) for outstanding physical-device, Windows Sandbox/VM, and elevated WPR acceptance gates prior to publication.
+- **Channel & Verification Disclosures**: Windows binaries remain unsigned and may trigger SmartScreen; Android GitHub APKs carry the production signing certificate (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`) with verified API 36 `16 KiB` signed in-place upgrade from Beta 30 (`53 -> 54`) and Windows Sandbox automated/manual acceptance. Elevated Windows WPR GPU/composition recording, full physical Android Profile perf/memory capture, and physical spare-OEM Android smoke testing are formally deferred past Beta 31 Experimental under owner approval ([DEFERRED_VERIFICATION.md](DEFERRED_VERIFICATION.md)).
