@@ -1,5 +1,10 @@
 # Windows v1.0 release preparation
 
+The current public download is [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)
+for Windows x64 and Android, version `1.0.19-beta.31+54`. See the
+[release verification record](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/TODORBIT_BETA_31_CANDIDATE.md) for
+source and package provenance, signed upgrade evidence, and remaining checks.
+
 ## Public presentation after a release
 
 The current Windows and Android release process and evidence live in the

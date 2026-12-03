@@ -2,10 +2,12 @@
 
 Open [GitHub Releases](https://github.com/2HIK4/Todorbit/releases) and choose
 the experimental pre-release you want to install (currently
-[Beta 30 (`v1.0.19-beta.30`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30)).
+[Beta 31 (`v1.0.19-beta.31`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)).
 Its **Assets** list includes the available packages and SHA-256 checksums. Back
 up your current profile before upgrading and keep any passphrase you need for
-recovery.
+recovery. Beta 31 prompts before upgrading a schema-29 database to schema 30
+and saves a *Before upgrade* backup. Restore that backup in a compatible
+Beta 30 installation if you need to roll back.
 
 | Platform | Choose this download |
 | --- | --- |
@@ -15,7 +17,7 @@ recovery.
 ## Verify the download
 
 Use the checksum for the exact filename you downloaded.
-[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.30/Todorbit-1.0.19-beta.30-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.30/ANDROID-SHA256SUMS.txt). The Android manifest also lists a Play build artifact for which GitHub provides no download.
+[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/ANDROID-SHA256SUMS.txt).
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath '<path-to-downloaded-file>'
@@ -79,7 +81,7 @@ Always export a backup before uninstalling on Android, because uninstalling
 removes app-private storage.
 
 See [Platform support](PLATFORM_SUPPORT.md), [Privacy disclosure](PRIVACY.md),
-and the [recorded Beta 30 platform limits](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/DEFERRED_VERIFICATION.md).
+and the [recorded Beta 31 platform limits](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
 
 ## Troubleshooting
 
