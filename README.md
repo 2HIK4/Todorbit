@@ -4,9 +4,9 @@
 
 Todorbit is a free, open-source planner for Windows and Android. Use it to organize tasks and fixed events, build habits, work toward goals, and see where your time went. A task's planned day, deadline, and recorded work stay separate. The everyday planner works offline without an account.
 
-[Download Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) · [Official website](https://2hik4.github.io/Todorbit/) · [Reddit community](https://www.reddit.com/r/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
+[Download Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) · [Official website](https://2hik4.github.io/Todorbit/) · [Reddit community](https://www.reddit.com/r/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
 
-**Current public download:** Experimental Beta 30. Windows packages are unsigned. Windows 11 is the primary desktop test platform, and Windows 10 testing is limited. Android APKs require Android 8.0 or later on ARM64 or x86-64.
+**Current public download:** Experimental Beta 31. Windows packages are unsigned. Windows 11 is the primary desktop test platform, and Windows 10 testing is limited. Android APKs require Android 8.0 or later on ARM64 or x86-64.
 
 [![Todorbit Today on Windows with a sidebar, planning controls, and a list of fictional tasks](docs/screenshots/todorbit-today-redesign.png)](docs/SCREENSHOTS.md)
 
@@ -16,12 +16,13 @@ Todorbit is a free, open-source planner for Windows and Android. Use it to organ
 
 - **Plan and organize tasks.** Create and complete tasks with statuses and priorities. Duplicate tasks on Android. Organize with categories, nested projects, subtasks, named checklists, dependencies, recurring step plans, and templates. Review Today, Inbox, and Upcoming, sort and filter lists, save views where supported, search tasks and events, and recover items from Archive or Trash.
 - **Schedule work and fixed events.** Keep deadlines, planned days, work sessions, and recurring calendar events separate. On Windows, use the Day, Week, and Month calendar with drag, resize, zoom, and undo where supported. On Android, browse the touch agenda. Preview Smart Reschedule changes before applying them.
+- **Import a study or project plan.** Generate a `.todorbit` file with an external AI assistant and review the proposed tasks, checklists, events, and planned sessions before applying them. [Smart Import guide](docs/import-protocol/AI-GUIDE.md)
 - **Track focus and progress.** Log work manually or with Stopwatch, Countdown, and Pomodoro timers. Use the Windows mini timer, record habit check-ins and streaks, set measurable goals and milestones, and review local reports.
 - **Bring related material and reminders together.** Attach managed files, link resources, accept files into the Android Shared Inbox, and set reminders and alarms. Windows and Android both offer Tasks and Calendar widgets with platform-specific controls.
 - **Make the workspace your own.** Switch themes, customize colors and layout, transfer supported preferences, and manage Windows shortcut presets and spell highlighting. Use the app's supported update channel and review its package checks before upgrading.
 - **Keep control of your data.** Use automatic and manual local backups, reviewed restores, and separate Windows portable profiles. Optional Google Drive backups and Standard or Private Encrypted Sync are available in configured Experimental builds, subject to account and device limits.
 
-The [feature catalogue](docs/FEATURES.md) records platform differences, release status, and source and verification evidence.
+The [feature catalogue](docs/FEATURES.md) documents 53 end-user capabilities across 15 areas, including platform differences, release status, and verification evidence.
 
 ## Install and update
 
@@ -30,7 +31,9 @@ The [feature catalogue](docs/FEATURES.md) records platform differences, release 
 | Windows x64 | Installer or portable ZIP | Extract the entire ZIP. Moving a portable folder selects a separate local profile. |
 | Android 8.0+ | Universal, ARM64, or x86-64 APK | Direct installation from GitHub. In-place updates require the same signing key. |
 
-Choose an asset from [Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30), compare its SHA-256 with the matching release checksum file, and export a verified backup before upgrading. See the [installation guide](docs/INSTALLATION.md) and [platform support matrix](docs/PLATFORM_SUPPORT.md).
+Choose an asset from [Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31), compare its SHA-256 with the matching release checksum file, and export a verified backup before upgrading. See the [installation guide](docs/INSTALLATION.md) and [platform support matrix](docs/PLATFORM_SUPPORT.md).
+
+The published packages enable Smart Import for `.todorbit` v1 files. Review and edit a draft in List or Calendar before applying it. Source builds keep the feature off by default. SQLite upgrades from schema 29 to 30 require consent and create a backup first. Beta 30 and 31 can still exchange supported planner changes over Sync wire schema 29. Restore the pre-upgrade snapshot to return to a schema-29 app.
 
 ## Privacy and recovery
 
@@ -47,7 +50,7 @@ Participate in Todorbit through the channel that fits your topic (see the [Code 
 
 ## Source and contributions
 
-- **Release source:** [Beta 30 tag](https://github.com/2HIK4/Todorbit/tree/v1.0.19-beta.30) at `253f4ed`, app build `1.0.19-beta.30+53`.
+- **Release source:** [Beta 31 tag](https://github.com/2HIK4/Todorbit/tree/v1.0.19-beta.31) at `35e90e4`, app build `1.0.19-beta.31+54`.
 - **App development:** [Experimental branch](https://github.com/2HIK4/Todorbit/tree/feature/todorbit-beta27-refinement). Flutter handles the app, Drift/SQLite handles storage, and native Windows and Android components provide platform integrations.
 - **Public documentation and site:** `main` also carries the older Windows app source. Use the tagged source to reproduce a release or the Experimental branch to contribute to the current app.
 - **Start here:** [Contributing](CONTRIBUTING.md) · [Starter tasks](docs/CONTRIBUTOR_TASKS.md) · [Roadmap](docs/ROADMAP.md) · [Open-source evidence](docs/OPEN_SOURCE_EVIDENCE.md)

@@ -1,15 +1,22 @@
 # Todorbit open-source evidence
 
-Snapshot taken **November 28, 2026**. Todorbit is an independently maintained, MIT-licensed local-first planner for Windows x64 and Android. The [feature catalogue](FEATURES.md), [platform support](PLATFORM_SUPPORT.md), and [contributor guide](../CONTRIBUTING.md) describe the product and where to work on it.
+Release evidence updated **December 3, 2026**. Todorbit is an independently maintained, MIT-licensed local-first planner for Windows x64 and Android. The [feature catalogue](FEATURES.md), [platform support](PLATFORM_SUPPORT.md), and [contributor guide](../CONTRIBUTING.md) describe the product and where to work on it.
 
 ## Source and releases
 
-- [Beta 30](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30) is an Experimental prerelease from [commit `253f4ed`](https://github.com/2HIK4/Todorbit/commit/253f4ed560018bfbb9acc9f1e110c823c77041d1), build 53, SQLite schema 29, and sync protocol 2.
-- The hosted [Windows run](https://github.com/2HIK4/Todorbit/actions/runs/46066659736), [Android run](https://github.com/2HIK4/Todorbit/actions/runs/46066664484), and [Android 16 KiB upgrade run](https://github.com/2HIK4/Todorbit/actions/runs/46068388702) passed for the Beta 30 source. The 16 KiB run exercised a synthetic Beta 29 to Beta 30 state-preserving upgrade. An unrelated Beta 26 job was skipped.
-- The November 28 audit downloaded all 11 attached Beta 30 files and matched their computed SHA-256 digests to GitHub metadata. The two Windows binaries and three Android APKs also matched their platform checksum manifests. All three APKs used the same signing certificate as the Beta 29 ARM64 sample and passed the available APK/ELF 16 KiB static checks. Windows app and setup binaries were unsigned.
-- The [publication receipt](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/TODORBIT_BETA_30_CANDIDATE.md) and [acceptance backlog](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/DEFERRED_VERIFICATION.md) record the tested behavior and remaining physical-device, live Drive, and manual checks.
+- [Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) is a public Experimental prerelease from
+  [commit `35e90e4`](https://github.com/2HIK4/Todorbit/commit/35e90e48076bd0f251970ada7e97b3d20749e960), build 54, SQLite schema 30, and Sync wire schema 29.
+- The [Android signing run](https://github.com/2HIK4/Todorbit/actions/runs/46955728584) produced the production-signed APKs at
+  the tag commit. The Windows binaries were built from compiled-input-equivalent
+  `f1ab0aa` and are unsigned. The [publication record](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/TODORBIT_BETA_31_CANDIDATE.md)
+  identifies all 11 assets, their checksums, and Windows Sandbox evidence.
+- The [signed 16 KiB run](https://github.com/2HIK4/Todorbit/actions/runs/46972402613) used the published Beta 31 APK to upgrade
+  Beta 30 and retain synthetic task data and the selected Calendar mode across
+  restart. The runtime harness commit adds migration consent to the test only.
+  Physical Android smoke and profiling and elevated Windows GPU/composition
+  capture remain [deferred](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
 
-## Public activity
+## Public activity (November 28 snapshot)
 
 | Measure | Observed |
 | --- | --- |
@@ -26,4 +33,4 @@ Counts come from [public release metadata](https://api.github.com/repos/2HIK4/To
 
 ## Engineering and contribution
 
-The tagged [architecture map](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.30/docs/ARCHITECTURE_MAP.md) and [TDAT guide](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.30/docs/DEVELOPER_AUTOMATION_TOOLKIT.md) describe source boundaries, test selection, and disposable fixtures. See the [test ledger](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/TEST_RUN_LEDGER.md) for published receipts. The [contributor tasks](CONTRIBUTOR_TASKS.md) and [roadmap](ROADMAP.md) identify where outside testing and engineering work can help.
+The tagged [architecture map](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.31/docs/ARCHITECTURE_MAP.md) and [TDAT guide](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.31/docs/DEVELOPER_AUTOMATION_TOOLKIT.md) describe source boundaries, test selection, and disposable fixtures. See the [test ledger](https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/TEST_RUN_LEDGER.md) for published receipts. The [contributor tasks](CONTRIBUTOR_TASKS.md) and [roadmap](ROADMAP.md) identify where outside testing and engineering work can help.

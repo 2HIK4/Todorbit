@@ -2,7 +2,7 @@
 
 For current Windows and Android Experimental releases, see the
 [GitHub release notes](https://github.com/2HIK4/Todorbit/releases) and
-[Beta 30 source changelog](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.30/CHANGELOG.md).
+[Beta 31 source changelog](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.31/CHANGELOG.md).
 The entries below describe the earlier application source on this branch.
 
 ## 1.0.18+19

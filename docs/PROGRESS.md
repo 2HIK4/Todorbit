@@ -1,5 +1,13 @@
 # Progress
 
+## Beta 31 public documentation (2026-12-03)
+
+Updated the download page, public catalogue, install and platform guidance,
+and Smart Import walkthrough for [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31).
+The [Experimental publication record](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/TODORBIT_BETA_31_CANDIDATE.md)
+owns release acceptance and provenance. The screenshots and application source
+on the public branch retain their existing provenance.
+
 ## Official Reddit community integration (2026-12-02)
 
 - Integrated `https://www.reddit.com/r/Todorbit/` across public GitHub documentation (`README.md`, `CONTRIBUTING.md`, `docs/README.md`) and the static website (`website/dist/index.html`, `website/dist/privacy.html`, `website/dist/terms.html`, `website/dist/assets/site.css`) on branch `docs/reddit-community-integration` from `origin/main` (`f9ef575`).

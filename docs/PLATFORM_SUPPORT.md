@@ -1,12 +1,13 @@
 # Todorbit platform support
 
-This matrix describes [Experimental Beta 30][release] (build 53, SQLite schema
-29). The [feature catalogue](FEATURES.md) links to the released source and tests
+This matrix describes [Experimental Beta 31][release] (build 54, SQLite schema
+30, Sync wire schema 29). The [feature catalogue](FEATURES.md) links to the released source and tests
 for each capability. See [Install Todorbit](INSTALLATION.md) for packages,
 checksums, and upgrade instructions.
 
 | Capability | Windows x64 | Android 8.0+ (ARM64 or x86-64) |
 | --- | --- | --- |
+| [Smart Import](import-protocol/AI-GUIDE.md) | Enabled in the published installer and portable build. Use Explorer or the in-app picker. | Enabled in the published GitHub APKs. Use a compatible file app or the in-app picker. |
 | Offline planner | Tasks, projects, built-in and custom views, recurrence, templates, habits, goals, focus timers, work logs, and reports. | Shared planner in touch-oriented screens. The task menu can duplicate core fields. |
 | Calendar and Smart Reschedule | Day, Week, and Month calendar views. Day and Week have a time grid with drag, resize, zoom, and undo. Preview and approve rescheduling changes. | Day, Week, and Month selection with a touch agenda and shared Smart Reschedule review. |
 | Keyboard shortcuts | Embedded Hotkeys editor with presets and conflict checks. | Touch-oriented navigation. |
@@ -33,13 +34,12 @@ an enabled build and Google authorization. Standard Sync uses readable JSON.
 Private Encrypted Sync encrypts data on the device and has its own recovery
 credentials. [Privacy](PRIVACY.md) · [Drive Sync][sync] · [Drive backup](GOOGLE_DRIVE_BACKUP.md)
 
-The [Beta 30 verification record][receipt] identifies the exact CI and
-isolated runtime checks, including an Android 16 KiB upgrade. Physical Windows
-multi-monitor and assistive technology coverage, Android launcher and
-multi-file Share Sheet behavior, and live two-client Drive exchange are
-tracked in [deferred verification][backlog].
+The [Beta 31 verification record][receipt] identifies the package provenance,
+Windows Sandbox acceptance, signed Android 16 KiB upgrade, and live mixed-version
+Standard and Private Drive Sync. Physical Android smoke and profiling and
+elevated Windows GPU/composition capture remain in [deferred verification][backlog].
 
-[release]: https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.30
+[release]: https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31
 [sync]: https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/docs/GOOGLE_DRIVE_SYNC.md
-[receipt]: https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/TODORBIT_BETA_30_CANDIDATE.md
-[backlog]: https://github.com/2HIK4/Todorbit/blob/60a6fd6efa724d6541f3e847d1525ecfa78adaf7/docs/DEFERRED_VERIFICATION.md
+[receipt]: https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/TODORBIT_BETA_31_CANDIDATE.md
+[backlog]: https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md
