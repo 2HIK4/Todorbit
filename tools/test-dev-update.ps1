@@ -58,12 +58,48 @@ function Invoke-Control($Window, [string]$Name) {
   $processId = [uint32]$Window.Current.ProcessId
   try {
     $null = Wait-Until {
-      [TodorbitWindowsAccessibility]::InvokeButton($handle, $processId, $Name)
+      $matching = [TodorbitWindowsAccessibility]::Query(
+        $handle, $processId, $Name, 0, '', 'invoke', $false, 1)
+      $matching.MatchCount -eq 1
     } -Seconds 15 -Reason "Could not invoke '$Name'."
   } catch {
     [TodorbitWindowsAccessibility]::Describe($handle, $processId)
     throw
   }
+}
+
+function Expand-LegacySection($Window) {
+  $hwnd = [IntPtr]$Window.Current.NativeWindowHandle
+  $owner = [uint32]$Window.Current.ProcessId
+  $section = [TodorbitWindowsAccessibility]::Query(
+    $hwnd, $owner, 'Ready to install', 0, '', 'inspect', $false, 1)
+  if ($section.MatchCount -ne 1) {
+    throw 'Expected one visible update status.'
+  }
+  $element = $section.Elements[0]
+  $x = [int]($element.X + $element.Width / 2)
+  $y = [int]($element.Y + $element.Height / 2)
+  @'
+import ctypes as C
+from ctypes import wintypes as W
+import sys
+sys.path.insert(0, sys.argv[1])
+from windows_desktop import Desktop, bind
+desktop = Desktop(int(sys.argv[2]), int(sys.argv[3]))
+child = desktop.flutter_child()
+point = W.POINT(int(sys.argv[4]), int(sys.argv[5]))
+convert = bind(desktop.user, "ScreenToClient", W.BOOL, W.HWND, C.POINTER(W.POINT))
+with desktop.physical_pixels():
+    left, top, width, height = desktop.client()
+    if not (left <= point.x < left + width and top <= point.y < top + height):
+        raise RuntimeError("The update status is outside the controlled app.")
+    if not convert(child, C.byref(point)):
+        raise RuntimeError("Unable to locate the Flutter update section.")
+    position = (point.y << 16) | (point.x & 0xffff)
+    if not desktop.message(child, 0x201, 1, position) or not desktop.message(child, 0x202, 0, position):
+        raise RuntimeError("Unable to expand the controlled update section.")
+'@ | python - (Join-Path $PSScriptRoot 'dev/app_automation') $owner $hwnd.ToInt64() $x $y
+  if ($LASTEXITCODE) { throw 'TDAT could not expand the earlier update section.' }
 }
 
 function Save-Capture($Window, [string]$Name) {
@@ -120,7 +156,19 @@ with sqlite3.connect(sys.argv[1]) as db:
   $receipt.packagePath = $readyPackage.FullName
   $installed = [Diagnostics.Stopwatch]::StartNew()
   if ($Mode -eq 'Restart') {
-    $null = Wait-Until { Find-Control $window 'Restart and update' } -Reason 'No ready-to-install action was presented.'
+    try {
+      $null = Wait-Until { Find-Control $window 'Ready to install' } -Seconds 12 -Reason 'No ready-to-install state was presented.'
+      # Early Dev fixtures collapsed the section by default.
+      if (!(Find-Control $window 'Restart and update')) {
+        Expand-LegacySection $window
+      }
+      $null = Wait-Until { Find-Control $window 'Restart and update' } -Seconds 12 -Reason 'No ready-to-install action was presented.'
+    } catch {
+      Save-Capture $window 'observed-update-page'
+      [TodorbitWindowsAccessibility]::Describe(
+        [IntPtr]$window.Current.NativeWindowHandle, [uint32]$window.Current.ProcessId)
+      throw
+    }
     Save-Capture $window 'ready-to-install'
     Invoke-Control $window 'Restart and update'
   } else {

@@ -88,6 +88,7 @@ class _UnavailableState extends State<_Unavailable> {
     if (widget.android && appFlavor == 'play') {
       return SettingsSection(
         title: 'Installed version',
+        initiallyExpanded: true,
         children: [
           const Text(String.fromEnvironment('FLUTTER_BUILD_NAME')),
           Align(
@@ -109,6 +110,7 @@ class _UnavailableState extends State<_Unavailable> {
       future: version,
       builder: (context, snapshot) => SettingsSection(
         title: 'Installed version',
+        initiallyExpanded: true,
         children: [
           Text(
             snapshot.data ??
@@ -171,6 +173,8 @@ class _UpdateDetails extends StatelessWidget {
     };
     return SettingsSection(
       title: status,
+      initiallyExpanded: true,
+      expansionKey: const PageStorageKey<String>('software-update-status'),
       children: [
         Text('Installed version ${updates.device.version}'),
         if (release != null) ...[
@@ -202,7 +206,7 @@ class _UpdateDetails extends StatelessWidget {
           subtitle: Text(
             android
                 ? 'Download updates automatically. Android asks before installing.'
-                : 'Download updates automatically when the connection allows it.',
+                : 'Download automatically and install when you safely close Todorbit.',
           ),
           onChanged: updates.busy || updates.preferences == null
               ? null
