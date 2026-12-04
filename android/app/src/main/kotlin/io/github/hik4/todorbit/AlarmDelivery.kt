@@ -77,7 +77,7 @@ object AlarmDelivery {
             .setData(Uri.Builder().scheme("todorbit-alarm-action").authority("action").appendPath(item.getString("key")).appendQueryParameter("minutes",minutes.toString()).build()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun openItem(context: Context,item: JSONObject): PendingIntent = PendingIntent.getActivity(context,0,
-        Intent(context,MainActivity::class.java).setAction("todorbit-alarm-open").setData(Uri.parse(item.getString("link")))
+        Intent(context,MainActivity::class.java).setAction("todorbit-alarm-open").setData(AndroidSurfaces.appLink(item.getString("link")))
             .putExtra("alarmKey",item.getString("key")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun notification(context: Context,item: JSONObject,silent: Boolean): Notification {

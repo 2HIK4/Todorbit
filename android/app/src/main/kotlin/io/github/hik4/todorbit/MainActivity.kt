@@ -93,7 +93,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        initialLink = intent?.dataString?.takeIf { intent.data?.scheme != "content" }
+        initialLink = AndroidSurfaces.plannerLink(intent?.data)
         smartImport.connect(flutterEngine.dartExecutor.binaryMessenger)
         bridge = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "todorbit/android")
         updater = AndroidUpdater(this)
@@ -227,7 +227,7 @@ class MainActivity : FlutterActivity() {
         if (smartImport.accept(intent)) return
         intent.getStringExtra("alarmKey")?.let{AlarmDelivery.act(this,it,0);intent.removeExtra("alarmKey")}
         setIntent(intent)
-        intent.dataString?.let { initialLink = it; bridge.invokeMethod("openLink", it) }
+        AndroidSurfaces.plannerLink(intent.data)?.let { initialLink = it; bridge.invokeMethod("openLink", it) }
     }
 
     private fun notificationsAllowed(): Boolean = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
@@ -378,6 +378,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun googleAuthorize(result: MethodChannel.Result, interactive: Boolean, force: Boolean, account: String?) {
+        if (BuildConfig.FLAVOR == "dev") {
+            result.error("unavailable", "Drive connections are disabled in Todorbit Dev.", null)
+            return
+        }
         if(googleResult!=null || googleResolutionOpen) {result.error("busy","Google authorization is already open. Close the Google account screen before trying again.",null); return}
         val availability = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
         if (availability != ConnectionResult.SUCCESS) {
