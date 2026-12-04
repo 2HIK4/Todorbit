@@ -1,5 +1,31 @@
 # Progress
 
+## Signed update redesign and Todorbit Dev (2026-12-04)
+
+- Base `b5c5df8` is the verified Beta 31 Experimental source line plus
+  follow-up verification and release documentation. Original checkout and
+  unrelated worktrees remain separate.
+- The isolated `codex/todorbit-update-redesign` branch implements the signed
+  feed, shared lifecycle and notification dots, Windows handoff, Android Dev
+  flavor and local packaging and promotion tools. `5752532` adds the updater
+  and Dev packages. `de01ad7` separates Android Dev links and adds signing
+  approval and OpenSSL verification.
+- The first live Dev 1 run downloaded and staged the signed Dev 2 package.
+  The normal-exit run reached the helper and surfaced a portable directory
+  lock. The corrected launcher starts the helper from the profile cache.
+  TDAT's later native receipts supersede the initial failed acceptance.
+- The first Android Dev build reached Gradle Release signing and failed on a
+  malformed fixture signing properties file. The rebuild uses a dedicated
+  four-property fixture and explicit Dev environment input.
+- Python signing/approval checks passed (3), security hygiene passed,
+  Android package-validator checks passed (23), and the registry passed
+  (253 entries). Measured Dev 2 portable archive is 16,170,932 bytes.
+  Of its 40 files, 38 have identical contents to Dev 1 and represent
+  10,927,727 compressed bytes. This is reusable-content evidence.
+- Public publication, production metadata and website changes remain subject
+  to owner approval. See [Release](RELEASE.md#signed-feed-migration-and-approval)
+  and [Deferred Verification](DEFERRED_VERIFICATION.md).
+
 ## Smart Import Beta 31 publication verification (2026-12-03)
 
 - [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) is public.

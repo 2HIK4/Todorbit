@@ -446,3 +446,16 @@ not established by local YAML/actionlint or Windows test passes.
 Record passed, failed, skipped and unverified checks separately in the
 [Test run ledger](TEST_RUN_LEDGER.md) and [Deferred verification](DEFERRED_VERIFICATION.md).
 No green host check substitutes for appropriate release/platform acceptance.
+
+## Signed update acceptance
+
+The updater Feature groups include `test/signed_update_lifecycle_test.dart`
+for signed authorization, expiry, withdrawal, replay, legacy preferences,
+package tampering, incompatible targets, concurrency and Settings state.
+The existing transfer tests cover interruption and Range resume.
+Run `python -m unittest discover -s tools -p test_update_feed.py` for approval
+binding and OpenSSL verification. Use
+[TDAT update commands](DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow)
+for native portable restart, exit and data retention. Registered Windows,
+Android APK consent, migration, widgets and physical devices need separately
+labeled evidence.

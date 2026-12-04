@@ -868,3 +868,12 @@ See [implementation and evidence](SYNC_START_NEW.md).
   temporary directory, and `release/` holds only the current candidate and its
   notices. The proposed license and public-name clearance remain creator
   decisions; no publication follows from building a candidate.
+
+### Signed public approval and separate Todorbit Dev
+
+Use an expiring Ed25519 manifest to approve releases independently of GitHub
+prerelease flags. Keep Dev keys, app identities and profiles separate and use
+the owner-controlled local feed for acceptance. Keep Inno, portable swap and
+Android's native installer for full-package delivery. A future delta framework
+must independently verify migration and recovery.
+See [Software updates](SOFTWARE_UPDATES.md).

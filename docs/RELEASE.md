@@ -1,5 +1,36 @@
 # Windows v1.0 release preparation
 
+## Signed feed migration and approval
+
+Exercise features on Todorbit Dev in Release mode before building public
+candidates. Run the existing package and provenance gates on the actual
+public candidate with its signing identities and feature configuration.
+
+Pass owner-provisioned `-UpdateFeedUrl` and `-UpdateFeedPublicKey` to
+`tools/build-windows-release.ps1` and the GitHub APK build in
+`tools/build-android.ps1`. The bridge retains the Windows AppId and Android
+production signer and application identity. Choose a higher version and
+Android code than published packages. Preserve the legacy GitHub tag, asset
+names, digests and Android metadata. Beta 31 Pre-release clients can discover
+a bridge published as a prerelease. Old Stable clients require a normal
+semantic version and non-prerelease GitHub classification, or a verified
+manual bridge installation. Both preferences then use the signed feed.
+Review Smart Import enablement policy for bridges that use ordinary tags.
+
+Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
+the intended sequence, source commit, package paths, URLs, version and build.
+The owner reviews the exact candidate, hashes, results and notes. Present the
+same record via `--approval <file>` to sign locally with the offline public
+feed key. Upload reviewed assets first and deploy signed metadata only after
+explicit owner authorization. Publication, public feed changes and website
+changes each require authorization. The signer does not publish assets.
+Verify anonymous discovery after the owner publishes.
+
+Keep the public feed key separate from APK signing and Authenticode keys.
+Provision the HTTPS feed and plan renewal before expiry and recovery after
+key compromise. The independent Dev fixture key is for verification only.
+See [Software updates](SOFTWARE_UPDATES.md) for recovery.
+
 ## Current status
 
 - **[v1.0.19-beta.31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)** is the current public

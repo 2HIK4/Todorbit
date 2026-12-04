@@ -608,3 +608,21 @@ nonlinear accessibility scaling, IME/safe insets, physical pressed/focused input
 TalkBack, locale/RTL and launcher behavior. Verify affected Windows pointer/
 keyboard/agenda appearance before shared UI release acceptance. A complete 24×11
 product audit was never established and is not claimed by this scoped review.
+
+## Signed updater and Dev release acceptance
+
+- Before public promotion, provision the owner HTTPS feed and a separate
+  offline public feed signer. Verify the actual legacy bridge packages with
+  public release identities and approved app configuration. Test old Stable
+  and Pre-release profiles and review the Smart Import normal-tag gate.
+  Repeat actual registered Windows and signed Android in-app approval and
+  recovery on isolated systems before publishing.
+- Verify Windows startup failure after database migration, interrupted
+  installation, active timers, backup/restore contention, Smart Import
+  drafts, and production companion and widget handoff on an exact public
+  candidate. Dev omits the public Windows companion and does not cover it.
+- Android requires physical ARM64 and OEM background/consent tests and the
+  hosted 16 KiB candidate gate. A local emulator contributes separate evidence.
+- The Linux worktree remains independent. Run its packaging and runtime
+  verification after integration. Delta prototypes and controlled comparison
+  runs are later work. The first native measurements are single observations.

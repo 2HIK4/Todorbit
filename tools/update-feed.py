@@ -17,8 +17,8 @@ from urllib.parse import quote, urlsplit
 TARGET_SUFFIXES = {
     "windowsSetup": "win-x64-setup.exe",
     "windowsPortable": "win-x64-portable.zip",
-    "androidArm64": "android-arm64-v8a.apk",
-    "androidX64": "android-x86_64.apk",
+    "androidArm64": "android-arm64.apk",
+    "androidX64": "android-x64.apk",
     "androidUniversal": "android-universal.apk",
 }
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?")

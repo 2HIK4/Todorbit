@@ -1985,3 +1985,28 @@ protects production/startup/keys/docs;052 analyzes the corrected final fixture;
 053 proves native staged-source continuity. Native030 is reused by exact binary
 hash after043. No further full suite, signing/build or real exchange is justified
 by the final documentation-only checkpoint.
+
+## Signed updater Dev Release Windows evidence (2026-12-04)
+
+- Native Windows portable Dev 3 → Dev 4 passed in two isolated profiles.
+  Normal exit updated without relaunch and reported 4.898 s through helper
+  completion. Restart and update relaunched and reported 23.098 s from the
+  test action sequence through the helper receipt, including UI automation.
+  Both reopened the retained SQLite profile with `integrity_check=ok` and
+  the original synthetic task. TDAT captured real Settings and updated-app
+  screenshots. Initial retries exposed a helper working-directory lock and
+  the default collapsed Settings section. The later runs used the corrected
+  launch, and the harness expanded the original Dev 3 panel.
+- Published Beta 31 portable SHA-256 matched the publication record. Beta 31
+  and Dev 4 opened simultaneously with separate process IDs and databases
+  under the same disposable APPDATA. One window/database startup observation
+  was 13.695 s for Beta 31 and 13.971 s for Dev 4 with automatic checks off.
+  Process working sets were 222,552,064 versus 249,061,376 bytes. The three
+  second sample followed sequential startup and may include startup tasks.
+  Dev omits the companion. This is a comparison of two different artifacts,
+  not a controlled updater performance regression test.
+- Dev 4 portable transfer size was 16,170,339 bytes. Dev 1 → Dev 2 ZIP analysis
+  found 38 of 40 files byte-identical, totaling 10,927,727 compressed bytes
+  (67.58% of the complete Dev 2 archive). No reconstructed delta was timed.
+- Signing/approval Python tests passed (3) and Android release validator
+  tests passed (23). Repository security hygiene and registry checks passed.

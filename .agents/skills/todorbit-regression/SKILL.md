@@ -80,3 +80,8 @@ instructions and links. Resume only when requested. Follow the
 - Branch protection rulesets enforce required status checks on protected branches (`main` and `feature/todorbit-beta27-refinement`).
 - Never use administrator bypass (`--admin` or ruleset bypass) for routine PR merges, regular releases, or dependency updates.
 - All required status checks must execute and pass in GitHub Actions before merging. If CI encounters infrastructure outages, merges must remain pending until the platform is operational.
+
+For signed feed edits, run both updater Feature groups and signing tests in
+[Testing](../../../docs/TESTING.md#signed-update-acceptance). Use `dev update
+restart` and `dev update exit` with owner-controlled Dev artifacts. Record
+native receipts separately from host tests and public bridge verification.

@@ -1,5 +1,96 @@
 # Windows software updates
 
+## Signed update workflow under verification
+
+Windows and the GitHub APK use one signed public feed. The feed identifies
+the approved version directly, including approved Experimental releases.
+The Play app opens its store listing. Todorbit Dev has a different feed and
+signing key. The earlier GitHub examples below describe Beta 31 and older
+versions and apply during migration.
+
+The app checks after the first frame, every six hours while running, and on
+resume when a check is due. Transient failures use exponential backoff.
+New profiles enable automatic updates. For existing profiles, the previous
+automatic-check setting carries over. They can opt in to unattended downloads.
+Previous Stable and Pre-release selections have no effect on signed approval.
+Unattended downloads respect metering and retain partial bytes. Android may
+suspend background work and requires user consent to install the verified APK.
+
+An applicable signed release lights a dot in navigation and Settings. The dot
+stays visible until installation, expiry, withdrawal or loss of applicability.
+Windows can install on normal exit once the package is ready and current
+authorization is reachable. Restart and update asks the helper to relaunch.
+A locked profile, active timer, backup or restore defers handoff. The helper
+checks for other processes from the same installation and waits for the public
+native companion to exit.
+
+### Trust and recovery
+
+- An Ed25519 signature covers exact manifest bytes, including the approved
+  identity, target, version, build number, package length and SHA-256 digest.
+  Keep the private key outside source, packages, build logs and the served
+  directory. Only the endpoint and public key are compiled in. Public
+  endpoints require HTTPS. The Dev fixture server binds to numeric loopback.
+- Feed expiry is at most 14 days. Publish a higher sequence to renew or
+  withdraw the current approval. The client retains its highest authenticated
+  sequence across restarts and requires fresh authorization to install.
+  A client only detects replay against sequences it previously observed.
+  A compromised pinned key requires an independently authenticated build
+  with a new key.
+- Android also verifies the APK and installed signing identity. Windows
+  validates the package digest and installed version. Provision approved
+  Authenticode signing for Windows executables and installers separately.
+  The feed signature supplies no SmartScreen reputation. Keep Defender enabled.
+- Keep `last-install-result.txt`, staged files and backups after a failure.
+  For portable apps, preserve the exact extraction path. A failed swap can
+  restore the previous application folder before the newer process starts.
+  After the newer process starts, use a verified compatible version and the
+  existing Before upgrade backup and restore flow when needed.
+- If the machine stops between portable folder moves, keep the original path
+  and the neighboring `.todorbit-rollback-*` folder. Inspect versions and keep
+  the profile untouched before placing a compatible bundle at the same path.
+- Linux package-managed files remain under their package manager. This
+  candidate delivers full packages and leaves runtime theme and template
+  imports on their existing paths.
+
+### Todorbit Dev
+
+Install Dev Setup or extract Dev Portable and open `TodorbitDev.exe`. Windows
+uses a different AppId and `%APPDATA%\TodorbitDev\TodoPilot\`, with an extra
+location suffix for portable copies. Windows Dev omits the public widget and
+background Sync companion. Android Dev installs as
+`io.github.hik4.todorbit.dev` with its own data, jobs and APK signing key.
+Dev Drive backup and Sync are disabled to prevent attaching to a production
+workspace.
+
+For realistic testing, unlock the public app and export a consistent SQLite
+snapshot in Backups. Open Backups in Dev, choose Import SQLite, review the
+preview and confirm the restore. A SQLite export contains task data. Protect
+the exported file and configure Dev App Lock separately. Keep credentials,
+recovery codes and profile directories out of the copy. The existing restore
+pipeline retains a recovery backup and quarantines restored Sync bindings.
+
+Use [TDAT](DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow) to
+deliver later builds. For remote access use an owner-controlled authenticated
+network or tunnel. Local feed signing authenticates packages. Private remote
+hosting and remote access control require owner provisioning.
+
+### Full packages and delta evaluation
+
+Velopack offers MIT-licensed delta packaging for Windows and Linux. Adopting
+it would change package and installation ownership and require a verified
+transition from Inno Setup and the existing portable directory layout. Android
+would still require a verified signed APK and OS consent. This candidate
+keeps full packages and existing native adapters. Measure identical contents
+in consecutive bundles to estimate reuse, and measure actual patch bytes,
+reconstruction and failure recovery before choosing a delta implementation.
+[Velopack packaging](https://docs.velopack.io/packaging/overview)
+[Velopack deltas](https://docs.velopack.io/packaging/deltas)
+[Velopack license](https://github.com/velopack/velopack/blob/develop/LICENSE)
+[Android package installation](https://developer.android.com/reference/android/content/pm/PackageInstaller.SessionParams)
+
+## Historical GitHub updater and earlier evidence
+
 > [Beta 29](TODORBIT_BETA_29_CANDIDATE.md) records the current Experimental
 > prerelease, installed and portable discovery, and upgrade verification limits
 > (superseding [Beta 28](TODORBIT_BETA_28_CANDIDATE.md)).

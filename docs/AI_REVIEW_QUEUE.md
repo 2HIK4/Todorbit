@@ -543,3 +543,12 @@ remain pending; code-review completion is distinct from them.
 ARCH-01 is independently **APPROVED AFTER REPAIRS** and archived in
 [history](AI_REVIEW_HISTORY.md) with its
 [review receipt](ARCH01_CODEX_REVIEW_2026_11_14.md). No pending code-review items remain.
+
+## Signed update redesign
+
+- **Pending independent release engineering and security review.**
+  Review the signed metadata and replay boundary, feed key provisioning,
+  APK identity, Windows handoff and migration/recovery against the exact
+  public bridge candidate. The implementer's native portable evidence is
+  recorded separately. Require the owner approval and release gates before
+  changing production metadata or distributing a public update.

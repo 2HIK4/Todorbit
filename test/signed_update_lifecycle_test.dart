@@ -11,6 +11,14 @@ import 'package:life_manager/data/signed_update_feed.dart';
 import 'package:life_manager/data/software_update_service.dart';
 import 'package:life_manager/features/settings/update_panel.dart';
 
+class _LoopbackHttp extends HttpOverrides {}
+
+Future<void> _withLoopback(Future<void> Function() body) =>
+    HttpOverrides.runWithHttpOverrides(body, _LoopbackHttp());
+
+void _networkTest(String name, Future<void> Function() body) =>
+    test(name, () => _withLoopback(body));
+
 void main() {
   late Directory root;
   late HttpServer server;
@@ -84,6 +92,7 @@ void main() {
     endpoint: origin.resolve('feed.json'),
     track: UpdateTrack.dev,
     publicKey: publicKey,
+    client: HttpOverrides.runWithHttpOverrides(HttpClient.new, _LoopbackHttp()),
     cache: File('${root.path}/feed-cache.json'),
   );
 
@@ -92,7 +101,7 @@ void main() {
       'todorbit-signed-update-test-',
     );
     key = await Ed25519().newKeyPair();
-    publicKey = (await key.extractPublicKey()).bytes;
+    publicKey = (await key.extractPublicKey() as SimplePublicKey).bytes;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     origin = Uri.parse('http://127.0.0.1:${server.port}/');
     downloads = 0;
@@ -117,7 +126,7 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  test(
+  _networkTest(
     'signature authenticates exact bytes and the application identity',
     () async {
       final feed = openFeed();
@@ -146,23 +155,26 @@ void main() {
     },
   );
 
-  test('higher-sequence withdrawal persists and blocks a replay', () async {
-    final feed = openFeed();
-    addTearDown(feed.close);
-    final original = envelope;
-    expect((await feed.refresh()).release, isNotNull);
-    envelope = await sign(sequence: 2);
-    expect((await feed.refresh()).release, isNull);
-    final reopened = openFeed();
-    addTearDown(reopened.close);
-    expect((await reopened.cached())!.release, isNull);
-    envelope = original;
-    await expectLater(reopened.refresh(), throwsFormatException);
-    envelope = await sign(sequence: 2, candidate: release());
-    await expectLater(reopened.refresh(), throwsFormatException);
-  });
+  _networkTest(
+    'higher-sequence withdrawal persists and blocks a replay',
+    () async {
+      final feed = openFeed();
+      addTearDown(feed.close);
+      final original = envelope;
+      expect((await feed.refresh()).release, isNotNull);
+      envelope = await sign(sequence: 2);
+      expect((await feed.refresh()).release, isNull);
+      final reopened = openFeed();
+      addTearDown(reopened.close);
+      expect((await reopened.cached())!.release, isNull);
+      envelope = original;
+      await expectLater(reopened.refresh(), throwsFormatException);
+      envelope = await sign(sequence: 2, candidate: release());
+      await expectLater(reopened.refresh(), throwsFormatException);
+    },
+  );
 
-  test(
+  _networkTest(
     'expired metadata and downgrade or incompatible targets are rejected',
     () async {
       final feed = openFeed();
@@ -202,7 +214,7 @@ void main() {
     },
   );
 
-  test(
+  _networkTest(
     'both historical preferences preserve their background check setting',
     () async {
       final file = File('${root.path}/update-settings.json');
@@ -243,7 +255,7 @@ void main() {
     automaticDownloadAllowed: allowed ?? () async => true,
   );
 
-  test(
+  _networkTest(
     'stages in the background, coalesces commands and installs on a safe exit',
     () async {
       final verification = Completer<void>();
@@ -262,7 +274,7 @@ void main() {
       addTearDown(updates.dispose);
       await updates.start();
       final automatic = updates.check(automatic: true);
-      await verifying.future;
+      await verifying.future.timeout(const Duration(seconds: 10));
       expect(updates.phase, UpdatePhase.verifying);
       await updates.check();
       await updates.install();
@@ -278,7 +290,7 @@ void main() {
     },
   );
 
-  test('withdrawn release cannot be installed after staging', () async {
+  _networkTest('withdrawn release cannot be installed after staging', () async {
     final updates = controller(
       install: (_, _, _, _) async => fail('withdrawn package'),
     );
@@ -292,33 +304,36 @@ void main() {
     expect(updates.phase, UpdatePhase.current);
   });
 
-  test('metering, storage failure, tampering and offline cache', () async {
-    final updates = controller(
-      allowed: () async => false,
-      checkSpace: (_) async =>
-          throw const FileSystemException('Insufficient space'),
-    );
-    addTearDown(updates.dispose);
-    await updates.start();
-    await updates.check(automatic: true);
-    expect(downloads, 0);
-    expect(updates.available, isTrue);
-    await updates.download();
-    expect(updates.phase, UpdatePhase.failed);
-    expect(downloads, 0);
+  _networkTest(
+    'metering, storage failure, tampering and offline cache',
+    () async {
+      final updates = controller(
+        allowed: () async => false,
+        checkSpace: (_) async =>
+            throw const FileSystemException('Insufficient space'),
+      );
+      addTearDown(updates.dispose);
+      await updates.start();
+      await updates.check(automatic: true);
+      expect(downloads, 0);
+      expect(updates.available, isTrue);
+      await updates.download();
+      expect(updates.phase, UpdatePhase.failed);
+      expect(downloads, 0);
 
-    final reopened = controller();
-    addTearDown(reopened.dispose);
-    await reopened.start();
-    expect(reopened.available, isTrue);
-    tamper = true;
-    await reopened.download();
-    expect(reopened.phase, UpdatePhase.failed);
-    expect(reopened.ready, isFalse);
-    offline = true;
-    await reopened.check();
-    expect(reopened.available, isTrue);
-  });
+      final reopened = controller();
+      addTearDown(reopened.dispose);
+      await reopened.start();
+      expect(reopened.available, isTrue);
+      tamper = true;
+      await reopened.download();
+      expect(reopened.phase, UpdatePhase.failed);
+      expect(reopened.ready, isFalse);
+      offline = true;
+      await reopened.check();
+      expect(reopened.available, isTrue);
+    },
+  );
 
   testWidgets('signed availability dots and layout survive visiting the page', (
     tester,

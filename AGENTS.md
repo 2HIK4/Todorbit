@@ -82,3 +82,13 @@ repository and subsystem requirements.
 - [Codex workflow](docs/CODEX_WORKFLOW.md): task execution and handoffs; [Release](docs/RELEASE.md): packaging/publishing; [Updates](docs/SOFTWARE_UPDATES.md): updater protocol/recovery.
 - Consult [Progress](docs/PROGRESS.md) when choosing the next product task or preparing a handoff; add a short checkpoint after meaningful work. Record major choices in [Decisions](docs/DECISIONS.md).
 - Feature-specific references are linked from Architecture. Dated audits, acceptance reports and publication receipts are historical evidence, not proof of the current checkout. No task requires reading the entire docs folder.
+
+## Update and promotion lifecycle
+
+Verify features, build and distribute Todorbit Dev in Release mode, collect
+owner acceptance, fix findings, then verify the exact public candidate
+independently before requesting publication approval.
+Use [TDAT's Dev update workflow](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow)
+and [Release](docs/RELEASE.md#signed-feed-migration-and-approval). Keep Dev
+signing keys, identities, profiles and packages separate from public builds.
+Public release, production feed and website changes need owner authorization.
