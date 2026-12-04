@@ -54,8 +54,17 @@ the package bytes. This uses the existing repository and Pages environment.
    The Windows standalone run produces the Smart Import-enabled Windows
    artifacts. Android's prerequisite Windows run covers the default-off
    configuration. Keep those artifacts distinct. An environment reviewer
-   approves the Android signing job. Run the hosted 16 KiB artifact workflow
-   against the signed x64 candidate and published Beta 31 APK.
+   approves the Android signing job. Verify the signed x64 candidate upgrades
+   the published Beta 31 x64 APK on 16 KiB pages before publication. The
+   runtime workflow fetches the protected signing run's unpublished APK and
+   verifies its hash and source attestation. Use the same Experimental ref
+   and commit for both runs.
+
+   ~~~powershell
+   gh workflow run android-16k-runtime.yml --ref feature/todorbit-beta27-refinement `
+     -f "candidate_run_id=$signingRun" -f "sha256=$candidateX64Sha256" `
+     -f previous_asset_id=824018268 -f previous_sha256=40da1cb3462acd25da45d0eb8a5518323a70d60fe752decae20470594b01baa9
+   ~~~
 3. Individually verify the Windows setup/portable, Android APKs and Play AAB
    against their receipts and the prior published artifacts. Test old
    Pre-release discovery and Stable's supported manual in-place bridge.

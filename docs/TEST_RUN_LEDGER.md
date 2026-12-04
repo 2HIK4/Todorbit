@@ -18,11 +18,17 @@ remain separately required.
 - **FAIL, earlier full host run.** Stopped after six database crash-test
   timeouts while the standalone Dart worker still depended on Flutter.
   Repository-wide formatting separately flagged 43 unchanged files.
-- **PASS, distribution inputs.** Real Beta 31 Setup, portable ZIP, and
-  Android x64 APK matched the
+- **PASS, distribution inputs.** Real Beta 31 Setup, portable ZIP and all
+  three Android APKs matched the
   [Beta 31 publication inventory](TODORBIT_BETA_31_PUBLICATION_ASSETS.json).
   The separate Dev 4 feed signature and all three Dev package digests
   matched over loopback. These receipts cover existing release inputs.
+- **PASS, prepublication retrieval rehearsal.** The 16 KiB workflow
+  command rejected dual inputs, a missing predecessor, a wrong source
+  and a wrong hash. It accepted the actual Beta 31 x64 bytes and live
+  signing-run metadata and attestation with the file transport simulated.
+  The direct local download of the historical Actions archive timed out.
+  The isolated rehearsal did not launch the Android runtime.
 - **PENDING, exact public candidate.** Production signing, Beta 31
   in-place migration, installed and portable Windows acceptance, Android
   consent and 16 KiB upgrade, protected feature and live Drive data checks,

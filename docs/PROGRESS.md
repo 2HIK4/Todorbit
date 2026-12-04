@@ -10,10 +10,12 @@
   (`1.0.19-beta.31+54`) as published and no existing Beta 32 allocation.
   Use `1.0.19-beta.32+55` as the proposed Experimental bridge under the
   existing Smart Import prerelease gate. Recheck the allocation before tagging.
-- Beta 31 Setup, portable, and Android x64 packages were downloaded from
-  GitHub and matched the public SHA-256 digests. They are the migration
-  inputs. Exact Beta 32 packaging and migration remain pending production
-  key provisioning, release-branch integration, and Android signing.
+- All five Beta 31 packages, Windows Setup and Portable plus the three
+  Android APKs, matched the public SHA-256 digests. They are the migration
+  inputs. The 16 KiB gate can retrieve an APK from the exact protected
+  signing run before any release upload. Beta 32 packaging and migration
+  remain pending production key provisioning, release-branch integration,
+  and Android signing.
 - Kept build identity usable by standalone Dart. The new Flutter services
   dependency prevented the SQLite crash worker from reaching its checkpoint.
   The targeted rerun passed all database, migration, and update tests cited

@@ -265,7 +265,6 @@ TDAT MSAA to invoke the real button. Exit mode closes the window, checks that
 the helper did not relaunch, then starts the updated app. Both modes verify
 SQLite integrity and retention of a synthetic task and report timings.
 
-
 ### Drive and Windows companion test coverage
 
 Todorbit Dev keeps standard updates and planner testing separate from live
