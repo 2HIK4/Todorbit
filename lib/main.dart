@@ -8,6 +8,7 @@ import 'features/shared/pointer_cancellation_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -36,7 +37,11 @@ import 'data/privacy_store.dart';
 import 'data/profile_paths.dart';
 import 'data/private_test_environment.dart';
 import 'data/cloud/google_drive_auth.dart';
-import 'data/software_update_service.dart';
+import 'app/update_controller.dart';
+import 'app/update_runtime.dart';
+import 'data/build_identity.dart';
+import 'features/settings/update_panel.dart';
+import 'platform/windows_update_install.dart';
 import 'domain/appearance.dart';
 import 'domain/models.dart';
 import 'features/workspace/workspace.dart';
@@ -57,6 +62,7 @@ Future<void> androidSyncBackgroundMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   var retry = false;
   try {
+    if (BuildIdentity.isDev) return;
     final root = await AndroidPlatform.channel.invokeMethod<String>('dataRoot');
     if (root == null) return;
     ProfilePaths.configureAndroidRoot(root);
@@ -138,6 +144,16 @@ Future<void> _prepareApplication(
   bool migrationApproved = false,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    final nativeDev = await WindowsUpdateInstall.channel.invokeMethod<bool>(
+      'isDevBuild',
+    );
+    if (nativeDev != BuildIdentity.isDev) {
+      throw StateError(
+        'The executable and data bundle have different application identities.',
+      );
+    }
+  }
   if (PrivateTestEnvironment.enabled) {
     PrivateTestEnvironment.validate();
     if (args.contains('--sync-background') ||
@@ -285,9 +301,6 @@ Future<void> _prepareApplication(
     // A status receipt must never block access to a verified database.
   }
   if (Platform.isWindows && !PrivateTestEnvironment.enabled) {
-    unawaited(_checkUpdatesInBackground());
-  }
-  if (Platform.isWindows && !PrivateTestEnvironment.enabled) {
     final companion = NativeWidgetService();
     if (companion.isAvailable && kReleaseMode) {
       try {
@@ -357,7 +370,8 @@ Future<void> _prepareApplication(
   }
   final legacyWidgetMode =
       Platform.isWindows && args.contains('--legacy-flutter-widget');
-  final sync = (Platform.isWindows || Platform.isAndroid)
+  final sync =
+      !BuildIdentity.isDev && (Platform.isWindows || Platform.isAndroid)
       ? createSyncRuntime(controller, privacy)
       : null;
   if (sync != null) {
@@ -371,6 +385,33 @@ Future<void> _prepareApplication(
     }
   }
   var restarting = false;
+  Future<void> checkUpdateExit() async {
+    if (restarting || controller.activeTimer != null || privacy.locked) {
+      throw StateError(
+        'Finish the active session before installing the update.',
+      );
+    }
+    if (backupService.snapshotInProgress ||
+        await backupService.hasScheduledRestore() ||
+        await backupService.restoreAwaitingOpen()) {
+      throw StateError(
+        'Finish the backup or restore before installing the update.',
+      );
+    }
+  }
+
+  Future<void> beforeUpdateExit() async {
+    await backupService.withRestoreFence(() async {
+      await checkUpdateExit();
+      restarting = true;
+      await sync?.shutdown();
+      await privacy.shutdown();
+      final companion = NativeWidgetService();
+      if (companion.isAvailable) await companion.close();
+      await database.close();
+    });
+  }
+
   Future<void> restartAfterRestore() async {
     if (restarting) return;
     restarting = true;
@@ -446,6 +487,8 @@ Future<void> _prepareApplication(
               )
             : LifeManagerApp(
                 databaseFile: databaseFile,
+                checkUpdateExit: checkUpdateExit,
+                beforeUpdateExit: beforeUpdateExit,
                 appearanceFile: appearanceStore.file,
                 openAppearance: args.contains('--appearance'),
                 initialNavigation:
@@ -464,38 +507,6 @@ Future<void> _prepareApplication(
       ),
     ),
   );
-}
-
-Future<void> _checkUpdatesInBackground() async {
-  final service = SoftwareUpdateService();
-  try {
-    final store = UpdatePreferenceStore.forActiveProfile();
-    final preferences = await store.load();
-    if (!preferences.automaticChecks ||
-        (preferences.lastChecked != null &&
-            DateTime.now().toUtc().difference(preferences.lastChecked!) <
-                const Duration(hours: 24))) {
-      return;
-    }
-    final version = await const MethodChannel('life_manager/window_theme')
-        .invokeMethod<String>('getVersion');
-    if (version == null) return;
-    await service.check(
-      currentVersion: version,
-      channel: preferences.channel,
-      portable:
-          ProfilePaths.portableDirectoryIn(
-            ProfilePaths.dataRoot(),
-            Platform.resolvedExecutable,
-          ) !=
-          null,
-    );
-    await store.save(preferences.copyWith(lastChecked: DateTime.now().toUtc()));
-  } catch (error) {
-    debugPrint('Background update check failed: $error');
-  } finally {
-    service.close();
-  }
 }
 
 class _MigrationApprovalApp extends StatefulWidget {
@@ -662,6 +673,8 @@ class LifeManagerApp extends ConsumerStatefulWidget {
     this.initialNavigation,
     this.legacyImportFile,
     this.mobileLayout = false,
+    this.checkUpdateExit,
+    this.beforeUpdateExit,
   });
 
   final File? databaseFile;
@@ -671,6 +684,8 @@ class LifeManagerApp extends ConsumerStatefulWidget {
   final String? initialNavigation;
   final File? legacyImportFile;
   final bool mobileLayout;
+  final Future<void> Function()? checkUpdateExit;
+  final Future<void> Function()? beforeUpdateExit;
 
   @override
   ConsumerState<LifeManagerApp> createState() => _LifeManagerAppState();
@@ -685,6 +700,8 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
   bool _appearanceRefreshPending = false;
   String? _lastCaptionTheme;
   AndroidSurfaceCoordinator? _androidSurfaces;
+  UpdateController? _updates;
+  final _navigator = GlobalKey<NavigatorState>();
   final _smartImportRoutes = RouteObserver<ModalRoute<dynamic>>();
 
   void _syncCaptionTheme(ThemeData theme) {
@@ -720,6 +737,11 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.beforeUpdateExit != null) {
+        unawaited(_startUpdates());
+      }
+    });
     if (Platform.isAndroid) {
       _androidSurfaces = AndroidSurfaceCoordinator(
         ref.read(appControllerProvider),
@@ -757,10 +779,43 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
     }
   }
 
+  Future<void> _startUpdates() async {
+    try {
+      final updates = await openUpdateRuntime(
+        checkWindowsExit: widget.checkUpdateExit!,
+        beforeWindowsExit: widget.beforeUpdateExit!,
+      );
+      if (!mounted) {
+        updates?.dispose();
+        return;
+      }
+      setState(() => _updates = updates);
+      await updates?.start();
+    } catch (error) {
+      debugPrint('Could not initialize software updates: $error');
+    }
+  }
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    final updates = _updates;
+    if (Platform.isWindows &&
+        updates != null &&
+        updates.preferences?.automaticDownloads == true &&
+        updates.canInstallOnExit &&
+        _navigator.currentState?.canPop() == false &&
+        ref.read(appControllerProvider).activeTimer == null &&
+        !ref.read(privacyManagerProvider).locked) {
+      await updates.install(restart: false);
+    }
+    return AppExitResponse.exit;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final privacy = ref.read(privacyManagerProvider);
     if (state == AppLifecycleState.resumed) {
+      _updates?.resume();
       unawaited(privacy.resumed());
       ref.read(syncControllerProvider)?.setForeground(true);
       ref.read(appControllerProvider).refresh();
@@ -776,6 +831,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _updates?.dispose();
     _refreshDebounce?.cancel();
     _backupTimer?.cancel();
     _databaseChanges?.cancel();
@@ -855,13 +911,18 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
                   .disableAnimations
           ? Duration.zero
           : AppMotion.duration,
-      title: 'Todorbit',
+      navigatorKey: _navigator,
+      title: BuildIdentity.name,
       debugShowCheckedModeBanner: false,
       themeMode: mode,
       theme: _theme(Brightness.light, customization.light),
       darkTheme: _theme(Brightness.dark, customization.dark),
       builder: (context, child) {
         _syncCaptionTheme(Theme.of(context));
+        child = UpdateScope(
+          notifier: _updates,
+          child: child ?? const SizedBox.shrink(),
+        );
         final existing = MediaQuery.of(context);
         final systemScale = existing.textScaler.scale(16) / 16;
         final preferenceScale = customization.textScale;
@@ -877,9 +938,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
                       customization.reducedMotion || existing.disableAnimations,
                 ),
                 child: AppMotionTheme(
-                  child: PointerCancellationScope(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
+                  child: PointerCancellationScope(child: child),
                 ),
               ),
             ),
@@ -901,7 +960,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
                           excluding: privacy.locked,
                           child: AbsorbPointer(
                             absorbing: privacy.locked,
-                            child: child ?? const SizedBox.shrink(),
+                            child: child,
                           ),
                         ),
                         if (privacy.locked)
@@ -910,7 +969,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
                           ),
                       ],
                     )
-                  : child ?? const SizedBox.shrink(),
+                  : child,
             ),
           ),
         );

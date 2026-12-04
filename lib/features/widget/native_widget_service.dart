@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../data/app_database.dart';
+import '../../data/build_identity.dart';
 import '../../data/profile_paths.dart';
 import '../../data/private_test_environment.dart';
 import '../../domain/widget_configuration.dart';
@@ -39,6 +40,7 @@ class NativeWidgetService {
   final String? appExecutable;
 
   bool get isAvailable =>
+      !BuildIdentity.isDev &&
       !PrivateTestEnvironment.enabled &&
       Platform.isWindows &&
       File(executablePath).existsSync();
@@ -67,7 +69,7 @@ class NativeWidgetService {
     required WidgetConfiguration configuration,
     bool end = false,
   }) async {
-    if (PrivateTestEnvironment.enabled) return false;
+    if (BuildIdentity.isDev || PrivateTestEnvironment.enabled) return false;
     final directory = ProfilePaths.activeDirectory().path;
     final suffix = sha256
         .convert(utf8.encode(p.normalize(p.absolute(directory)).toLowerCase()))

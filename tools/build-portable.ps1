@@ -36,7 +36,7 @@ $privateData = Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object 
 }
 if ($privateData) { throw 'Release bundle contains private data or secrets.' }
 $obsoleteBinaries = Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object {
-  $_.Name -in @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe')
+  $_.Name -in @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe', 'TodorbitDev.exe')
 }
 if ($obsoleteBinaries) { throw 'Release bundle contains obsolete executable names.' }
 New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
@@ -50,7 +50,7 @@ $appFolder = Join-Path $stage 'Todorbit'
 try {
   New-Item -ItemType Directory -Force -Path $appFolder | Out-Null
   Get-ChildItem -LiteralPath $bundle | Where-Object {
-    $_.Name -notin @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe')
+    $_.Name -notin @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe', 'TodorbitDev.exe')
   } | Copy-Item -Destination $appFolder -Recurse -Force
   Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $appFolder
   Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $appFolder

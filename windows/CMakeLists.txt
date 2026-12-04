@@ -5,6 +5,10 @@ project(life_manager LANGUAGES CXX)
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "Todorbit")
+if("$ENV{TODORBIT_DEV_BUILD}" STREQUAL "1")
+  set(TODORBIT_DEV_BUILD ON)
+  set(BINARY_NAME "TodorbitDev")
+endif()
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -55,7 +59,7 @@ add_subdirectory("runner")
 # Package the Windows-only native widget companion beside the Flutter runner.
 # It is a self-contained single file so debug and packaged builds resolve the
 # same sibling path without relying on a developer machine's .NET install.
-if(NOT "$ENV{TODORBIT_PRIVATE_DRIVE_TEST_BUILD}" STREQUAL "1")
+if(NOT TODORBIT_DEV_BUILD AND NOT "$ENV{TODORBIT_PRIVATE_DRIVE_TEST_BUILD}" STREQUAL "1")
 find_program(DOTNET_EXECUTABLE dotnet REQUIRED)
 set(WIDGET_PROJECT
   "${CMAKE_CURRENT_SOURCE_DIR}/../experiments/widget-shell-probe/widget-shell-probe.csproj")
@@ -95,7 +99,8 @@ set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
    CMAKE_INSTALL_PREFIX STREQUAL "$<TARGET_FILE_DIR:life_manager>" OR
    CMAKE_INSTALL_PREFIX STREQUAL "$<TARGET_FILE_DIR:TodoPilot>" OR
-   CMAKE_INSTALL_PREFIX STREQUAL "$<TARGET_FILE_DIR:Todorbit>")
+   CMAKE_INSTALL_PREFIX STREQUAL "$<TARGET_FILE_DIR:Todorbit>" OR
+   CMAKE_INSTALL_PREFIX STREQUAL "$<TARGET_FILE_DIR:TodorbitDev>")
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 
@@ -105,7 +110,7 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
-if(NOT "$ENV{TODORBIT_PRIVATE_DRIVE_TEST_BUILD}" STREQUAL "1")
+if(NOT TODORBIT_DEV_BUILD AND NOT "$ENV{TODORBIT_PRIVATE_DRIVE_TEST_BUILD}" STREQUAL "1")
   install(FILES "${WIDGET_PUBLISH_DIR}/TodorbitWidget.exe"
     DESTINATION "${CMAKE_INSTALL_PREFIX}" COMPONENT Runtime)
 endif()

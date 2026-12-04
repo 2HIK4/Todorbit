@@ -8,12 +8,21 @@ param(
   [Parameter(Mandatory)][string]$ReadyFile,
   [Parameter(Mandatory)][string]$ExpectedVersion,
   [switch]$ShowErrors,
+  [switch]$Dev,
+  [switch]$NoRestart,
+  [switch]$SignedFeed,
+  [int]$ExpectedBuild = 0,
   [string]$Stage = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $status = Join-Path (Split-Path -Parent $Package) 'last-install-result.txt'
 $rollback = ''
+$replacementStarted = $false
+$exeName = if ($Dev) { 'TodorbitDev' } else { 'Todorbit' }
+$installId = if ($Dev) { '{96D8248D-BD28-46BB-A5E0-A910E0EF36AF}' } else { '{8C3E7B4A-17A4-42D7-8C45-EBB4C79B6941}' }
+$exeFile = "$exeName.exe"
+$mutexName = "Local\$($exeName)UpdateHandoff"
 $handedOff = $false
 $updateMutex = $null
 $ownsUpdateMutex = $false
@@ -38,27 +47,27 @@ try {
       $actualDigest -ine $Digest) {
     throw 'The staged package changed after verification.'
   }
-  if (-not (Test-Path -LiteralPath (Join-Path $targetPath 'Todorbit.exe') -PathType Leaf)) {
+  if (-not (Test-Path -LiteralPath (Join-Path $targetPath $exeFile) -PathType Leaf)) {
     throw 'The current Todorbit installation is missing.'
   }
   if ($Mode -eq 'installed') {
     if ([IO.Path]::GetExtension($packagePath) -ine '.exe') {
       throw 'Installed updates require the verified setup executable.'
     }
-    $registration = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8C3E7B4A-17A4-42D7-8C45-EBB4C79B6941}_is1' -ErrorAction SilentlyContinue
+    $registration = Get-ItemProperty -LiteralPath "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${installId}_is1" -ErrorAction SilentlyContinue
     if (-not $registration -or
         [IO.Path]::GetFullPath($registration.InstallLocation).TrimEnd('\') -ine $targetPath) {
       throw 'This copy is not the registered Todorbit installation. The existing installation was left in place.'
     }
   }
-  $appPath = Join-Path $targetPath 'Todorbit.exe'
-  $updateMutex = [System.Threading.Mutex]::new($false, 'Local\TodorbitUpdateHandoff')
+  $appPath = Join-Path $targetPath $exeFile
+  $updateMutex = [System.Threading.Mutex]::new($false, $mutexName)
   $ownsUpdateMutex = $updateMutex.WaitOne(0)
   if (-not $ownsUpdateMutex) {
     throw 'Another Todorbit update is already running. Wait for it to finish, then retry.'
   }
   for ($attempt = 0; $attempt -lt 20; $attempt++) {
-    $otherApps = @(Get-Process -Name Todorbit -ErrorAction SilentlyContinue | Where-Object {
+    $otherApps = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue | Where-Object {
       try {
         $_.Id -ne $ParentPid -and $_.Path -and
           [IO.Path]::GetFullPath($_.Path) -ieq $appPath
@@ -75,11 +84,21 @@ try {
   # failed PowerShell startup leaves no visible explanation or recovery path.
   Set-Content -LiteralPath $ReadyFile -Value 'Helper ready.'
   $oldProcess = Get-Process -Id $ParentPid -ErrorAction SilentlyContinue
-  if ($oldProcess) {
+  if ($SignedFeed -and $oldProcess) {
+    $exitDeadline = (Get-Date).AddSeconds(90)
+    while (-not $oldProcess.HasExited) {
+      if (Test-Path -LiteralPath "$ReadyFile.cancelled" -PathType Leaf) {
+        Remove-Item -LiteralPath "$ReadyFile.cancelled"
+        throw 'Todorbit deferred the update.'
+      }
+      if ((Get-Date) -ge $exitDeadline) { throw 'Todorbit did not exit before the update deadline.' }
+      Start-Sleep -Milliseconds 100
+    }
+  } elseif ($oldProcess) {
     $oldProcess | Wait-Process -Timeout 90
   }
   for ($attempt = 0; $attempt -lt 20; $attempt++) {
-    $apps = @(Get-Process -Name Todorbit -ErrorAction SilentlyContinue | Where-Object {
+    $apps = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue | Where-Object {
       try { $_.Path -and [IO.Path]::GetFullPath($_.Path) -ieq $appPath } catch { $false }
     })
     if ($apps.Count -eq 0) { break }
@@ -90,6 +109,17 @@ try {
     throw "A Todorbit process started during the update handoff (PID $ids). Close it and retry."
   }
   $handedOff = $true
+  if ($SignedFeed) {
+    $authorizationPath = "$ReadyFile.authorized"
+    if (-not (Test-Path -LiteralPath $authorizationPath -PathType Leaf)) {
+      throw 'The app did not finish closing its local data. No update was installed.'
+    }
+    Remove-Item -LiteralPath $authorizationPath
+    $digestAfterExit = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash
+    if ((Get-Item -LiteralPath $packagePath).Length -ne $Size -or $digestAfterExit -ine $Digest) {
+      throw 'The staged package changed after handoff.'
+    }
+  }
   # The widget is a separate process and can keep files in the bundle locked
   # after its IPC exit command has returned.
   $widgetPath = Join-Path $targetPath 'TodorbitWidget.exe'
@@ -124,7 +154,7 @@ try {
     $parent = [IO.Path]::GetDirectoryName($targetPath)
     if ([IO.Path]::GetDirectoryName($stagePath) -ine $parent -or
         $stagePath -ieq $targetPath -or
-        -not (Test-Path -LiteralPath (Join-Path $stagePath 'Todorbit.exe') -PathType Leaf) -or
+        -not (Test-Path -LiteralPath (Join-Path $stagePath $exeFile) -PathType Leaf) -or
         -not (Test-Path -LiteralPath (Join-Path $stagePath 'PORTABLE-MODE') -PathType Leaf)) {
       throw 'The staged portable folder is invalid.'
     }
@@ -138,19 +168,29 @@ try {
     }
   }
   try {
-    $installedVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $targetPath 'Todorbit.exe')).ProductVersion
+    $installedVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $targetPath $exeFile)).ProductVersion
     if ($installedVersion -ne $ExpectedVersion -and
         -not $installedVersion.StartsWith($ExpectedVersion + '+')) {
       throw "Installed version $installedVersion does not match expected $ExpectedVersion."
     }
-    $started = Start-Process -FilePath (Join-Path $targetPath 'Todorbit.exe') -ArgumentList '--update-restart' -WorkingDirectory $targetPath -PassThru
-    Start-Sleep -Seconds 3
-    $started.Refresh()
-    if ($started.HasExited) {
-      throw "Updated Todorbit exited immediately (code $($started.ExitCode))."
+    if ($SignedFeed) {
+      $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($appPath)
+      $expectedProduct = if ($Dev) { 'Todorbit Dev' } else { 'Todorbit' }
+      if ($info.FilePrivatePart -ne $ExpectedBuild -or $info.ProductName -cne $expectedProduct) {
+        throw 'Installed application identity or build number differs from the approved update.'
+      }
+    }
+    if (-not $NoRestart) {
+      $started = Start-Process -FilePath (Join-Path $targetPath $exeFile) -ArgumentList '--update-restart' -WorkingDirectory $targetPath -PassThru
+      $replacementStarted = $true
+      Start-Sleep -Seconds 3
+      $started.Refresh()
+      if ($started.HasExited) {
+        throw "Updated Todorbit exited immediately (code $($started.ExitCode))."
+      }
     }
   } catch {
-    if ($Mode -eq 'portable' -and $rollback -and
+    if ($Mode -eq 'portable' -and (-not $SignedFeed -or -not $replacementStarted) -and $rollback -and
         (Test-Path -LiteralPath $rollback -PathType Container)) {
       $failed = Join-Path ([IO.Path]::GetDirectoryName($targetPath)) ('.todorbit-failed-' + [guid]::NewGuid().ToString('N'))
       Move-Item -LiteralPath $targetPath -Destination $failed
@@ -158,18 +198,18 @@ try {
     }
     throw
   }
-  Set-Content -LiteralPath $status -Value "Update installed: $installedVersion. Todorbit restart requested."
+  Set-Content -LiteralPath $status -Value "Update installed: $installedVersion."
 } catch {
   $failureMessage = $_.Exception.Message
   Set-Content -LiteralPath $status -Value ('Update failed: ' + $failureMessage)
-  if ($targetPath -and
-      (Test-Path -LiteralPath (Join-Path $targetPath 'Todorbit.exe') -PathType Leaf)) {
+  if (-not $NoRestart -and -not ($SignedFeed -and $replacementStarted) -and $targetPath -and
+      (Test-Path -LiteralPath (Join-Path $targetPath $exeFile) -PathType Leaf)) {
     try {
-      $running = @(Get-Process -Name Todorbit -ErrorAction SilentlyContinue | Where-Object {
-        try { $_.Path -and [IO.Path]::GetFullPath($_.Path) -ieq (Join-Path $targetPath 'Todorbit.exe') } catch { $false }
+      $running = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue | Where-Object {
+        try { $_.Path -and [IO.Path]::GetFullPath($_.Path) -ieq (Join-Path $targetPath $exeFile) } catch { $false }
       })
       if ($running.Count -eq 0) {
-        Start-Process -FilePath (Join-Path $targetPath 'Todorbit.exe') -ArgumentList '--update-restart' -WorkingDirectory $targetPath | Out-Null
+        Start-Process -FilePath (Join-Path $targetPath $exeFile) -ArgumentList '--update-restart' -WorkingDirectory $targetPath | Out-Null
       }
     } catch {}
   }

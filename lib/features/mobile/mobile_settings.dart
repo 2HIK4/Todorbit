@@ -16,7 +16,7 @@ import '../../domain/models.dart';
 import '../../platform/android/android_platform.dart';
 import '../settings/backups_cloud_page.dart';
 import '../settings/sync_settings_page.dart';
-import '../settings/android_software_updates_page.dart';
+import '../settings/update_panel.dart';
 import '../settings/privacy_dialog.dart';
 import '../settings/task_view_settings_dialog.dart';
 import '../settings/theme_dialog.dart';
@@ -448,15 +448,17 @@ class _MobileSettingsState extends ConsumerState<MobileSettings>
                       ),
                     ),
                     ListTile(
-                      leading: const Icon(Icons.system_update_outlined),
+                      leading: const UpdateDot(
+                        child: Icon(Icons.system_update_outlined),
+                      ),
                       title: const Text('Software Updates'),
                       subtitle: const Text(
-                        'Check Android releases, download and install updates.',
+                        'Manage downloads and installation.',
                       ),
                       onTap: () => Navigator.push<void>(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const AndroidSoftwareUpdatesPage(),
+                          builder: (_) => const UpdatePanel(android: true),
                         ),
                       ),
                     ),

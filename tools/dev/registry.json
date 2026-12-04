@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-02T18:03:07.2176386+03:00",
-    "TotalTests":  251,
+    "GeneratedAt":  "2026-12-04T19:08:37.3020081+03:00",
+    "TotalTests":  252,
     "Metrics":  {
-                    "TotalExecutableSuites":  247,
+                    "TotalExecutableSuites":  248,
                     "DeveloperTools":  4,
-                    "DartUnitAndWidgetSuites":  221,
+                    "DartUnitAndWidgetSuites":  222,
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  23,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1418
+                    "EstimatedIndividualTestCases":  1426
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -2700,6 +2700,27 @@
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: shared_inbox_task_integration_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:signed_update_lifecycle_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/signed_update_lifecycle_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/signed_update_lifecycle_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "android-updates",
+                                       "windows-updates"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: signed_update_lifecycle_test",
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "pub_get"

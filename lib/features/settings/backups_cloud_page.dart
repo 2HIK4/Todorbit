@@ -1,3 +1,4 @@
+import '../../data/build_identity.dart';
 import '../shared/scroll_edge_fade.dart';
 import '../shared/app_motion.dart';
 
@@ -57,7 +58,7 @@ class _BackupsCloudPageState extends ConsumerState<BackupsCloudPage> {
   void initState() {
     super.initState();
     final local = ref.read(appControllerProvider).backupService;
-    if (local == null) return;
+    if (local == null || BuildIdentity.isDev) return;
     final suppliedAuth = widget.auth ?? ref.read(syncControllerProvider)?.auth;
     sharedAuth = widget.auth == null && suppliedAuth != null;
     client = suppliedAuth == null ? http.Client() : null;

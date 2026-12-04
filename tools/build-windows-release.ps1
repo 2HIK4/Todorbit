@@ -1,4 +1,6 @@
 param(
+  [string]$UpdateFeedUrl = '',
+  [string]$UpdateFeedPublicKey = '',
   [string]$GoogleDriveConfigPath = '',
   [switch]$PrivateDriveTest,
   [switch]$SmartImport,
@@ -6,6 +8,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$hasUpdateFeed = [bool]($UpdateFeedUrl -or $UpdateFeedPublicKey)
+if ($hasUpdateFeed) {
+  $uri = [Uri]$UpdateFeedUrl
+  if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Fragment -or
+      [Convert]::FromBase64String($UpdateFeedPublicKey).Length -ne 32) {
+    throw 'A public feed requires HTTPS and a Base64 Ed25519 public key.'
+  }
+}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
   throw 'Smart Import opt-in is restricted to prerelease builds.'
@@ -24,6 +34,9 @@ Push-Location $repo
 try {
   $buildArguments = @('build','windows','--release','--no-pub',"--dart-define-from-file=$configPath")
   if ($PrivateDriveTest) { $buildArguments += '--dart-define=TODORBIT_PRIVATE_DRIVE_TEST=true' }
+  if ($hasUpdateFeed) {
+    $buildArguments += @("--dart-define=TODORBIT_UPDATE_FEED=$UpdateFeedUrl", "--dart-define=TODORBIT_UPDATE_PUBLIC_KEY=$UpdateFeedPublicKey")
+  }
   if ($SmartImport) { $buildArguments += '--dart-define=TODORBIT_SMART_IMPORT_ENABLED=true' }
   Invoke-TodorbitNative -Command flutter -ArgumentList $buildArguments -FailureMessage 'Flutter Release build failed'
   $bundle = Join-Path $repo 'build\windows\x64\runner\Release'

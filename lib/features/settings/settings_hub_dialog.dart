@@ -22,7 +22,7 @@ import 'privacy_dialog.dart';
 import 'task_view_settings_dialog.dart';
 import 'theme_dialog.dart';
 import 'sidebar_order_dialog.dart';
-import 'software_updates_page.dart';
+import 'update_panel.dart';
 import 'widget_settings_page.dart';
 import '../../domain/widget_configuration.dart';
 
@@ -49,12 +49,14 @@ class SettingsHubDialog extends ConsumerStatefulWidget {
     required this.nativeWidget,
     required this.showDataProfile,
     this.openBackups = false,
+    this.openUpdates = false,
     this.editWidget,
     this.widgetController,
   });
   final NativeWidgetService nativeWidget;
   final VoidCallback showDataProfile;
   final bool openBackups;
+  final bool openUpdates;
   final DesktopWidgetKind? editWidget;
   final WidgetSettingsController? widgetController;
 
@@ -68,6 +70,7 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
   void initState() {
     super.initState();
     if (widget.openBackups) page = _SettingsPage.backups;
+    if (widget.openUpdates) page = _SettingsPage.updates;
     if (widget.editWidget != null) page = _SettingsPage.widget;
     widget.widgetController?.addListener(_widgetRequest);
   }
@@ -155,7 +158,9 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
                               for (final item in _SettingsPage.values)
                                 DropdownMenuItem(
                                   value: item,
-                                  child: Text(item.title),
+                                  child: item == _SettingsPage.updates
+                                      ? UpdateDot(child: Text(item.title))
+                                      : Text(item.title),
                                 ),
                             ],
                             onChanged: (value) {
@@ -185,7 +190,11 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
                                       AppRadius.control,
                                     ),
                                   ),
-                                  leading: Icon(item.icon, size: 20),
+                                  leading: item == _SettingsPage.updates
+                                      ? UpdateDot(
+                                          child: Icon(item.icon, size: 20),
+                                        )
+                                      : Icon(item.icon, size: 20),
                                   title: Text(item.title),
                                   onTap: () => setState(() => page = item),
                                 ),
@@ -353,9 +362,7 @@ class _SettingsHubDialogState extends ConsumerState<SettingsHubDialog> {
               ),
           ],
         ),
-        _SettingsPage.updates => SoftwareUpdatesPage(
-          nativeWidget: widget.nativeWidget,
-        ),
+        _SettingsPage.updates => const UpdatePanel(),
         _SettingsPage.backups => const BackupsCloudPage(),
         _SettingsPage.sync => const SyncSettingsPage(),
       },

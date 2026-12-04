@@ -19,16 +19,19 @@ Future<void> startUpdateHelper({
   if (await resultFile.exists()) await resultFile.delete();
   // On the tested Windows setup, Dart's detached mode returned a PID without
   // executing PowerShell. A normal child remained alive after its parent exit.
+  // Use the profile cache as cwd so inherited directory handles cannot prevent
+  // renaming a portable installation.
   final process = await Process.start('powershell.exe', [
     '-NoProfile',
+    '-NonInteractive',
     '-WindowStyle',
     'Hidden',
     '-ExecutionPolicy',
-    'Bypass',
+    'RemoteSigned',
     '-File',
     script.path,
     ...arguments,
-  ]);
+  ], workingDirectory: script.parent.path);
   final stderr = StringBuffer();
   process.stdout.drain<void>();
   process.stderr.transform(utf8.decoder).listen(stderr.write);

@@ -1,4 +1,6 @@
 param(
+  [string]$UpdateFeedUrl = '',
+  [string]$UpdateFeedPublicKey = '',
   [ValidateSet('Debug','Profile','Release')][string]$Mode = 'Debug',
   [string]$JavaHome = $env:JAVA_HOME,
   [string]$AndroidSdk = $env:ANDROID_HOME,
@@ -13,6 +15,14 @@ param(
   [int]$BuildNumber = 0
 )
 $ErrorActionPreference = 'Stop'
+$hasUpdateFeed = [bool]($UpdateFeedUrl -or $UpdateFeedPublicKey)
+if ($hasUpdateFeed) {
+  $uri = [Uri]$UpdateFeedUrl
+  if (-not $uri.IsAbsoluteUri -or $uri.Scheme -ne 'https' -or $uri.UserInfo -or $uri.Fragment -or
+      [Convert]::FromBase64String($UpdateFeedPublicKey).Length -ne 32) {
+    throw 'A public feed requires HTTPS and a Base64 Ed25519 public key.'
+  }
+}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'dev/native-command.ps1')
 if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
@@ -44,6 +54,9 @@ try {
   if ($Bundle -and $SplitPerAbi) { throw 'SplitPerAbi applies only to APK builds.' }
   $arguments = @('build',$kind,"--$($Mode.ToLowerInvariant())")
   if ($NoPub) { $arguments += '--no-pub' }
+  if ($hasUpdateFeed) {
+    $arguments += @("--dart-define=TODORBIT_UPDATE_FEED=$UpdateFeedUrl", "--dart-define=TODORBIT_UPDATE_PUBLIC_KEY=$UpdateFeedPublicKey")
+  }
   if ($SmartImport) { $arguments += '--dart-define=TODORBIT_SMART_IMPORT_ENABLED=true' }
   $arguments += @('--flavor', $Distribution)
   $arguments += @('--target-platform','android-arm64,android-x64')

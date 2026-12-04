@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Todorbit Dev</string>
+    <string name="tasks_widget">Todorbit Dev Tasks</string>
+    <string name="calendar_widget">Todorbit Dev Calendar</string>
+</resources>
