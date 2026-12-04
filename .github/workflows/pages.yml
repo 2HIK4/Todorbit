@@ -49,17 +49,9 @@ jobs:
         env:
           PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
         run: |
-          feed=website/dist/updates/feed.json
-          if [ -f "$feed" ]; then
-            test -n "$PUBLIC_UPDATE_KEY"
-            python3 tools/update-feed.py verify-public --feed "$feed" --public-key "$PUBLIC_UPDATE_KEY"
-          elif [ -n "$PUBLIC_UPDATE_KEY" ]; then
-            status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://2hik4.github.io/Todorbit/updates/feed.json)"
-            test "$status" = 404
-          elif [[ -n "$PUBLIC_UPDATE_KEY" ]]; then
-            echo "The public update key is configured. Keep the signed feed in every Pages deployment." >&2
-            exit 1
-          fi
+          test -n "$PUBLIC_UPDATE_KEY"
+          python3 tools/update-feed.py verify-public \
+            --feed website/dist/updates/feed.json --public-key "$PUBLIC_UPDATE_KEY"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

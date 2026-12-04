@@ -66,6 +66,8 @@ the package bytes. This uses the existing repository and Pages environment.
    the signed public envelope to `website/dist/updates/feed.json` in the
    approved Pages change on `main`. Include the Pages verifier and signing
    utility from this candidate when first wiring the old documentation branch.
+   Bring in the guard and signed envelope together. Every deployment from
+   that point requires the public key and feed file.
    The deployment checks the signature and expiry against the pinned public
    key, prevents sequence regression, and confirms the public tag and every
    package digest already exist. Follow the separate approved Pages dispatch
