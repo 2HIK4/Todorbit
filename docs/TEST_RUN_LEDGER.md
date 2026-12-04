@@ -8,6 +8,26 @@ reopening the app. This is owner acceptance of the Dev experience. Public
 migration, production signing, and platform-specific release evidence
 remain separately required.
 
+## Beta 32 bridge source verification (2026-12-04)
+
+- **PASS, focused host verification.** TDAT receipt
+  `.buildlog/verify/20261204-232509-4571/result.json` records formatter,
+  analysis, 56 Flutter cases (including all 23 database initialization
+  cases), five feed tool cases, and the diff check. The six recovery cases
+  that timed out before the standalone Dart build identity fix now pass.
+- **FAIL, earlier full host run.** Stopped after six database crash-test
+  timeouts while the standalone Dart worker still depended on Flutter.
+  Repository-wide formatting separately flagged 43 unchanged files.
+- **PASS, distribution inputs.** Real Beta 31 Setup, portable ZIP, and
+  Android x64 APK matched the
+  [Beta 31 publication inventory](TODORBIT_BETA_31_PUBLICATION_ASSETS.json).
+  The separate Dev 4 feed signature and all three Dev package digests
+  matched over loopback. These receipts cover existing release inputs.
+- **PENDING, exact public candidate.** Production signing, Beta 31
+  in-place migration, installed and portable Windows acceptance, Android
+  consent and 16 KiB upgrade, protected feature and live Drive data checks,
+  production timings, and screenshots remain candidate requirements.
+
 ## Beta 31 Experimental publication and public updater (2026-12-03)
 
 - **PASS, public asset verification.** Release `466867053`, tag `v1.0.19-beta.31`

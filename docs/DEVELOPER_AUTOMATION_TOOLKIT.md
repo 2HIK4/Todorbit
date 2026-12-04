@@ -265,6 +265,20 @@ TDAT MSAA to invoke the real button. Exit mode closes the window, checks that
 the helper did not relaunch, then starts the updated app. Both modes verify
 SQLite integrity and retention of a synthetic task and report timings.
 
+
+### Drive and Windows companion test coverage
+
+Todorbit Dev keeps standard updates and planner testing separate from live
+Drive. Its Windows companion is omitted. Reuse the
+[Private Drive acceptance workflow](GOOGLE_DRIVE_RELEASE_READINESS.md) with
+dedicated test accounts, disposable profiles and purpose-built acceptance
+binaries for cloud behavior. Use the regular Windows Release bundle in
+[Windows clean acceptance](WINDOWS_CLEAN_ACCEPTANCE.md) for native widgets,
+the companion, and installed-release update checks. Record those receipts
+with the Dev acceptance so each test names the identity and services it
+actually reached. Keep a production snapshot copy local and never attach its
+Sync workspace or recovery credentials to these tests.
+
 ### Dev acceptance checklist
 
 - Install Dev Setup or extract its portable copy beside the corresponding

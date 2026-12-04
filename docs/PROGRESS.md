@@ -10,6 +10,14 @@
   (`1.0.19-beta.31+54`) as published and no existing Beta 32 allocation.
   Use `1.0.19-beta.32+55` as the proposed Experimental bridge under the
   existing Smart Import prerelease gate. Recheck the allocation before tagging.
+- Beta 31 Setup, portable, and Android x64 packages were downloaded from
+  GitHub and matched the public SHA-256 digests. They are the migration
+  inputs. Exact Beta 32 packaging and migration remain pending production
+  key provisioning, release-branch integration, and Android signing.
+- Kept build identity usable by standalone Dart. The new Flutter services
+  dependency prevented the SQLite crash worker from reaching its checkpoint.
+  The targeted rerun passed all database, migration, and update tests cited
+  in the [test ledger](TEST_RUN_LEDGER.md).
 
 ## Signed update redesign and Todorbit Dev (2026-12-04)
 

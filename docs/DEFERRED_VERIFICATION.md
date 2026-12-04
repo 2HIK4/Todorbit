@@ -623,6 +623,10 @@ product audit was never established and is not claimed by this scoped review.
   candidate. Dev omits the public Windows companion and does not cover it.
 - Android requires physical ARM64 and OEM background/consent tests and the
   hosted 16 KiB candidate gate. A local emulator contributes separate evidence.
-- The Linux worktree remains independent. Run its packaging and runtime
-  verification after integration. Delta prototypes and controlled comparison
-  runs are later work. The first native measurements are single observations.
+- The Linux worktree remains independent. A read-only merge rehearsal with
+  Linux preview checkpoint `a3adca3` found overlap in `lib/main.dart`,
+  `task_editor.dart`, TDAT metadata and documentation. Reconcile those
+  changes on the Linux integration line and run Linux packaging and runtime
+  verification before promoting that preview. No Linux release changes are
+  part of Beta 32. Delta prototypes and controlled comparisons are later work.
+  The first native performance measurements are single observations.
