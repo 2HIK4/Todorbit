@@ -3,6 +3,10 @@ name: Windows checks
 on:
   workflow_call:
     inputs:
+      signed_public_feed:
+        description: Require the production signed update feed configuration
+        type: boolean
+        default: false
       smart_import:
         description: Enable Smart Import for Experimental prerelease packaging
         required: false
@@ -13,6 +17,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      signed_public_feed:
+        description: Require the production signed update feed configuration
+        type: boolean
+        default: false
       smart_import:
         description: Enable Smart Import for Experimental prerelease packaging
         required: false
@@ -118,12 +126,22 @@ jobs:
         shell: pwsh
         env:
           SMART_IMPORT: ${{ inputs.smart_import }}
+          SIGNED_PUBLIC_FEED: ${{ inputs.signed_public_feed }}
+          PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
         run: |
           $enable = $env:SMART_IMPORT -eq 'true'
           if ($enable -and $env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement') {
             throw 'Smart Import opt-in is restricted to the Experimental branch.'
           }
-          ./tools/build-windows-release.ps1 -SmartImport:$enable
+          $signedFeed = @{}
+          if ($env:SIGNED_PUBLIC_FEED -eq 'true') {
+            if ($env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement' -or !$env:PUBLIC_UPDATE_KEY) {
+              throw 'Production update candidates require the protected Experimental ref and TODORBIT_PUBLIC_UPDATE_KEY.'
+            }
+            $signedFeed.UpdateFeedUrl = 'https://2hik4.github.io/Todorbit/updates/feed.json'
+            $signedFeed.UpdateFeedPublicKey = $env:PUBLIC_UPDATE_KEY
+          }
+          ./tools/build-windows-release.ps1 -SmartImport:$enable @signedFeed
       - name: Verify C++ runtime packaging gates
         shell: pwsh
         run: ./tools/test-windows-crt.ps1

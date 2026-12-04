@@ -10,9 +10,9 @@
     <AssemblyName>TodorbitWidget</AssemblyName>
     <RootNamespace>LifeManager.Widget</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.19-beta.31</Version>
-    <FileVersion>1.0.19.54</FileVersion>
-    <InformationalVersion>1.0.19-beta.31+54</InformationalVersion>
+    <Version>1.0.19-beta.32</Version>
+    <FileVersion>1.0.19.55</FileVersion>
+    <InformationalVersion>1.0.19-beta.32+55</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Todorbit Widget</Product>
     <ApplicationIcon>../../windows/runner/resources/app_icon.ico</ApplicationIcon>

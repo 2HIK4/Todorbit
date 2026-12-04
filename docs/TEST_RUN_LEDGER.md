@@ -1,5 +1,13 @@
 # Persistent test run ledger
 
+## Owner manual acceptance of Todorbit Dev (2026-12-04)
+
+**PASS, owner-reported Dev acceptance.** The owner installed Dev 3 and
+confirmed that the automatic update produced Dev 4 after closing and
+reopening the app. This is owner acceptance of the Dev experience. Public
+migration, production signing, and platform-specific release evidence
+remain separately required.
+
 ## Beta 31 Experimental publication and public updater (2026-12-03)
 
 - **PASS, public asset verification.** Release `466867053`, tag `v1.0.19-beta.31`

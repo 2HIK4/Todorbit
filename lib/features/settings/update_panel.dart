@@ -195,10 +195,15 @@ class _UpdateDetails extends StatelessWidget {
           ),
         ],
         if (updates.message != null)
-          Text(
-            'The update could not finish. Retry when you’re ready.',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          Text(switch (updates.message) {
+            'Bad state: Finish editing before installing the update.' =>
+              'Finish editing, then retry the update.',
+            'Bad state: Finish the active session before installing the update.' =>
+              'Finish the active session, then retry the update.',
+            'Bad state: Finish the backup or restore before installing the update.' =>
+              'Wait for the backup or restore to finish, then retry.',
+            _ => 'The update could not finish. Retry when you’re ready.',
+          }, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: updates.preferences?.automaticDownloads == true,

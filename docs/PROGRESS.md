@@ -1,5 +1,16 @@
 # Progress
 
+## Unified update public release preparation (2026-12-04)
+
+- Owner manually accepted the Dev 3 → Dev 4 automatic update after closing
+  and reopening Todorbit Dev. This adds owner acceptance for the Dev
+  distribution. The existing host, Windows and Android Dev receipts remain
+  recorded, and public migration and production-specific gates are separate.
+- GitHub releases, tags, open PRs and local worktrees showed Beta 31
+  (`1.0.19-beta.31+54`) as published and no existing Beta 32 allocation.
+  Use `1.0.19-beta.32+55` as the proposed Experimental bridge under the
+  existing Smart Import prerelease gate. Recheck the allocation before tagging.
+
 ## Signed update redesign and Todorbit Dev (2026-12-04)
 
 - Base `b5c5df8` is the verified Beta 31 Experimental source line plus

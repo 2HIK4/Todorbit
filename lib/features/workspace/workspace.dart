@@ -84,12 +84,14 @@ class Workspace extends ConsumerStatefulWidget {
     this.initialNavigation,
     this.editWidget,
     this.legacyImportFile,
+    this.editorNavigation,
   });
 
   final bool openAppearance;
   final String? initialNavigation;
   final DesktopWidgetKind? editWidget;
   final File? legacyImportFile;
+  final TaskEditorController? editorNavigation;
 
   @override
   ConsumerState<Workspace> createState() => _WorkspaceState();
@@ -294,7 +296,8 @@ class _WorkspaceState extends ConsumerState<Workspace> {
   bool changingEditor = false;
   int editorRevision = 0;
   double? _resizedPanelWidth;
-  final editorNavigation = TaskEditorController();
+  late final editorNavigation =
+      widget.editorNavigation ?? TaskEditorController();
   String? _focusWorkspaceTaskId;
   bool _viewingTaskDetails = false;
   bool _viewingEventDetails = false;

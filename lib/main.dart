@@ -3,6 +3,7 @@ import 'platform/smart_import_files.dart';
 import 'data/alarm_device_store.dart';
 import 'features/shared/app_restart_scope.dart';
 import 'features/shared/app_motion.dart';
+import 'features/shared/unsaved_editor_guard.dart';
 import 'features/shared/pointer_cancellation_scope.dart';
 
 import 'dart:async';
@@ -385,11 +386,15 @@ Future<void> _prepareApplication(
     }
   }
   var restarting = false;
+  final editorNavigation = EditorNavigationController();
   Future<void> checkUpdateExit() async {
     if (restarting || controller.activeTimer != null || privacy.locked) {
       throw StateError(
         'Finish the active session before installing the update.',
       );
+    }
+    if (editorNavigation.isAttached) {
+      throw StateError('Finish editing before installing the update.');
     }
     if (backupService.snapshotInProgress ||
         await backupService.hasScheduledRestore() ||
@@ -487,6 +492,7 @@ Future<void> _prepareApplication(
               )
             : LifeManagerApp(
                 databaseFile: databaseFile,
+                editorNavigation: editorNavigation,
                 checkUpdateExit: checkUpdateExit,
                 beforeUpdateExit: beforeUpdateExit,
                 appearanceFile: appearanceStore.file,
@@ -673,6 +679,7 @@ class LifeManagerApp extends ConsumerStatefulWidget {
     this.initialNavigation,
     this.legacyImportFile,
     this.mobileLayout = false,
+    this.editorNavigation,
     this.checkUpdateExit,
     this.beforeUpdateExit,
   });
@@ -684,6 +691,7 @@ class LifeManagerApp extends ConsumerStatefulWidget {
   final String? initialNavigation;
   final File? legacyImportFile;
   final bool mobileLayout;
+  final EditorNavigationController? editorNavigation;
   final Future<void> Function()? checkUpdateExit;
   final Future<void> Function()? beforeUpdateExit;
 
@@ -806,7 +814,14 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
         _navigator.currentState?.canPop() == false &&
         ref.read(appControllerProvider).activeTimer == null &&
         !ref.read(privacyManagerProvider).locked) {
-      await updates.install(restart: false);
+      final editor = widget.editorNavigation;
+      if (editor?.isAttached == true) {
+        // Let the existing editor decide whether Windows may close. A close
+        // with an attached editor defers installation to a later opportunity.
+        if (!await editor!.confirmLeave()) return AppExitResponse.cancel;
+      } else {
+        await updates.install(restart: false);
+      }
     }
     return AppExitResponse.exit;
   }
@@ -870,6 +885,7 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
                       editWidget: widget.editWidget,
                       initialNavigation: widget.initialNavigation,
                       legacyImportFile: widget.legacyImportFile,
+                      editorNavigation: widget.editorNavigation,
                     ),
             ),
           );

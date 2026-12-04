@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased update redesign
+## 1.0.19-beta.32 (candidate)
 
 - Add signed public update approval and a separate Todorbit Dev distribution.
 - Share software update status, notification dots and background transfer.
