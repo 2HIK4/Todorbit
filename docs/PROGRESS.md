@@ -22,6 +22,14 @@
   (253 entries). Measured Dev 2 portable archive is 16,170,932 bytes.
   Of its 40 files, 38 have identical contents to Dev 1 and represent
   10,927,727 compressed bytes. This is reusable-content evidence.
+- Native Windows portable exit and restart paths passed Dev 3 → Dev 4 with
+  SQLite integrity and task retention. Beta 31 and Dev 4 ran side by side
+  with independent databases. Signed Android Dev 3 and Dev 4 artifacts
+  passed APK identity and alignment validation. In-app update and actual
+  Android consent passed on a disposable API 35 x64 emulator alongside
+  Beta 31. Registered Dev Setup also updated in place on normal exit in
+  Windows Sandbox. The focused TDAT and full Python tooling suites passed as
+  recorded in the ledger.
 - Public publication, production metadata and website changes remain subject
   to owner approval. See [Release](RELEASE.md#signed-feed-migration-and-approval)
   and [Deferred Verification](DEFERRED_VERIFICATION.md).

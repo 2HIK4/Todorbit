@@ -235,7 +235,9 @@ $feed = 'http://127.0.0.1:48731/feed.json'
 Generate the feed key once with OpenSSL Ed25519 and store it privately outside
 Git. Android Dev signing properties use `storeFile`, `storePassword`,
 `keyAlias` and `keyPassword` with a durable keystore separate from production.
-Keep the key and properties outside the served directory.
+Keep the key and properties outside the served directory. When Smart Import
+is part of the acceptance scope, add the existing `-SmartImport` flag to
+the Dev build command.
 
 Copy Dev artifacts into a dedicated local directory. Sign their exact bytes
 with `python tools/update-feed.py sign`. Pass `--track dev`,

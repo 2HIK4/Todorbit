@@ -2010,3 +2010,39 @@ by the final documentation-only checkpoint.
   (67.58% of the complete Dev 2 archive). No reconstructed delta was timed.
 - Signing/approval Python tests passed (3) and Android release validator
   tests passed (23). Repository security hygiene and registry checks passed.
+
+### Dev Android packaging, emulator and broader tooling
+
+- Android Dev 3 and 4 signed Release universal APKs were built from the
+  `e014a65` application source. Both verified the separate
+  `io.github.hik4.todorbit.dev` identity and eight ELF/APK alignment checks.
+  Each was 53,258,699 bytes. The early signing setup and manifest-lint
+  failures are superseded by these successful rebuilds.
+- API 35 x64 emulator `emulator-5588` reported 4,096-byte pages. The verified
+  published Beta 31 APK and Dev 3 installed in separate app sandboxes.
+  Dev downloaded and verified the signed Dev 4 APK, opened Android's
+  installer and updated through the actual Update action. Dev advanced to
+  `1.0.19-dev.4` and public remained `1.0.19-beta.31`. The first automated
+  consent read briefly saw the underlying app while Android was opening.
+  The continuation waited for the package installer and captured its prompt.
+- The full Python tooling run completed with 202 cases and two skips after
+  supplying the existing pinned Smart Import schema dependencies and clearing
+  invalid inherited Git test overrides. The prior 200-case run had an
+  environment error importing `jsonschema` and a Git override failure.
+
+- TDAT Quick receipt `20261204-195254-2033` completed all 17 steps. Dart
+  formatting (18 files), analysis (30 files), 98 focused Flutter tests,
+  three signing-tool tests and `git diff --check HEAD` passed. The Windows
+  helper suite passed after TDAT's bounded transient asset-lock retry.
+  Android Dev 4 also rendered the Planner workspace after reopening. The
+  emulator's first activity-launch wait timed out while the splash was
+  visible; the later accessibility tree and real capture confirmed the
+  reopened workspace.
+
+- Windows Sandbox installed Dev 3 through Inno Setup under the separate
+  `{96D8248D-BD28-46BB-A5E0-A910E0EF36AF}` AppId. The offline host-mapped
+  fixture served the signed manifest and Dev 4 setup over guest loopback.
+  The Dev app staged the matching setup digest and updated in place on
+  normal exit. Dev 4 reopened with the profile sentinel retained. This
+  complements the native portable runs. The public AppId, public candidate
+  signer and migration release still have their own acceptance gates.

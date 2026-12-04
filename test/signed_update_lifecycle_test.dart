@@ -73,7 +73,9 @@ void main() {
         'schema': 1,
         'track': track,
         'sequence': sequence,
-        'identity': 'io.github.hik4.todorbit.$track',
+        'identity': track == 'dev'
+            ? 'io.github.hik4.todorbit.dev'
+            : 'io.github.hik4.todorbit',
         'issued': timestamp(now),
         'expires': timestamp(now.add(validity)),
         'release': candidate,
@@ -152,6 +154,40 @@ void main() {
         feed.verify(await sign(candidate: release(version: '1.0.a'))),
         throwsFormatException,
       );
+    },
+  );
+
+  _networkTest(
+    'a signed public beta is eligible and Dev packages are rejected',
+    () async {
+      final endpoint = Uri.https('fixture.invalid', '/feed.json');
+      final feed = SignedUpdateFeed(
+        endpoint: endpoint,
+        track: UpdateTrack.public,
+        publicKey: publicKey,
+        cache: File('${root.path}/public-feed.json'),
+      );
+      addTearDown(feed.close);
+      final url = endpoint.resolve(
+        'Todorbit-1.0.19-beta.32-win-x64-portable.zip',
+      );
+      final beta = await sign(
+        track: 'public',
+        candidate: release(version: '1.0.19-beta.32', build: 55, url: url),
+      );
+      const device = UpdateDevice('1.0.19-beta.31', 54, [
+        UpdateTarget.windowsPortable,
+      ]);
+      final approved = await feed.verify(beta);
+      expect(device.select(approved.release)?.uri, url);
+
+      final dev = await sign(candidate: release(url: url));
+      await expectLater(feed.verify(dev), throwsFormatException);
+      final mislabeledDev = await sign(
+        track: 'public',
+        candidate: release(url: url),
+      );
+      await expectLater(feed.verify(mislabeledDev), throwsFormatException);
     },
   );
 

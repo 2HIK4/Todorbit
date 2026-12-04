@@ -196,3 +196,13 @@ can be exercised with APKs copied into the disposable app's private update cache
 release discovery/download is tested separately with official-response mocks.
 `adb install -r` establishes package-manager preservation only; it does not prove
 the in-app FileProvider/permission path. Record these as different observations.
+
+## Todorbit Dev APK and signed feed transition
+
+Use [TDAT's Dev update workflow](DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow)
+for the isolated `dev` flavor and its durable Dev signing key. Never point
+it to `android/key.properties` or the production keystore. Keep the
+production package ID, Android signer and GitHub asset filenames for the
+migration in [Release](RELEASE.md#signed-feed-migration-and-approval).
+Dev fixtures exercise Android's install-consent flow separately from hosted
+production signing and 16 KiB runtime gates.

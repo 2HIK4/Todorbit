@@ -39,6 +39,7 @@ param(
     [string]$AndroidSdk = $env:ANDROID_HOME,
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$InstallerCompiler,
+    [switch]$SmartImport,
     [string]$ApplicationBinary,
     [string]$ScenarioFile,
     [string]$ThroughStep,
@@ -587,7 +588,7 @@ try {
     'update' {
         switch ($Subcommand) {
             'build' {
-                & (Join-Path $repoRoot 'tools/build-dev-release.ps1') -Platform $Platform -Version $UpdateVersion -Build $UpdateBuild -UpdateFeed $UpdateFeed -UpdatePublicKey $UpdatePublicKey -OutputDirectory $OutputDirectory -Compiler $InstallerCompiler -AndroidSigningProperties $AndroidSigningProperties -AndroidSdk $AndroidSdk -JavaHome $JavaHome
+                & (Join-Path $repoRoot 'tools/build-dev-release.ps1') -Platform $Platform -Version $UpdateVersion -Build $UpdateBuild -UpdateFeed $UpdateFeed -UpdatePublicKey $UpdatePublicKey -OutputDirectory $OutputDirectory -Compiler $InstallerCompiler -AndroidSigningProperties $AndroidSigningProperties -AndroidSdk $AndroidSdk -JavaHome $JavaHome -SmartImport:$SmartImport
             }
             { $_ -in 'restart', 'exit' } {
                 & (Join-Path $repoRoot 'tools/test-dev-update.ps1') -InitialPortable $PreviousPortable -TargetVersion $UpdateVersion -TargetBuild $UpdateBuild -OutputDirectory $OutputDirectory -Mode $Subcommand
