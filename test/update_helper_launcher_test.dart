@@ -11,7 +11,23 @@ void main() {
     () async {
       if (!Platform.isWindows) return;
       final folder = await Directory.systemTemp.createTemp('todorbit-handoff-');
-      addTearDown(() => folder.delete(recursive: true));
+      addTearDown(() async {
+        // PowerShell can still hold the working directory after publishing
+        // the result. Only retry the Windows sharing violation.
+        final elapsed = Stopwatch()..start();
+        while (true) {
+          try {
+            await folder.delete(recursive: true);
+            return;
+          } on PathAccessException catch (error) {
+            if (error.osError?.errorCode != 32 ||
+                elapsed.elapsed >= const Duration(seconds: 5)) {
+              rethrow;
+            }
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+        }
+      });
       final script = File('${folder.path}/helper.ps1');
       final ready = File('${folder.path}/ready.txt');
       final result = File('${folder.path}/result.txt');
@@ -19,7 +35,8 @@ void main() {
 param([string]\$ReadyFile, [string]\$ResultFile)
 Set-Content -LiteralPath \$ReadyFile -Value 'ready'
 Start-Sleep -Seconds 1
-Set-Content -LiteralPath \$ResultFile -Value 'finished'
+Set-Content -LiteralPath "\$ResultFile.tmp" -Value 'finished'
+Move-Item -LiteralPath "\$ResultFile.tmp" -Destination \$ResultFile
 ''');
       await startUpdateHelper(
         script: script,

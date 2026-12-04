@@ -8,6 +8,30 @@ reopening the app. This is owner acceptance of the Dev experience. Public
 migration, production signing, and platform-specific release evidence
 remain separately required.
 
+## Beta 32 Windows host regression (2026-12-05)
+
+- **FAIL, full Windows host run.** `flutter test --no-pub --concurrency=1
+  --reporter=expanded test` on `00c8ea3` ran to completion. It passed 1,411
+  cases, skipped 11, and failed one Windows helper case when the completed
+  fixture's PowerShell process had yet to release its working directory.
+  The database crash cases passed. See
+  `.buildlog/public-bridge-flutter-tests-fixed.log`.
+- **PASS, Windows helper retest.** Release the fixture's result by rename
+  and bound teardown retry to five seconds for Windows sharing violations.
+  All four helper cases plus focused analysis and format passed in
+  `.buildlog/verify/20261205-001717-1733/result.json`. The handoff case
+  passed four additional serial executions.
+- **PASS, Python tooling.** Full discovery passed 202 cases and skipped
+  two after installing the repository's pinned schema requirements into a
+  local test directory and clearing inherited Git overrides for the test
+  subprocess. See `.buildlog/public-bridge-python-tools-fixed.log`.
+- **PASS, hosted source checks for `40656d8`.**
+  [CI Gate](https://github.com/2HIK4/Todorbit/actions/runs/47421443285)
+  includes the Android debug emulator and native widget self-test.
+  [CodeQL](https://github.com/2HIK4/Todorbit/actions/runs/47421443282)
+  passed. These source receipts and the local Windows handoff fixture
+  do not certify the production migration packages.
+
 ## Beta 32 bridge source verification (2026-12-04)
 
 - **PASS, focused host verification.** TDAT receipt

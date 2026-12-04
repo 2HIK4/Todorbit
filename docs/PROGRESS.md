@@ -21,6 +21,16 @@
   The targeted rerun passed all database, migration, and update tests cited
   in the [test ledger](TEST_RUN_LEDGER.md).
 
+- The full Windows host rerun passed 1,411 cases and skipped 11. Its
+  sole failure was the handoff test attempting to clean its temporary
+  directory before PowerShell closed. Fixed the fixture teardown and
+  reran the Windows helper suite. The application binaries and updater
+  behavior are unchanged by this test fix.
+- Experimental CI Gate and CodeQL passed for application and workflow
+  source `40656d8`. The protected signing and exact binary acceptance
+  remain pending. The owner must provision the public feed key before
+  the release candidate build.
+
 ## Signed update redesign and Todorbit Dev (2026-12-04)
 
 - Base `b5c5df8` is the verified Beta 31 Experimental source line plus
