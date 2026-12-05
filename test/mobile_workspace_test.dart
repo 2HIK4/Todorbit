@@ -12,6 +12,8 @@ import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/mobile_preference_store.dart';
 import 'package:life_manager/domain/models.dart';
+import 'package:life_manager/domain/recurrence.dart';
+import 'package:life_manager/features/workspace/series_editor.dart';
 import 'package:life_manager/features/mobile/mobile_workspace.dart';
 import 'package:life_manager/features/calendar/event_editor.dart';
 import 'package:life_manager/platform/android/android_surfaces.dart';
@@ -83,6 +85,41 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opens series actions from the compact task group', (
+    tester,
+  ) async {
+    final day = localDate(DateTime.now());
+    await controller.repository.addRecurringTask(
+      TaskDraft(title: 'Daily practice', scheduledDate: day),
+      RecurrenceRule(
+        kind: RecurrenceKind.daily,
+        startDate: day,
+        maxOccurrences: 3,
+      ),
+    );
+    await controller.refresh();
+    try {
+      await open(tester, size: const Size(320, 640), scale: 1.5, dark: true);
+      controller.navigate(WorkspaceView.all);
+      await tester.pumpAndSettle();
+      final actions = find.byTooltip('Recurring series actions');
+      expect(
+        tester.getSize(actions).width,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit series'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SeriesEditorDialog), findsOneWidget);
+      expect(find.byType(TaskEditor), findsNothing);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.binding.setSurfaceSize(null);
+    }
+  });
 
   testWidgets(
     'mobile search fits large text and keeps an event reachable above the IME',

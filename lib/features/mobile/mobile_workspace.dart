@@ -55,6 +55,7 @@ import '../shared/icon_picker.dart';
 import '../shared/event_color_picker.dart';
 import '../templates/templates_dialog.dart';
 import '../workspace/sequence_dialog.dart';
+import '../workspace/series_editor.dart';
 import '../workspace/task_editor.dart';
 import '../workspace/trash_dialog.dart';
 import '../workspace/task_details_view.dart';
@@ -1051,6 +1052,10 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
                 group: group,
                 items: tasks,
                 parents: c.taskParents,
+                seriesActions: (task) => TaskSeriesActions(
+                  task: task,
+                  onEdit: () => dialog(SeriesEditorDialog(selected: task)),
+                ),
                 row: (t) => mobileTaskRow(
                   t,
                   c,

@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import 2.0 recurring task actions (2026-12-05)
+
+Task series can be edited or moved to Trash directly from expandable group
+headers in the desktop and Android task workspaces. The existing series
+editor and family Trash path remain the owners. TDAT passed 43 widget
+cases. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-1a--recurring-task-group-actions)
+for the verification receipt and outstanding scope work.
+
 ## Smart Import 2.0 Phase 0 and verification policy (2026-12-05)
 
 Development is isolated on `codex/smart-import-2` from published 1.0.19 at

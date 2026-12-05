@@ -102,7 +102,9 @@ Todorbit retains its own schedule, timer and navigation contracts.
 - Use shared sort labels and show a specific empty message for search or
   filter results. In scoped views, give events their own heading and keep
   task completion controls in the task section.
-- Keep recurring series as expandable rows. Place the subtask disclosure
+- Keep recurring series as expandable rows. Keep the disclosure and series
+  actions separate. A family Trash confirmation identifies the dates and
+  completed history affected. Place the subtask disclosure
   below its parent so it does not take space from the title. Show category
   and project metadata where it adds context. Keep the existing density
   preference and separate task opening from completion.

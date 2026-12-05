@@ -71,6 +71,7 @@ import '../shared/event_color_picker.dart';
 import '../shared/sidebar_items.dart';
 import '../shared/today_event_row.dart';
 import '../widget/native_widget_service.dart';
+import 'series_editor.dart';
 import 'task_editor.dart';
 import 'sequence_dialog.dart';
 import 'trash_dialog.dart';
@@ -2583,6 +2584,10 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                         group: group,
                         items: items,
                         parents: controller.taskParents,
+                        seriesActions: (task) => TaskSeriesActions(
+                          task: task,
+                          beforeMutation: _prepareEditorChange,
+                        ),
                         row: (task) => _taskRow(
                           controller,
                           task,
@@ -2753,10 +2758,9 @@ class _WorkspaceState extends ConsumerState<Workspace> {
               _run(() => controller.archiveSeries(task));
             }
           } else if (action == 'deleteSeries') {
-            if (await _confirm(
-              'Move entire series to Trash?',
-              'Every occurrence will be hidden. Restoring the series preserves its history.',
-            )) {
+            if (await confirmTaskSeriesDeletion(context, task) &&
+                mounted &&
+                await _prepareEditorChange()) {
               _run(() => controller.deleteSeries(task));
             }
           } else if (await _confirm(

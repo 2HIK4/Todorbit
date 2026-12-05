@@ -14,6 +14,111 @@ import '../../domain/models.dart';
 import '../../domain/recurrence.dart';
 import '../../domain/series_edit.dart';
 import '../shared/unsaved_editor_guard.dart';
+import '../shared/app_motion.dart';
+
+Future<bool?> showTaskSeriesEditor(
+  BuildContext context,
+  LifeTask task, {
+  Future<bool> Function()? beforeApply,
+}) => showDialog<bool>(
+  context: context,
+  animationStyle: AppMotion.style(context),
+  builder: (_) => SeriesEditorDialog(selected: task, beforeApply: beforeApply),
+);
+
+Future<bool> confirmTaskSeriesDeletion(
+  BuildContext context,
+  LifeTask task,
+) async {
+  return await showDialog<bool>(
+        context: context,
+        animationStyle: AppMotion.style(context),
+        builder: (context) => AlertDialog(
+          title: const Text('Move entire series to Trash?'),
+          content: Text(
+            'Move “${task.title}” and all its past and future occurrences to '
+            'Trash, including completed occurrences? Restoring the series '
+            'preserves its history.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Move series to Trash'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
+enum _TaskSeriesAction { edit, delete }
+
+class TaskSeriesActions extends ConsumerWidget {
+  const TaskSeriesActions({
+    super.key,
+    required this.task,
+    this.beforeMutation,
+    this.onEdit,
+  });
+
+  final LifeTask task;
+  final Future<bool> Function()? beforeMutation;
+  final Future<void> Function()? onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<_TaskSeriesAction>(
+      tooltip: 'Recurring series actions',
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _TaskSeriesAction.edit,
+          child: Text('Edit series'),
+        ),
+        PopupMenuItem(
+          value: _TaskSeriesAction.delete,
+          child: Text('Move entire series to Trash'),
+        ),
+      ],
+      onSelected: (action) async {
+        if (action == _TaskSeriesAction.edit) {
+          if (onEdit case final edit?) {
+            await edit();
+          } else {
+            await showTaskSeriesEditor(
+              context,
+              task,
+              beforeApply: beforeMutation,
+            );
+          }
+          return;
+        }
+        if (!await confirmTaskSeriesDeletion(context, task) ||
+            !context.mounted) {
+          return;
+        }
+        final canProceed = await beforeMutation?.call() ?? true;
+        if (!canProceed || !context.mounted) return;
+        try {
+          await ref.read(appControllerProvider).deleteSeries(task);
+        } catch (error) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not move series to Trash: $error')),
+            );
+          }
+        }
+      },
+    );
+  }
+}
 
 class SeriesEditorDialog extends ConsumerStatefulWidget {
   const SeriesEditorDialog({

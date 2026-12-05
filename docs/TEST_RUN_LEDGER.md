@@ -1,5 +1,18 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 recurring task group routes (2026-12-05)
+
+- **FAIL** TDAT Quick before the fix
+  (`.buildlog/verify/20261205-221542-2299/result.json`). The new desktop
+  assertion found no series menu. The first attempt reached the analyzer
+  idle threshold (`.buildlog/verify/20261205-221312-6078/result.json`).
+- **PASS** TDAT Quick after production changes
+  (`.buildlog/verify/20261205-221805-7316/result.json`). Scoped format
+  and analysis, `test/workspace_test.dart` (16),
+  `test/mobile_workspace_test.dart` (27), and diff check passed. New
+  source invalidated the baseline widget check. Native evidence remains
+  outstanding. No non-TDAT tests were used.
+
 ## Smart Import 2.0 baseline and test policy (2026-12-05)
 
 - **PASS** TDAT context for `smart-import`, `calendar`, `task-lists` and

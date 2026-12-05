@@ -1238,11 +1238,10 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   Future<void> _editSeries() async {
     final task = currentTask;
     if (task == null) return;
-    final applied = await showDialog<bool>(
-      context: context,
-      animationStyle: AppMotion.style(context),
-      builder: (context) =>
-          SeriesEditorDialog(selected: task, beforeApply: confirmLeave),
+    final applied = await showTaskSeriesEditor(
+      context,
+      task,
+      beforeApply: confirmLeave,
     );
     if (applied == true && mounted) finish();
   }

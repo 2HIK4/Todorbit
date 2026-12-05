@@ -119,6 +119,35 @@ performs manual acceptance.
   remaining. Recheck after logical phases and before heavy work. When about
   30% remains, leave a safe checkpoint and return control to the owner.
 
-Next action at the Phase 0 checkpoint is to add the task-series menu on the
-shared group header and route it to the existing series editor and family
-Trash path. Exercise it in the desktop and Android list entry points.
+## Phase 1A — recurring task group actions
+
+The desktop and mobile task-list series headers expose `Edit series` and
+`Move entire series to Trash`. The menu opens the existing editor directly.
+The family Trash confirmation names its scope and includes completed
+occurrences. The desktop workspace checks for an unsaved editor before
+applying either action. The mobile editor uses the shell's existing modal
+lifecycle. Occurrences remain individually accessible in the group.
+
+- **FAIL**, reproduced missing desktop menu at `3fd270d` with the new
+  assertion, before editing production code. TDAT Quick receipt
+  `.buildlog/verify/20261205-221542-2299/result.json` recorded 15 passes
+  and the expected failure. The initial attempt at
+  `.buildlog/verify/20261205-221312-6078/result.json` stopped at the analyzer's
+  120-second idle watchdog. A 240-second idle bound on the retry let analysis
+  and the widget suite run.
+- **PASS**, TDAT Quick `.buildlog/verify/20261205-221805-7316/result.json`.
+  `verify.ps1 -Mode Quick -ChangedPaths <five changed Dart paths> -Tests
+  test/workspace_test.dart,test/mobile_workspace_test.dart
+  -InactivityTimeoutSeconds 240 -TimeoutSeconds 300` passed formatting,
+  scoped analysis, 16 desktop and 27 mobile widget cases and diff checking.
+  The desktop case covered opening the editor, declining Trash and
+  confirming it. The mobile case covered the edit route at 320 dp,
+  150% text and dark theme.
+- **NOT RUN**, live reload, physical input and native acceptance. Dart
+  Tooling Daemon discovery found no running debug target. No non-TDAT tests
+  were used. No schema or sync format change was required.
+- Five-hour account allowance remaining after Phase 1A was 76%.
+
+Next action is to prove and address the recurrence edit preview's
+occurrence-owned data guard. Then complete scoped delete and event edit
+handling on the existing recurrence paths.
