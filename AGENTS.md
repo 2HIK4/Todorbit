@@ -85,8 +85,15 @@ repository and subsystem requirements.
 
 ## Update and promotion lifecycle
 
-Verify features, build and distribute Todorbit Dev in Release mode, collect
-owner acceptance, fix findings, then verify the exact public candidate
+Follow the [single-pass delivery workflow](docs/CODEX_WORKFLOW.md#single-pass-delivery-and-manual-acceptance)
+and keep owner checks in the [cumulative manual acceptance ledger](docs/MANUAL_ACCEPTANCE.md).
+Use existing TDAT evidence first. Defer noncritical manual checks to the
+owner's next consolidated session. Completed and authorized features use
+the public release track after its gates. Explicitly experimental features
+stay on Todorbit Dev until approved for promotion.
+
+Verify features, build and distribute Todorbit Dev in Release mode, record
+required acceptance, fix findings, then verify the exact public candidate
 independently before requesting publication approval.
 Use [TDAT's Dev update workflow](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow)
 and [Release](docs/RELEASE.md#signed-feed-migration-and-approval). Keep Dev

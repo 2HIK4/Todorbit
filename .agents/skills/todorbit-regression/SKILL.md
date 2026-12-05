@@ -5,6 +5,11 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
+Use TDAT first and reuse matching evidence. Carry unfinished owner checks
+in the [cumulative manual acceptance ledger](../../../docs/MANUAL_ACCEPTANCE.md).
+Defer noncritical manual checks to the requested owner session. Close
+mandatory checks before releasing the affected artifacts.
+
 For release to both legacy update channels, check the semantic tag,
 GitHub classification and signed Android version agreement. Apply the
 [Stable Smart Import promotion checks](../../../docs/DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)

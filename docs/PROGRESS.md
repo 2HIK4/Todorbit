@@ -1,5 +1,21 @@
 # Progress
 
+## Todorbit Dev 5 publication (2026-12-05)
+
+- Published Dev 5 build 5 on the separate loopback feed at signed sequence 4.
+  The Windows installer, Windows portable and Android APK matched their
+  build receipts and downloaded digests. The Android Dev signer matches
+  Dev 4 and the APK passed packaged native alignment checks. Both platforms
+  include enabled Smart Import and the unified updater from the reviewed
+  code recorded at 4295a3f.
+- The isolated Windows Dev 4 portable discovered Dev 5, installed through
+  Restart and update, and retained its synthetic task with SQLite integrity
+  OK. The updated app opened a synthetic Smart Import draft without
+  applying it. The installed Dev 4 points to the same key and feed.
+- Keep required physical and isolated Sync work in the
+  [cumulative manual acceptance ledger](MANUAL_ACCEPTANCE.md).
+  Android physical consent and Stable promotion remain separate.
+
 ## Normal release eligibility (2026-12-05)
 
 - The owner authorized a normal release for both legacy channels. Both

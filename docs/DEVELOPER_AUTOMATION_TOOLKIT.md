@@ -215,6 +215,10 @@ dev verify changed
 
 ## Todorbit Dev update workflow
 
+Use the [cumulative manual acceptance ledger](MANUAL_ACCEPTANCE.md) for
+owner handovers. Add only checks that need owner or device evidence after
+applicable TDAT receipts are reused.
+
 Use a separate worktree for Release builds to keep developer and public
 bundles separate. Keep the Dev feed key, local endpoint and Android Dev
 signer consistent across successive builds. Advance both version and build.
