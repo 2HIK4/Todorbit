@@ -59,6 +59,66 @@ Future<bool> confirmTaskSeriesDeletion(
       false;
 }
 
+enum _TaskDeletionScope { occurrence, future, series }
+
+Future<bool> moveRecurringTaskToTrash(
+  BuildContext context,
+  AppController controller,
+  LifeTask task, {
+  Future<bool> Function()? beforeMutation,
+}) async {
+  final scope = await showDialog<_TaskDeletionScope>(
+    context: context,
+    animationStyle: AppMotion.style(context),
+    builder: (context) => AlertDialog(
+      title: Text('Move “${task.title}” to Trash'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: const Text('This occurrence only'),
+            subtitle: const Text('Keep the series and its other occurrences.'),
+            onTap: () => Navigator.pop(context, _TaskDeletionScope.occurrence),
+          ),
+          ListTile(
+            title: const Text('This occurrence and all future occurrences'),
+            subtitle: const Text(
+              'End the rule here and move pending occurrences to Trash. '
+              'Completed occurrences and earlier dates stay in the planner.',
+            ),
+            onTap: () => Navigator.pop(context, _TaskDeletionScope.future),
+          ),
+          ListTile(
+            title: const Text('Entire recurring series'),
+            subtitle: const Text('Move past and future occurrences to Trash.'),
+            onTap: () => Navigator.pop(context, _TaskDeletionScope.series),
+          ),
+        ],
+      ),
+      scrollable: true,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+  if (scope == null || !context.mounted) return false;
+  if (scope == _TaskDeletionScope.series &&
+      !await confirmTaskSeriesDeletion(context, task)) {
+    return false;
+  }
+  if (!context.mounted || !(await beforeMutation?.call() ?? true)) return false;
+  if (!context.mounted) return false;
+  await switch (scope) {
+    _TaskDeletionScope.occurrence => controller.deleteTask(task.id),
+    _TaskDeletionScope.future => controller.endTaskSeries(task),
+    _TaskDeletionScope.series => controller.deleteSeries(task),
+  };
+  return true;
+}
+
 enum _TaskSeriesAction { edit, delete }
 
 class TaskSeriesActions extends ConsumerWidget {

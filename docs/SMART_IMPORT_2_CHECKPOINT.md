@@ -170,5 +170,27 @@ without protected state.
   basic migration behavior. No migration or sync-format change was added.
 - Five-hour account allowance remaining after Phase 1B was 72%.
 
-Next action is to add scoped task deletion with a transactional recurrence
-cutoff and reversible occurrence Trash, then verify event scope behavior.
+## Phase 1C — scoped task deletion
+
+Occurrence actions in the desktop list, Android list and shared task
+details now offer one occurrence, this and future occurrences, and the
+entire recurring family. The future operation ends generation at the
+selected nominal date and moves pending affected tasks to Trash. It keeps
+completed and cancelled occurrences and earlier planned dates. Restoring an
+individual occurrence restores its linked data. The stored generation cutoff
+continues to apply after that restoration. A linked running timer rolls back
+the entire operation. This implementation uses existing synced recurrence
+segments and task Trash, with no database migration or sync-format change.
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222541-3470/result.json`.
+  `verify.ps1 -Mode Quick` on the task Trash repository, app controller,
+  task series editor, desktop and mobile workspace and details used
+  `test/series_edit_repository_test.dart`, `test/workspace_test.dart` and
+  `test/mobile_workspace_test.dart`. Passed 12 repository, 16 desktop and 27
+  mobile widget cases, plus formatting, analysis and diff checking.
+- **NOT RUN** Independent review, exact-artifact platform and paired Drive
+  acceptance. No non-TDAT tests were performed.
+- Five-hour account allowance remaining around Phase 1C completion was 68%.
+
+Next action is event recurrence scope and interval handling, followed by
+shared grouping and historical sections.

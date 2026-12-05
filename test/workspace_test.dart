@@ -276,6 +276,21 @@ void main() {
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Daily reading').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Task actions').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to Trash…'));
+      await tester.pumpAndSettle();
+      expect(find.text('This occurrence only'), findsOneWidget);
+      expect(
+        find.text('This occurrence and all future occurrences'),
+        findsOneWidget,
+      );
+      expect(find.text('Entire recurring series'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byTooltip('Recurring series actions'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Move entire series to Trash'));

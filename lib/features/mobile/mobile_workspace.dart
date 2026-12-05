@@ -1268,7 +1268,13 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
       case 'archive':
         await run(() => c.archiveTask(t));
       case 'delete':
-        await run(() => c.deleteTask(t.id));
+        await run(() async {
+          if (t.recurrenceSeriesId == null) {
+            await c.deleteTask(t.id);
+          } else {
+            await moveRecurringTaskToTrash(context, c, t);
+          }
+        });
       case 'duplicate':
         await run(
           () => c.addTask(

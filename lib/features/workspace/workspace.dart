@@ -2729,16 +2729,9 @@ class _WorkspaceState extends ConsumerState<Workspace> {
           PopupMenuItem(
             value: 'delete',
             child: Text(
-              task.recurrenceSeriesId == null
-                  ? 'Delete'
-                  : 'Move occurrence to Trash',
+              task.recurrenceSeriesId == null ? 'Delete' : 'Move to Trash…',
             ),
           ),
-          if (task.recurrenceSeriesId != null)
-            const PopupMenuItem(
-              value: 'deleteSeries',
-              child: Text('Move entire series to Trash'),
-            ),
         ],
         onSelected: (action) async {
           if (action == 'edit') {
@@ -2757,12 +2750,15 @@ class _WorkspaceState extends ConsumerState<Workspace> {
             )) {
               _run(() => controller.archiveSeries(task));
             }
-          } else if (action == 'deleteSeries') {
-            if (await confirmTaskSeriesDeletion(context, task) &&
-                mounted &&
-                await _prepareEditorChange()) {
-              _run(() => controller.deleteSeries(task));
-            }
+          } else if (task.recurrenceSeriesId != null) {
+            await _run(() async {
+              await moveRecurringTaskToTrash(
+                context,
+                controller,
+                task,
+                beforeMutation: _prepareEditorChange,
+              );
+            });
           } else if (await _confirm(
             'Delete task?',
             'Move “${task.title}” to Trash? It can be restored with its history.',

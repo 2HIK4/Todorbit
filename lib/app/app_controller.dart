@@ -1542,6 +1542,11 @@ class AppController extends ChangeNotifier {
     await refreshAfterLocalChange();
   }
 
+  Future<void> endTaskSeries(LifeTask occurrence) async {
+    await repository.endTaskSeries(occurrence);
+    await refreshAfterLocalChange();
+  }
+
   Future<void> restoreArchivedTask(LifeTask task) async {
     await repository.restoreArchivedTask(task);
     await refreshAfterLocalChange();

@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 scoped recurring task Trash (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222541-3470/result.json`
+  ran `test/series_edit_repository_test.dart` (12),
+  `test/workspace_test.dart` (16), `test/mobile_workspace_test.dart` (27),
+  format, scoped analysis and diff check. Changed repository and action
+  routing invalidated the earlier results. The fixture verified rollback
+  with an active timer, preserved history and checked restoration.
+  No non-TDAT tests were performed.
+
 ## Smart Import 2.0 recurrence edit data guard (2026-12-05)
 
 - **FAIL** TDAT Quick `.buildlog/verify/20261205-222044-0399/result.json`

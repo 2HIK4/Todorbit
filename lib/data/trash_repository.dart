@@ -263,6 +263,62 @@ extension TrashRepository on LifeRepository {
     });
   }
 
+  Future<void> endTaskSeries(LifeTask occurrence) async {
+    final boundary = occurrence.nominalDate;
+    if (boundary == null) throw ArgumentError('Choose a recurring occurrence');
+    await db.transaction(() async {
+      final familyId = await _familyForTask(occurrence);
+      final targets = await db
+          .customSelect(
+            '''SELECT t.id FROM tasks t
+        JOIN recurrence_occurrences o ON o.task_id=t.id
+        JOIN recurrence_series s ON s.id=o.series_id
+        WHERE s.family_id=? AND s.deleted_at IS NULL AND s.archived_at IS NULL
+          AND t.deleted_at IS NULL AND t.archived_at IS NULL
+          AND t.status NOT IN ('completed','cancelled')
+          AND o.nominal_date>=?
+          AND (t.id=? OR COALESCE(t.scheduled_date,o.nominal_date)>=?)
+        ORDER BY o.nominal_date,t.id''',
+            variables: [
+              Variable.withString(familyId),
+              Variable.withString(boundary),
+              Variable.withString(occurrence.id),
+              Variable.withString(boundary),
+            ],
+          )
+          .get();
+      for (final target in targets) {
+        await moveToTrash(TrashKind.task, target.read<String>('id'));
+      }
+      final segments = await db
+          .customSelect(
+            '''SELECT id,updated_at FROM recurrence_series
+        WHERE family_id=? AND deleted_at IS NULL AND archived_at IS NULL
+          AND (active_through_date IS NULL OR active_through_date>=?)''',
+            variables: [
+              Variable.withString(familyId),
+              Variable.withString(boundary),
+            ],
+          )
+          .get();
+      final cutoff = RecurrenceRule.shiftDate(boundary, -1);
+      for (final segment in segments) {
+        await db.customUpdate(
+          'UPDATE recurrence_series SET active_through_date=?,updated_at=? WHERE id=?',
+          variables: [
+            Variable.withString(cutoff),
+            Variable.withString(
+              _nextTaskRevision(
+                DateTime.parse(segment.read<String>('updated_at')),
+              ).toIso8601String(),
+            ),
+            Variable.withString(segment.read<String>('id')),
+          ],
+        );
+      }
+    });
+  }
+
   Future<void> archiveTask(LifeTask task) async {
     await db.transaction(() async {
       await _requireActiveTask(task.id);

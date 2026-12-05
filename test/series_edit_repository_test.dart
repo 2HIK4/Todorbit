@@ -496,6 +496,64 @@ void main() {
     },
   );
 
+  test('ending task recurrence trashes pending dates atomically and preserves history', () async {
+    await repository.addRecurringTask(
+      const TaskDraft(title: 'Routine', scheduledDate: '2026-10-19'),
+      RecurrenceRule(kind: RecurrenceKind.daily, startDate: '2026-10-19'),
+    );
+    await repository.ensureRecurringTasks('2026-10-19', '2026-10-25');
+    final before = await repository.tasks();
+    final boundary = on(before, '2026-10-21');
+    final moved = on(before, '2026-10-23');
+    final completed = on(before, '2026-10-24');
+    final timed = on(before, '2026-10-25');
+    final unrelated = await repository.addTask(
+      const TaskDraft(title: 'Unrelated'),
+    );
+    await repository.updateTask(
+      moved,
+      const TaskDraft(title: 'Moved earlier', scheduledDate: '2026-10-20'),
+    );
+    await repository.setComplete(completed, true);
+    await repository.addChecklistItem(boundary.id, 'Reusable checklist');
+    final timer = await repository.startTimer(timed.id);
+
+    await expectLater(repository.endTaskSeries(boundary), throwsStateError);
+    expect(await repository.trash(), isEmpty);
+    expect(
+      (await repository.tasks()).map((task) => task.id),
+      contains(boundary.id),
+    );
+
+    await repository.stopTimer(timer);
+    await repository.endTaskSeries(boundary);
+    await repository.ensureRecurringTasks('2026-10-19', '2026-11-15');
+    expect(
+      (await repository.tasks()).map((task) => task.id),
+      unorderedEquals([
+        on(before, '2026-10-19').id,
+        on(before, '2026-10-20').id,
+        moved.id,
+        completed.id,
+        unrelated.id,
+      ]),
+    );
+    final trash = await repository.trash();
+    expect(
+      trash.map((item) => item.id),
+      unorderedEquals([boundary.id, on(before, '2026-10-22').id, timed.id]),
+    );
+    await repository.restoreTrashItem(
+      trash.singleWhere((item) => item.id == boundary.id),
+    );
+    expect(
+      (await repository.checklistItems())
+          .singleWhere((item) => item.taskId == boundary.id)
+          .title,
+      'Reusable checklist',
+    );
+  });
+
   test('entire series changes pending rule while preserving completed and edited history', () async {
     final before = await dailyWeek();
     await repository.setComplete(on(before, '2026-10-19'), true);
