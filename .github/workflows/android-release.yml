@@ -67,9 +67,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Check Smart Import release gate
-        if: inputs.smart_import
+        if: inputs.smart_import || !inputs.verify_only
         shell: pwsh
         env:
+          SMART_IMPORT: ${{ inputs.smart_import }}
           SIGNED_PUBLIC_FEED: ${{ inputs.signed_public_feed }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
           PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
@@ -78,8 +79,8 @@ jobs:
             throw 'Smart Import opt-in is restricted to the Experimental branch.'
           }
           if ((Get-Content -Raw pubspec.yaml) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
-            if ($env:SIGNED_PUBLIC_FEED -ne 'true' -or $env:VERIFY_ONLY -ne 'false' -or
-                !$env:PUBLIC_UPDATE_KEY -or [Convert]::FromBase64String($env:PUBLIC_UPDATE_KEY).Length -ne 32) {
+            if ($env:SMART_IMPORT -ne 'true' -or $env:SIGNED_PUBLIC_FEED -ne 'true' -or
+                $env:VERIFY_ONLY -ne 'false' -or !$env:PUBLIC_UPDATE_KEY -or [Convert]::FromBase64String($env:PUBLIC_UPDATE_KEY).Length -ne 32) {
               throw 'Stable Smart Import requires a protected production build with the signed public update configuration.'
             }
           }

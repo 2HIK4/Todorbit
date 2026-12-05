@@ -315,7 +315,7 @@ class SigningWorkflowTests(unittest.TestCase):
         self.assertIn('default: false', input_block)
         guard_step = text.split('      - name: Check Smart Import release gate\n', 1)[1].split(
             '\n      - name: Materialize protected signing credentials', 1)[0]
-        self.assertIn('if: inputs.smart_import', guard_step)
+        self.assertIn('if: inputs.smart_import || !inputs.verify_only', guard_step)
         self.assertIn("refs/heads/feature/todorbit-beta27-refinement", guard_step)
         self.assertIn('Stable Smart Import requires a protected production build', guard_step)
         self.assertIn('-Distribution github -SplitPerAbi -SmartImport:$enable', text)
@@ -349,10 +349,14 @@ class SigningWorkflowTests(unittest.TestCase):
             self.assertNotEqual(stable_ver.returncode, 0)
             self.assertIn('Stable Smart Import requires', stable_ver.stderr)
 
-            signed = dict(env, SIGNED_PUBLIC_FEED='true', VERIFY_ONLY='false',
+            signed = dict(env, SMART_IMPORT='true', SIGNED_PUBLIC_FEED='true', VERIFY_ONLY='false',
                           PUBLIC_UPDATE_KEY='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')
             stable_signed = subprocess.run(args, cwd=root, env=signed, capture_output=True, text=True, timeout=20)
             self.assertEqual(stable_signed.returncode, 0, stable_signed.stderr)
+            disabled = subprocess.run(args, cwd=root, env=dict(signed, SMART_IMPORT='false'),
+                                      capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(disabled.returncode, 0)
+            self.assertIn('Stable Smart Import requires', disabled.stderr)
             verify_only = subprocess.run(args, cwd=root, env=dict(signed, VERIFY_ONLY='true'),
                                          capture_output=True, text=True, timeout=20)
             self.assertNotEqual(verify_only.returncode, 0)
