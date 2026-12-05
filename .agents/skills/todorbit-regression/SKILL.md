@@ -5,6 +5,12 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
+For release to both legacy update channels, check the semantic tag,
+GitHub classification and signed Android version agreement. Apply the
+[Stable Smart Import promotion checks](../../../docs/DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
+to an enabled candidate. Keep prior verification bound to its original
+hashes and get approval for the new packages.
+
 For packaged workspace, accessibility, and pointer checks, use
 [application automation](../todorbit-app-automation/SKILL.md). It binds the
 artifact, scenario, native window, and resulting-state evidence to an owned

@@ -17,6 +17,14 @@ semantic version and non-prerelease GitHub classification, or a verified
 manual bridge installation. Both preferences then use the signed feed.
 Review Smart Import enablement policy for bridges that use ordinary tags.
 
+For discovery through both legacy channels, use a normal semantic tag
+and a normal GitHub release. Legacy Android requires the tag, release
+metadata and signed APK version name to agree. A normal build with Smart
+Import needs its
+[Stable promotion checks](DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
+and reviewed packaging eligibility. Obtain fresh approval for the exact
+artifacts generated for that version.
+
 Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
 the intended sequence, source commit, package paths, URLs, version and build.
 The owner reviews the exact candidate, hashes, results and notes. Present the

@@ -1,5 +1,19 @@
 # Progress
 
+## Normal release eligibility (2026-12-05)
+
+- The owner authorized a normal release for both legacy channels. Both
+  Beta 31 Stable updaters reject the Beta 32 tag regardless of GitHub's
+  release classification. Android also checks agreement between the tag,
+  the manifest and the signed APK version name.
+- v1.0.19 was available when checked. The normal release requires newly
+  built packages, exact candidate verification and fresh hash approval.
+  Smart Import is restricted to prerelease builds. Stable promotion needs
+  its outstanding checks and reviewed release eligibility.
+- The existing Beta 32 checks still apply to the exact Beta 32 packages.
+  See the [verification backlog](DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
+  for the owner's optional deferrals and remaining promotion gates.
+
 ## Beta 32 exact candidate verification (2026-12-05)
 
 - Regular branch protection integrated [PR #36](https://github.com/2HIK4/Todorbit/pull/36).

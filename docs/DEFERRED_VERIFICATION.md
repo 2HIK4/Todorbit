@@ -1,5 +1,19 @@
 # Deferred Verification Backlog
 
+## Normal release and Smart Import promotion
+
+The owner authorized deferring optional live Drive backup and Sync,
+physical Android and Windows widget checks, additional performance
+testing, and extra screenshots and notification-dot demonstrations.
+These checks were deferred.
+
+The Stable promotion prerequisites below remain open. They include
+Windows composition evidence, physical Android Profile evidence, and
+physical Android upgrade, data retention, OEM Smart Import and Sync
+convergence. Review the normal packaging eligibility after completing
+the applicable prerequisites. Beta 32 evidence remains bound to those
+Experimental release artifacts.
+
 ## Smart Import Beta 31 Experimental — Owner-approved deferrals & release gates (2026-12-02)
 
 - **Scope basis**: Owner-authorized risk-based reduction for Experimental prerelease `1.0.19-beta.31+54` under [TODORBIT_ENGINEERING_PROTOCOL.md](TODORBIT_ENGINEERING_PROTOCOL.md#authority-and-discovery) without waiving essential data safety, security, schema migration, signing, or compatibility invariants, and without claiming deferred checks passed.
