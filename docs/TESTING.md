@@ -454,7 +454,10 @@ for signed authorization, expiry, withdrawal, replay, legacy preferences,
 package tampering, incompatible targets, concurrency and Settings state.
 The existing transfer tests cover interruption and Range resume.
 Run `python -m unittest discover -s tools -p test_update_feed.py` for approval
-binding and OpenSSL verification. Use
+binding, offline renewal, pinned-key matching, and authenticated expiry
+warning boundaries. Use disposable signing fixtures. The hosted expiry run
+and GitHub notification routing need a separate live check after Pages
+activation. Use the
 [TDAT update commands](DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow)
 for native portable restart, exit and data retention. Registered Windows,
 Android APK consent, migration, widgets and physical devices need separately

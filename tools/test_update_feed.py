@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 TOOL = Path(__file__).with_name("update-feed.py")
 SPEC = importlib.util.spec_from_file_location("update_feed", TOOL)
@@ -148,6 +148,134 @@ class PromotionTests(unittest.TestCase):
         assets[0]["digest"] = "sha256:" + "0" * 64
         with self.assertRaisesRegex(ValueError, "Published bytes do not match"):
             FEED.check_published_assets(self.release, get=responses.__getitem__)
+
+
+    def renewal_fixture(self, root: Path, release: dict | None):
+        binary = FEED.find_openssl()
+        if not Path(binary).is_file() and shutil.which(binary) is None:
+            self.skipTest("OpenSSL is unavailable")
+        key = root / "renewal-key.pem"
+        FEED.openssl(binary, "genpkey", "-algorithm", "Ed25519", "-aes-256-cbc",
+                     "-pass", "stdin", "-out", str(key), stdin=b"synthetic passphrase\n")
+        public = FEED.public_key(binary, key, phrase=b"synthetic passphrase\n")
+        args = argparse.Namespace(
+            openssl=binary, key=key, key_pass_env=None, prompt_key_pass=True,
+            public_key=public, days=7, warn_days=5, approval=None,
+            prepare_approval=root / "approval.json", output=root / "live-feed.json",
+        )
+        with patch.object(FEED, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = self.now
+            FEED.write_signed_feed(args, "public", 40, release, b"synthetic passphrase\n")
+        donor = args.output.read_bytes()
+        args.output = root / "renewed.json"
+        args.days = 14
+        return args, donor
+
+    def test_renewal_binds_live_feed_assets_key_sequence_and_exact_approval(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args, donor = self.renewal_fixture(root, self.release)
+            with (patch.object(FEED, "read_https", return_value=donor) as read,
+                  patch.object(FEED, "check_published_assets") as assets,
+                  patch.object(FEED, "datetime", wraps=datetime) as clock,
+                  patch.object(FEED.sys.stdin, "isatty", return_value=True),
+                  patch.object(FEED.getpass, "getpass", return_value="synthetic passphrase") as prompt):
+                # The donor has expired. A fresh envelope still requires owner approval.
+                clock.now.return_value = self.now + timedelta(days=9)
+                FEED.renew_public_feed(args)
+                prompt.assert_not_called()
+                record = json.loads(args.prepare_approval.read_text())
+                self.assertEqual(record["previousSequence"], 40)
+                self.assertEqual(record["sequence"], 41)
+                self.assertEqual(record["days"], 14)
+                self.assertEqual(record["release"], self.release)
+                args.approval, args.prepare_approval = args.prepare_approval, None
+                args.days = 13
+                with self.assertRaisesRegex(ValueError, "renewal terms changed"):
+                    FEED.renew_public_feed(args)
+                args.days = 14
+                read.side_effect = [donor, donor + b" "]
+                with self.assertRaisesRegex(ValueError, "live feed changed before signing"):
+                    FEED.renew_public_feed(args)
+                read.side_effect = None
+                correct_key = args.key
+                args.key = root / "different-key.pem"
+                FEED.openssl(args.openssl, "genpkey", "-algorithm", "Ed25519", "-aes-256-cbc",
+                             "-pass", "stdin", "-out", str(args.key), stdin=b"synthetic passphrase\n")
+                with self.assertRaisesRegex(ValueError, "does not match the pinned public key"):
+                    FEED.renew_public_feed(args)
+                self.assertFalse(args.output.exists())
+                args.key = correct_key
+                FEED.renew_public_feed(args)
+                assets.assert_called_with(self.release)
+                read.assert_called_with(FEED.PUBLIC_FEED, FEED.MAX_FEED_BYTES)
+            renewed = FEED.verify_envelope(args.output.read_bytes(), args.openssl, args.public_key)
+            self.assertEqual(renewed["sequence"], 41)
+            self.assertEqual(renewed["release"], self.release)
+            self.assertEqual(FEED.parse_feed_date(renewed, "expires"),
+                             self.now + timedelta(days=23))
+
+    def test_expiry_monitor_authenticates_and_warns_at_the_boundary(self):
+        with tempfile.TemporaryDirectory() as temp:
+            args, donor = self.renewal_fixture(Path(temp), None)
+            with (patch.object(FEED, "read_https", return_value=donor) as read,
+                  patch.object(FEED, "datetime", wraps=datetime) as clock):
+                clock.now.return_value = self.now + timedelta(days=1)
+                FEED.public_feed_expiry(args)
+                clock.now.return_value = self.now + timedelta(days=2)
+                with self.assertRaisesRegex(ValueError, "At most 5 days remain"):
+                    FEED.public_feed_expiry(args)
+                clock.now.return_value = self.now + timedelta(days=7)
+                with self.assertRaisesRegex(ValueError, "has expired"):
+                    FEED.public_feed_expiry(args)
+                unsigned = json.loads(donor)
+                unsigned["signature"] = base64.b64encode(bytes(64)).decode("ascii")
+                read.return_value = json.dumps(unsigned).encode()
+                with self.assertRaises(subprocess.CalledProcessError):
+                    FEED.public_feed_expiry(args)
+                read.return_value = donor
+                with patch.object(FEED, "check_published_assets") as assets:
+                    FEED.renew_public_feed(args)
+                    assets.assert_not_called()
+                record = json.loads(args.prepare_approval.read_text())
+                self.assertIsNone(record["release"])
+                self.assertEqual(record["sequence"], 41)
+
+    def test_first_public_signing_checks_the_pinned_key(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args, _ = self.renewal_fixture(root, None)
+            args.track, args.sequence, args.withdraw = "public", 1, False
+            args.version, args.build, args.commit = self.version, 55, self.commit
+            args.notes = None
+            args.base_url = f"https://github.com/2HIK4/Todorbit/releases/download/v{self.version}/"
+            args.artifact = []
+            for target, suffix in FEED.TARGET_SUFFIXES.items():
+                artifact = root / f"Todorbit-{self.version}-{suffix}"
+                artifact.write_bytes(f"{target} fixture".encode())
+                args.artifact.append(f"{target}={artifact}")
+            FEED.signed_feed(args)
+            args.approval, args.prepare_approval = args.prepare_approval, None
+            correct_key = args.public_key
+            args.public_key = base64.b64encode(bytes(32)).decode("ascii")
+            with (patch.object(FEED.sys.stdin, "isatty", return_value=True),
+                  patch.object(FEED.getpass, "getpass", return_value="synthetic passphrase")):
+                with self.assertRaisesRegex(ValueError, "does not match the pinned public key"):
+                    FEED.signed_feed(args)
+                self.assertFalse(args.output.exists())
+                args.public_key = correct_key
+                FEED.signed_feed(args)
+            signed = FEED.verify_envelope(args.output.read_bytes(), args.openssl, correct_key)
+            approved = json.loads(args.approval.read_text())
+            self.assertEqual(signed["release"], approved["release"])
+            self.assertEqual(signed["sequence"], approved["sequence"])
+
+    def test_owner_prompt_does_not_fall_back_to_echoed_input(self):
+        with (patch.object(FEED.sys.stdin, "isatty", return_value=False),
+              patch.object(FEED.getpass, "getpass") as prompt):
+            with self.assertRaisesRegex(ValueError, "interactive terminal"):
+                FEED.prompt_passphrase()
+            prompt.assert_not_called()
 
 
 if __name__ == "__main__":
