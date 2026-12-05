@@ -85,3 +85,9 @@ For signed feed edits, run both updater Feature groups and signing tests in
 [Testing](../../../docs/TESTING.md#signed-update-acceptance). Use `dev update
 restart` and `dev update exit` with owner-controlled Dev artifacts. Record
 native receipts separately from host tests and public bridge verification.
+
+For public feed renewal, use the live signed envelope as the donor and verify
+the same package digests, higher sequence, and expiration from the approved
+Pages deployment. Sign in the owner's terminal. Exercise the expiry workflow
+and notification routing after the first deployment. See
+[public feed renewal](../../../docs/RELEASE.md#renew-the-public-feed).

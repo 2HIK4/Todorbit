@@ -265,6 +265,14 @@ TDAT MSAA to invoke the real button. Exit mode closes the window, checks that
 the helper did not relaunch, then starts the updated app. Both modes verify
 SQLite integrity and retention of a synthetic task and report timings.
 
+### Public feed expiry
+
+Run `dev update feed-expiry -UpdatePublicKey $publicKey` for a read-only,
+signature-verified check of the canonical public endpoint. The command exits
+nonzero at the warning threshold, when expired, or on retrieval or
+authentication failure. The [release procedure](RELEASE.md#renew-the-public-feed)
+covers the hosted expiry monitor and offline owner-controlled signing.
+
 ### Drive and Windows companion test coverage
 
 Todorbit Dev keeps standard updates and planner testing separate from live
