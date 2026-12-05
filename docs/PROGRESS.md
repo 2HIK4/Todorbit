@@ -1,5 +1,16 @@
 # Progress
 
+## Stable promotion owner report (2026-12-05)
+
+The owner reported passing SI-01 through SI-04 and authorized the Stable
+release with Smart Import. The local acceptance staging area contains the
+checklist and fixtures. Matching physical device receipts, native
+composition and Android Profile measurements, and paired Sync evidence
+were unavailable for review. Keep the packaging eligibility gate open
+until the required evidence is reviewed. The
+[cumulative ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05)
+records the report separately from independently verified Beta 32 evidence.
+
 ## Todorbit Dev 5 publication (2026-12-05)
 
 - Published Dev 5 build 5 on the separate loopback feed at signed sequence 4.

@@ -7,7 +7,10 @@ physical Android and Windows widget checks, additional performance
 testing, and extra screenshots and notification-dot demonstrations.
 These checks were deferred.
 
-The Stable promotion prerequisites below remain open. They include
+The owner reported SI-01 through SI-04 as successful. Promotion remains
+pending review of the build-bound receipts and measured performance.
+See the [manual acceptance ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05).
+The promotion prerequisites include
 Windows composition evidence, physical Android Profile evidence, and
 physical Android upgrade, data retention, OEM Smart Import and Sync
 convergence. Review the normal packaging eligibility after completing

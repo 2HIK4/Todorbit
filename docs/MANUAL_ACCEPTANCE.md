@@ -9,6 +9,19 @@ Keep this file as the open checklist. Report each ID with the exact build or APK
 | SI-03 | P1 Stable gate | Physical ARM64 Android, Smart Import enabled Profile build of the Beta 32 application source | Yes, as an isolated Profile build with the same source and limits | Performance evidence only | No |
 | SI-04 | P1 Stable gate | Isolated Windows and physical Android clients with verified Beta 32 production configuration | No | Yes, for the exercised Sync mode and exact binaries | Yes |
 
+## Owner acceptance report (2026-12-05)
+
+The owner reported successful results for all four Stable promotion checks.
+The report records completion of the manual session. Package, device and
+measurement evidence is pending review for the promotion decision.
+
+| ID | Owner result | Available independent evidence | Evidence needed to close |
+| --- | --- | --- | --- |
+| SI-01 | Pass reported | Exact signed x64 Beta 32 upgrade and Android OS consent in emulators. | Physical ARM64 device and OS, APK identities and sanitized upgrade/OEM delivery result. |
+| SI-02 | Pass reported | Exact Windows Beta 32 Sandbox bridge and prior Windows Profile evidence. | WPR composition trace or sanitized summary with build, refresh rate, gesture results and missed frames. |
+| SI-03 | Pass reported | Prior host performance and Android emulator evidence. | Physical Android Profile build and device, measured UI/raster frames and memory for the fixtures. |
+| SI-04 | Pass reported | Prior live Sync receipts and Beta 32 packaged/synthetic Sync checks. | Exact builds, exercised Sync mode and sanitized paired convergence result showing the preview stayed local and Apply converged once. |
+
 ## SI-01 · Physical Android OEM and upgrade
 
 Setup. Use a clean spare ARM64 phone or separate empty Android user. Verify the published Beta 31 arm64 APK and the unpublished Beta 32 arm64 APK against their recorded hashes. Use the same Android user for both. Stage minimal.todorbit and mixed.todorbit over USB.
