@@ -611,19 +611,28 @@ product audit was never established and is not claimed by this scoped review.
 
 ## Signed updater and Dev release acceptance
 
+- Exact public Windows Setup/Portable and Android APKs share source
+  `aa790f3910fb91114f5a27b28b3cf0986db172d5`. The Windows Sandbox
+  bridge passed against the actual Beta 31 packages. Both profiles kept
+  tasks, unapplied Smart Import drafts, native widget preferences and
+  database integrity. The packaged helper rejected an unauthorized handoff
+  and the previous app retained its task. Production native self-test
+  passed. Physical widget interactions, installer failure after database
+  migration, backup and restore contention, and active-timer handoff still
+  need the applicable runtime evidence. Existing targeted and CI checks
+  exercise the updater, Sync and persistence guard paths.
+- The [hosted 16 KiB upgrade](https://github.com/2HIK4/Todorbit/actions/runs/47510316314)
+  passed with the exact protected x64 APK and preserved the Beta 31 task
+  and Calendar preference. Native consent also passed in a separate
+  API 35 x64 emulator with both Cancel and Update observed. Physical ARM64
+  and OEM background behavior, physical widget interaction, and live Drive
+  OAuth acceptance have separate device or account requirements.
 - The owner provisioned the offline signer and configured the public key.
-  Verify the actual legacy bridge packages with public release identities
-  and approved app configuration. Deploy the signed HTTPS feed only after
-  the reviewed packages are available. Test old Stable
-  and Pre-release profiles and review the Smart Import normal-tag gate.
-  Repeat actual registered Windows and signed Android in-app approval and
-  recovery on isolated systems before publishing.
-- Verify Windows startup failure after database migration, interrupted
-  installation, active timers, backup/restore contention, Smart Import
-  drafts, and production companion and widget handoff on an exact public
-  candidate. Dev omits the public Windows companion and does not cover it.
-- Android requires physical ARM64 and OEM background/consent tests and the
-  hosted 16 KiB candidate gate. A local emulator contributes separate evidence.
+  Review the exact asset hashes before local interactive signing and
+  publication. Deploy the signed HTTPS feed after the approved packages
+  are available. Observe old Beta 31 Pre-release discovery and then verify
+  the live feed, website and normal public update behavior. Capture the
+  notification indicator when a newer genuine approved release exists.
 - The Linux worktree remains independent. A read-only merge rehearsal with
   Linux preview checkpoint `a3adca3` found overlap in `lib/main.dart`,
   `task_editor.dart`, TDAT metadata and documentation. Reconcile those

@@ -1,5 +1,37 @@
 # Progress
 
+## Beta 32 exact candidate verification (2026-12-05)
+
+- Regular branch protection integrated [PR #36](https://github.com/2HIK4/Todorbit/pull/36).
+  [PR #38](https://github.com/2HIK4/Todorbit/pull/38) fixed an existing
+  SQLite interval constraint that compared timestamps with different
+  subsecond widths. The repaired candidate source is
+  `aa790f3910fb91114f5a27b28b3cf0986db172d5`.
+- [Windows production](https://github.com/2HIK4/Todorbit/actions/runs/47503304495)
+  and [owner-approved Android signing](https://github.com/2HIK4/Todorbit/actions/runs/47503304316)
+  succeeded from that source. Independent verification checked package
+  SHA-256, provenance, the installed updater pin, Android identity and
+  version code 55, the prior production signer, and 16 KiB binary alignment.
+  The separately checked Play bundle remains in its own distribution.
+- Both exact Windows editions opened the published Beta 31 profiles in
+  Windows Sandbox, retained the synthetic tasks, unapplied Smart Import
+  drafts and widget preferences, and passed SQLite integrity. The
+  packaged updater refused an unauthorized handoff and the old app
+  retained its task. The installed companion self-test and the registered
+  shell install and uninstall checks passed. A capture shows the exact
+  candidate's signed Software Updates panel.
+- [Hosted Android 16 KiB runtime](https://github.com/2HIK4/Todorbit/actions/runs/47510316314)
+  upgraded the published x64 build 54 to build 55 in place, retained a
+  task and Calendar mode, supported a subsequent restart and completion,
+  and observed no Todorbit crash or ANR. A separate disposable API 35
+  emulator exercised actual system consent. Cancel retained build 54.
+  Approving Update installed build 55 and preserved a task after restart.
+- The owner-controlled renewal tooling passed independent review and
+  merged through [PR #37](https://github.com/2HIK4/Todorbit/pull/37).
+  Install expiry monitoring on the default branch after the first signed HTTPS
+  feed is reachable. See [Deferred verification](DEFERRED_VERIFICATION.md#signed-updater-and-dev-release-acceptance)
+  for the remaining publication gates.
+
 ## Beta 32 protected build repair (2026-12-05)
 
 - [PR #36](https://github.com/2HIK4/Todorbit/pull/36) integrated as

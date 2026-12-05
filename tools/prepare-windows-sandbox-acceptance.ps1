@@ -3,11 +3,19 @@ param(
   [switch]$VerificationOnly,
   [switch]$SmartImport,
   [string]$PreviousSetup,
-  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousSetupSha256
+  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousSetupSha256,
+  [string]$PreviousPortable,
+  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousPortableSha256,
+  [switch]$CaptureSoftwareUpdates
 )
 
-if ([bool]$PreviousSetup -ne [bool]$PreviousSetupSha256) {
-  throw 'Provide both PreviousSetup and PreviousSetupSha256.'
+if ([bool]$PreviousSetup -ne [bool]$PreviousSetupSha256 -or
+    [bool]$PreviousPortable -ne [bool]$PreviousPortableSha256) {
+  throw 'Provide both the path and digest for each previous Windows package.'
+}
+
+if ($CaptureSoftwareUpdates -and !$PreviousPortable) {
+  throw 'Software Updates capture requires the previous portable for the bridge.'
 }
 
 $ErrorActionPreference = 'Stop'
@@ -47,12 +55,36 @@ foreach ($suffix in @('setup.exe','portable.zip')) {
   Copy-Item -LiteralPath $file -Destination (Join-Path $payload $name)
   $hashes[$name] = $hash
 }
-if ($PreviousSetup) {
-  $previous = (Resolve-Path -LiteralPath $PreviousSetup).Path
-  $previousHash = (Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($previousHash -ne $PreviousSetupSha256) { throw 'Prior installer digest mismatch.' }
-  Copy-Item -LiteralPath $previous -Destination (Join-Path $payload 'previous-setup.exe')
-  $hashes['previous-setup.exe'] = $previousHash
+$previousVersion = $null
+foreach ($prior in @(
+  @{ file = $PreviousSetup; digest = $PreviousSetupSha256; suffix = 'setup.exe' },
+  @{ file = $PreviousPortable; digest = $PreviousPortableSha256; suffix = 'portable.zip' }
+)) {
+  if (!$prior.file) { continue }
+  $previous = Get-Item -LiteralPath $prior.file
+  $previousHash = (Get-FileHash -LiteralPath $previous.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($previousHash -ne $prior.digest) { throw "Prior $($prior.suffix) digest mismatch." }
+  $versionPattern = '\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?'
+  $escapedSuffix = [regex]::Escape($prior.suffix)
+  if ($previous.Name -match "^Todorbit-($versionPattern)-win-x64-$escapedSuffix$") {
+    $packageVersion = $Matches[1]
+  } elseif ($prior.suffix -eq 'setup.exe' -and $previous.VersionInfo.ProductVersion -match "^$versionPattern$") {
+    $packageVersion = $previous.VersionInfo.ProductVersion
+  } else {
+    throw "Cannot identify the release version of the prior $($prior.suffix)."
+  }
+  if ($packageVersion -eq $version -or ($previousVersion -and $previousVersion -ne $packageVersion)) {
+    throw 'Previous Windows packages must identify one release distinct from the candidate.'
+  }
+  $previousVersion = $packageVersion
+  $name = "previous-$($prior.suffix)"
+  Copy-Item -LiteralPath $previous.FullName -Destination (Join-Path $payload $name)
+  $hashes[$name] = $previousHash
+}
+if ($previousVersion) {
+  $accessibility = Join-Path $PSScriptRoot 'dev/app_automation/WindowsAccessibility.cs'
+  Copy-Item -LiteralPath $accessibility -Destination $payload
+  $hashes['WindowsAccessibility.cs'] = (Get-FileHash -LiteralPath $accessibility -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 if ($VerificationOnly -or $SmartImport) {
   foreach ($name in @('minimal.todorbit','unicode.todorbit')) {
@@ -74,7 +106,7 @@ $tableCount = switch ($schemaVersion) {
   30 { 56 }
   default { throw "Review the Sandbox table count for schema $schemaVersion." }
 }
-@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; smartImport=[bool]($VerificationOnly -or $SmartImport); artifactSource=$artifactReceipt.source} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
+@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; smartImport=[bool]($VerificationOnly -or $SmartImport); artifactSource=$artifactReceipt.source; previousVersion=$previousVersion; captureSoftwareUpdates=[bool]$CaptureSoftwareUpdates} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-sandbox-acceptance.ps1') -Destination $payload
 # Map only the two packages and this runner; never map the repository, Desktop
 # OAuth JSON, profile roots, private build configuration or token storage.
@@ -82,7 +114,7 @@ $escapedPayload = [Security.SecurityElement]::Escape($payload)
 $escapedResults = [Security.SecurityElement]::Escape($results)
 $network = if ($VerificationOnly) { 'Disable' } else { 'Enable' }
 $extra = if ($VerificationOnly) { '<ClipboardRedirection>Disable</ClipboardRedirection><AudioInput>Disable</AudioInput><PrinterRedirection>Disable</PrinterRedirection>' } else { '' }
-$nonInteractive = if ($VerificationOnly) { ' -NonInteractive' } else { '' }
+$nonInteractive = if ($VerificationOnly -or $previousVersion) { ' -NonInteractive' } else { '' }
 $configuration = @"
 <Configuration>
   <Networking>$network</Networking>
