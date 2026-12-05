@@ -17,8 +17,8 @@ if ($hasUpdateFeed) {
   }
 }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
-  throw 'Smart Import opt-in is restricted to prerelease builds.'
+if ($SmartImport -and !$hasUpdateFeed -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
+  throw 'Smart Import on a normal version requires the signed public update configuration.'
 }
 . (Join-Path $PSScriptRoot 'google-drive-release-config.ps1')
 . (Join-Path $PSScriptRoot 'dev/native-command.ps1')

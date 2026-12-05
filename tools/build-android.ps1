@@ -25,8 +25,8 @@ if ($hasUpdateFeed) {
 }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'dev/native-command.ps1')
-if ($SmartImport -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
-  throw 'Smart Import opt-in is restricted to prerelease builds.'
+if ($SmartImport -and !($hasUpdateFeed -and $Distribution -eq 'github' -and $Mode -eq 'Release') -and (Get-Content -Raw (Join-Path $repo 'pubspec.yaml')) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
+  throw 'Smart Import on a normal version requires the signed public update configuration.'
 }
 if ($Mode -eq 'Release' -and $NoPub) {
   throw 'Release builds must regenerate mode-specific Flutter plugin tooling. Omit -NoPub; stale debug registrants can include development-only plugins.'

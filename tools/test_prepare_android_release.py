@@ -313,11 +313,11 @@ class SigningWorkflowTests(unittest.TestCase):
         text = self.workflow.read_text(encoding='utf-8')
         input_block = text.split('      smart_import:\n', 1)[1].split('\npermissions:', 1)[0]
         self.assertIn('default: false', input_block)
-        guard_step = text.split('      - name: Check Smart Import prerelease gate\n', 1)[1].split(
+        guard_step = text.split('      - name: Check Smart Import release gate\n', 1)[1].split(
             '\n      - name: Materialize protected signing credentials', 1)[0]
         self.assertIn('if: inputs.smart_import', guard_step)
         self.assertIn("refs/heads/feature/todorbit-beta27-refinement", guard_step)
-        self.assertIn('Smart Import opt-in is restricted to prerelease versions.', guard_step)
+        self.assertIn('Stable Smart Import requires a protected production build', guard_step)
         self.assertIn('-Distribution github -SplitPerAbi -SmartImport:$enable', text)
         self.assertIn('-Mode Release -Distribution play -Bundle', text)
         self.assertNotIn('-Distribution play -Bundle -SmartImport', text)
@@ -347,7 +347,16 @@ class SigningWorkflowTests(unittest.TestCase):
             (root / 'pubspec.yaml').write_text('name: life_manager\nversion: 1.0.19+54\n', encoding='utf-8')
             stable_ver = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=20)
             self.assertNotEqual(stable_ver.returncode, 0)
-            self.assertIn('prerelease versions', stable_ver.stderr)
+            self.assertIn('Stable Smart Import requires', stable_ver.stderr)
+
+            signed = dict(env, SIGNED_PUBLIC_FEED='true', VERIFY_ONLY='false',
+                          PUBLIC_UPDATE_KEY='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=')
+            stable_signed = subprocess.run(args, cwd=root, env=signed, capture_output=True, text=True, timeout=20)
+            self.assertEqual(stable_signed.returncode, 0, stable_signed.stderr)
+            verify_only = subprocess.run(args, cwd=root, env=dict(signed, VERIFY_ONLY='true'),
+                                         capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(verify_only.returncode, 0)
+            self.assertIn('Stable Smart Import requires', verify_only.stderr)
 
     def test_cleanup_runs_the_workflow_script_with_disposable_files(self):
         pwsh = shutil.which('pwsh')

@@ -22,8 +22,9 @@ and a normal GitHub release. Legacy Android requires the tag, release
 metadata and signed APK version name to agree. A normal build with Smart
 Import needs its
 [Stable promotion checks](DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
-and reviewed packaging eligibility. Obtain fresh approval for the exact
-artifacts generated for that version.
+and reviewed packaging eligibility. Enable it on the protected release ref
+with the signed public feed configuration. Stable Android packages use the
+normal protected signing lane. Obtain fresh approval for the exact artifacts.
 
 Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
 the intended sequence, source commit, package paths, URLs, version and build.

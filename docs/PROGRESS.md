@@ -1,5 +1,16 @@
 # Progress
 
+## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
+
+- Allocate 1.0.19 build 56 for a normal release visible to both old
+  update channels. Smart Import is enabled through the existing protected
+  production builds with the signed public feed configuration.
+- Use applicable automated and earlier live evidence for promotion.
+  Preserve owner reports separately and record deferred OEM, physical
+  performance and duplicate live Drive work in the acceptance ledger.
+- The exact rebuilt artifacts still need runtime checks, owner approval
+  and local feed signing before delivery.
+
 ## Stable promotion owner report (2026-12-05)
 
 The owner reported passing SI-01 through SI-04 and authorized the Stable

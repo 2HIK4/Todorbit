@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       smart_import:
-        description: Enable Smart Import for Experimental GitHub APKs (prerelease versions only)
+        description: Enable Smart Import for GitHub APKs on the protected release branch
         required: false
         type: boolean
         default: false
@@ -66,15 +66,22 @@ jobs:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-      - name: Check Smart Import prerelease gate
+      - name: Check Smart Import release gate
         if: inputs.smart_import
         shell: pwsh
+        env:
+          SIGNED_PUBLIC_FEED: ${{ inputs.signed_public_feed }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+          PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
         run: |
           if ($env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement') {
             throw 'Smart Import opt-in is restricted to the Experimental branch.'
           }
           if ((Get-Content -Raw pubspec.yaml) -notmatch '(?m)^version:\s*\d+\.\d+\.\d+-[0-9A-Za-z]') {
-            throw 'Smart Import opt-in is restricted to prerelease versions.'
+            if ($env:SIGNED_PUBLIC_FEED -ne 'true' -or $env:VERIFY_ONLY -ne 'false' -or
+                !$env:PUBLIC_UPDATE_KEY -or [Convert]::FromBase64String($env:PUBLIC_UPDATE_KEY).Length -ne 32) {
+              throw 'Stable Smart Import requires a protected production build with the signed public update configuration.'
+            }
           }
       - name: Materialize protected signing credentials
         shell: pwsh

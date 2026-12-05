@@ -7,15 +7,18 @@ physical Android and Windows widget checks, additional performance
 testing, and extra screenshots and notification-dot demonstrations.
 These checks were deferred.
 
-The owner reported SI-01 through SI-04 as successful. Promotion remains
-pending review of the build-bound receipts and measured performance.
-See the [manual acceptance ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05).
-The promotion prerequisites include
-Windows composition evidence, physical Android Profile evidence, and
-physical Android upgrade, data retention, OEM Smart Import and Sync
-convergence. Review the normal packaging eligibility after completing
-the applicable prerequisites. Beta 32 evidence remains bound to those
-Experimental release artifacts.
+The owner reported SI-01 through SI-04 as successful. The
+[manual acceptance ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05)
+keeps those observations separate from source and artifact receipts.
+
+The 1.0.19 promotion uses signed Android upgrade and 16 KiB runtime checks,
+native file-delivery checks, isolated Windows migration and Calendar checks,
+and import/Sync transaction checks. Older evidence remains scoped to its
+recorded binaries. Repeat package acceptance on the rebuilt Stable artifacts.
+OEM-only observations, elevated Windows composition tracing, physical Android
+Profile measurements, and live paired Drive repetition are deferred for this
+release after review of the applicable automated and prior live evidence.
+Do not defer a reproduced data-safety, update, migration or convergence defect.
 
 ## Smart Import Beta 31 Experimental — Owner-approved deferrals & release gates (2026-12-02)
 

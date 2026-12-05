@@ -22,6 +22,15 @@ measurement evidence is pending review for the promotion decision.
 | SI-03 | Pass reported | Prior host performance and Android emulator evidence. | Physical Android Profile build and device, measured UI/raster frames and memory for the fixtures. |
 | SI-04 | Pass reported | Prior live Sync receipts and Beta 32 packaged/synthetic Sync checks. | Exact builds, exercised Sync mode and sanitized paired convergence result showing the preview stayed local and Apply converged once. |
 
+## Stable decision for 1.0.19
+
+For this promotion, the required behavior is checked on isolated runtimes and
+artifact receipts. SI-01 OEM-only behavior, SI-02 elevated composition
+measurements, SI-03 physical Profile and memory measurements, and SI-04
+another live Drive pairing remain deferred. Their owner-reported results
+are recorded above. Use the existing steps if these checks are resumed.
+The protected builds still require exact package acceptance and approval.
+
 ## SI-01 · Physical Android OEM and upgrade
 
 Setup. Use a clean spare ARM64 phone or separate empty Android user. Verify the published Beta 31 arm64 APK and the unpublished Beta 32 arm64 APK against their recorded hashes. Use the same Android user for both. Stage minimal.todorbit and mixed.todorbit over USB.
