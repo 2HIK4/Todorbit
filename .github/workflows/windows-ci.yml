@@ -166,7 +166,15 @@ jobs:
           if ($selfTest.ExitCode -ne 0) { exit $selfTest.ExitCode }
       - name: Compile installer
         shell: pwsh
-        run: ./installer/build-installer.ps1 -Compiler $env:TODORBIT_ISCC
+        env:
+          SIGNED_PUBLIC_FEED: ${{ inputs.signed_public_feed }}
+          PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
+        run: |
+          $feedPin = @{}
+          if ($env:SIGNED_PUBLIC_FEED -eq 'true') {
+            $feedPin.UpdateFeedPublicKey = $env:PUBLIC_UPDATE_KEY
+          }
+          ./installer/build-installer.ps1 -Compiler $env:TODORBIT_ISCC @feedPin
       - name: Release candidate checksums
         shell: pwsh
         run: ./tools/write-release-checksums.ps1

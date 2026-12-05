@@ -2,6 +2,7 @@ param(
   [string]$Compiler = '',
   [string]$GoogleDriveConfigPath = '',
   [string]$OutputDirectory = '',
+  [string]$UpdateFeedPublicKey = '',
   [switch]$AllowDisabledDrive
 )
 
@@ -78,12 +79,22 @@ if (-not (Test-Path -LiteralPath $outDir)) {
 $buildReceipt = Get-Content -Raw -LiteralPath (Join-Path $bundle 'data\todorbit-build.json') | ConvertFrom-Json
 $association = @()
 if ($buildReceipt.smartImportEnabled -eq $true) {
-  if ($version -notmatch '^\d+\.\d+\.\d+-[0-9A-Za-z]') {
-    throw 'Smart Import associations are restricted to prerelease builds.'
-  }
-  $aotHash = (Get-FileHash -LiteralPath (Join-Path $bundle 'data\app.so') -Algorithm SHA256).Hash
+  $aot = Join-Path $bundle 'data\app.so'
+  $aotHash = (Get-FileHash -LiteralPath $aot -Algorithm SHA256).Hash
   if ($buildReceipt.aotSha256 -ne $aotHash) {
     throw 'Smart Import build receipt does not match the Windows payload.'
+  }
+  if ($version -notmatch '^\d+\.\d+\.\d+-[0-9A-Za-z]') {
+    $feedUrl = 'https://2hik4.github.io/Todorbit/updates/feed.json'
+    $key = [Convert]::FromBase64String($UpdateFeedPublicKey)
+    if ($key.Length -ne 32 -or [Convert]::ToBase64String($key) -cne $UpdateFeedPublicKey) {
+      throw 'Stable Smart Import associations require the production public update key.'
+    }
+    $snapshot = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($aot))
+    if ($snapshot.IndexOf($feedUrl, [StringComparison]::Ordinal) -lt 0 -or
+        $snapshot.IndexOf($UpdateFeedPublicKey, [StringComparison]::Ordinal) -lt 0) {
+      throw 'The Windows payload does not contain the configured production update feed pin.'
+    }
   }
   $association = @('/DSmartImportEnabled')
 }
