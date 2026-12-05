@@ -271,8 +271,67 @@ handling and routes remain in use.
   preference is profile-local. Today historical sections, Overdue and
   Completed Tasks sections, and desktop Quick Search grouping remain open.
 
-The next bounded unit is checklist Enter focus. The attached worktree has
-one uncommitted test-only modification in
-`test/task_composition_widget_test.dart` to exercise three consecutive
-keyboard submissions with the same focused field. No checklist production
-changes are present in this checkpoint.
+## Usage checkpoint — Phase 4 reproduction (2026-12-05)
+
+- Account-level Codex usage is available through the supported desktop
+  tool. The five-hour window reported 32% remaining at the work-stop
+  decision. Pause under the approximately 30% threshold. Continue only
+  on the owner's explicit instruction.
+- Branch `codex/smart-import-2`; worktree
+  `C:/Users/User/.codex/worktrees/smart-import-2/life_manager`; base
+  `051b49058a3c12d57ec7cd84616c06c484d2bfc5`. The latest product
+  implementation commit is `cd0a518`. `git rev-parse HEAD` identifies
+  the latest checkpoint commit. The branch is local and isolated.
+- Committed changes span the task-series editor, event editor, task and
+  event list grouping, scoped task Trash, app controller, appearance
+  preference store, mobile shell and settings, targeted tests, TDAT
+  registry and development docs. Run `git diff --name-status v1.0.19` for
+  the exact inventory. The sole uncommitted change is the checklist
+  regression in `test/task_composition_widget_test.dart`. It has no
+  production code dependency on unfinished implementation.
+- No migration for this assignment. Stable's database schema 30 and
+  import wire schema 29 remain in use. No merge conflicts, public
+  publication or private acceptance artifacts. Linux preview integration
+  is outstanding. Database and UI verification used disposable fixtures.
+- **FAIL**, expected baseline reproduction in TDAT
+  `.buildlog/verify/20261205-224730-5808/result.json`. Format and scoped
+  analysis passed. The draft-subtask test passed. The saved checklist
+  test lost focus after the first Done action, before the second entry.
+  No non-TDAT tests were performed.
+
+### Resume
+
+1. Inspect `git status --short --branch`, this checkpoint and the existing
+   dirty regression. Reuse its failing receipt above.
+2. Update `lib/features/shared/checklist_entry.dart` to own a persistent
+   focus node and keep the field focused at text-input completion.
+   Use one composition-aware submission handler that serializes saves,
+   preserves text on failure and scrolls the field into view when its
+   row moves. Route both the draft and saved callbacks through it.
+   Keep each editor's existing save/cancel boundary.
+3. Verify through TDAT:
+
+   ~~~powershell
+   ./tools/dev/verify.ps1 -Mode Quick -ChangedPaths lib/features/shared/checklist_entry.dart,lib/features/workspace/task_editor.dart,lib/features/workspace/task_composition_section.dart -Tests test/task_composition_widget_test.dart -InactivityTimeoutSeconds 240 -TimeoutSeconds 300
+   ~~~
+
+4. Finish the open phase work below before building and delivering private
+   acceptance artifacts. Check the five-hour account allowance before
+   starting a large unit or build.
+
+### Remaining requirements and release blockers
+
+| Phase | Remaining work |
+| --- | --- |
+| 1 — recurring management | Event series actions directly on group headers, full multi-generation edits, exception and alarm fidelity, time-zone/DST and platform verification. Complete consistent scope access in all occurrence and event entry points. |
+| 2 — organization | Completed Tasks and Overdue sections, Today history and search grouping parity, remaining expansion and boundary verification. |
+| 3 — Android navigation | Physical APK acceptance including rotation, Android Back and supported native deep links. Host compact, tablet and Shared Files checks passed. |
+| 4 — checklist, icons, Today layout | Apply and verify the reproduced checklist focus fix. Audit adjacent sequential input, IME and failure behavior. Add purposeful icons and address the desktop Today width/alignment. The referenced screenshot was absent from the text attachment. |
+| 5–6 — import v2 and scale | Implement the feature matrix through real editors/repositories, preserve v1 and create-only behavior, add bounded scalable admission and measure large preview/Apply cases. |
+| 7–8 — provenance and delivery | Build persistent history, transaction-safe selective/full rollback and reviewed legacy recovery. Add global drop and multi-file delivery. Reconcile Linux preview and verify native shell and lifecycle boundaries. |
+| 9–10 — docs, governance and skills | Publish versioned schema and AI guides in source, validate examples, add in-app discovery and copy instructions, and update Todorbit/general skills and lasting parity governance. |
+| 11–13 — integration and acceptance | Complete affected TDAT data integrity, migration, Sync, compatibility, platform and performance gates; retain independent high-risk review. Allocate a private build version and prepare Windows, Android and applicable Linux artifacts with hashes. Deliver owner manual guide, synthetic files and draft announcements. Public release requires owner acceptance and explicit approval. |
+
+Mandatory exact-candidate checks and any required fallback remain open
+release blockers. The TDAT-first policy and non-TDAT documentation rules
+are in [Testing](TESTING.md#tdat-and-fallback-verification).

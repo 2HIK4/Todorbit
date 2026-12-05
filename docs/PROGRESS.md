@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import 2.0 usage checkpoint (2026-12-05)
+
+Work paused after reproducing checklist focus loss and reaching 32%
+remaining in the five-hour account window. Read the
+[resume checkpoint](SMART_IMPORT_2_CHECKPOINT.md#usage-checkpoint--phase-4-reproduction-2026-12-05)
+for the isolated branch, the pending test and exact next TDAT check.
+Private acceptance and public release gates remain open.
+
 ## Smart Import 2.0 scoped lists and Android navigation (2026-12-05)
 
 Scoped task and event lists group matching series. Past Events is collapsed

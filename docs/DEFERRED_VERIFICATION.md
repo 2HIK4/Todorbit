@@ -2,11 +2,14 @@
 
 ## Smart Import 2.0
 
-**NOT RUN** for the new development branch. The Smart Import v1 evidence
-remains scoped to its original source and artifacts. Track pending work and
-verification in the [development checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
-The owner will perform manual acceptance. Carry any mandatory check left
-outstanding by the usage threshold as an explicit release blocker.
+**NOT RUN** for private acceptance and new release gates. Completed
+targeted verification and the reproduced checklist failure are recorded
+in the [development checkpoint](SMART_IMPORT_2_CHECKPOINT.md#usage-checkpoint--phase-4-reproduction-2026-12-05).
+Work paused at the account usage threshold. The pending TDAT and exact
+candidate gates for data integrity, migration/compatibility, Sync,
+scalability and platform/native delivery remain release blockers. Required
+independent review and owner manual acceptance are also open. Stable
+v1 evidence retains its original scope.
 
 ## Normal release and Smart Import promotion
 

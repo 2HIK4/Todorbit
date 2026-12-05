@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 checklist baseline before usage checkpoint (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-224730-5808/result.json`
+  reproduced focus loss after the first checklist Done action. Format,
+  scoped analysis and the draft-subtask case passed. The uncommitted
+  regression stays available for the resumed implementation.
+- Five-hour account allowance reported 32% remaining at the stop decision.
+  Mandatory outstanding release checks remain blockers. No non-TDAT
+  tests were performed.
+
 ## Smart Import 2.0 past events and Android navigation (2026-12-05)
 
 - **PASS** TDAT Quick `.buildlog/verify/20261205-223857-4369/result.json`
