@@ -7,6 +7,7 @@ import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/recurrence.dart';
 import 'package:life_manager/domain/series_edit.dart';
+import 'package:life_manager/domain/task_resources.dart';
 import 'package:life_manager/domain/scheduling_models.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -418,6 +419,82 @@ void main() {
       throwsStateError,
     );
   });
+
+  test(
+    'series edits preserve occurrence-owned composition and history',
+    () async {
+      final before = await dailyWeek();
+      final selected = on(before, '2026-10-19');
+      final checklisted = on(before, '2026-10-20');
+      final linked = on(before, '2026-10-21');
+      final timed = on(before, '2026-10-22');
+      final archived = on(before, '2026-10-23');
+      final trashed = on(before, '2026-10-24');
+      final pristine = on(before, '2026-10-25');
+
+      await repository.addChecklistItem(checklisted.id, 'Keep this step');
+      await repository.addExternalResource(
+        linked.id,
+        TaskResourceKind.url,
+        'https://example.com/reference',
+      );
+      await repository.addManualTime(
+        timed.id,
+        DateTime.utc(2026, 10, 22, 8),
+        DateTime.utc(2026, 10, 22, 9),
+        'Recorded work',
+      );
+      await repository.archiveTask(archived);
+      await repository.deleteTask(trashed.id);
+
+      final preview = await repository.previewSeriesEdit(
+        selected: selected,
+        scope: SeriesEditScope.thisAndFuture,
+        draft: const TaskDraft(
+          title: 'Shorter plan',
+          scheduledDate: '2026-10-19',
+        ),
+        rule: RecurrenceRule(
+          kind: RecurrenceKind.daily,
+          startDate: '2026-10-19',
+          maxOccurrences: 1,
+        ),
+      );
+      expect(
+        preview.impacts
+            .where((impact) => impact.kind == SeriesImpactKind.exclude)
+            .map((impact) => impact.taskId),
+        [pristine.id],
+      );
+      await repository.applySeriesEdit(preview, {
+        '2026-10-19': SeriesCollisionChoice.combine,
+      });
+
+      final occurrenceIds =
+          (await database
+                  .customSelect(
+                    'SELECT task_id FROM recurrence_occurrences WHERE task_id IS NOT NULL',
+                  )
+                  .get())
+              .map((row) => row.read<String>('task_id'));
+      expect(
+        occurrenceIds,
+        unorderedEquals([
+          selected.id,
+          checklisted.id,
+          linked.id,
+          timed.id,
+          archived.id,
+          trashed.id,
+        ]),
+      );
+      final work = await database
+          .customSelect('SELECT task_id FROM time_entries')
+          .getSingle();
+      expect(work.read<String>('task_id'), timed.id);
+      expect(await repository.taskResources(linked.id), hasLength(1));
+    },
+  );
 
   test('entire series changes pending rule while preserving completed and edited history', () async {
     final before = await dailyWeek();

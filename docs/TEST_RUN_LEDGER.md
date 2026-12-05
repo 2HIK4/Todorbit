@@ -1,5 +1,19 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 recurrence edit data guard (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222044-0399/result.json`
+  reproduced the preview's incorrect exclusion of records with checklists,
+  links, time entries, Archive and Trash state.
+- **FAIL** `.buildlog/verify/20261205-222152-8345/result.json` identified a
+  Dart string escaping error before tests. Corrected and reran the affected
+  check.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222205-6782/result.json`
+  passed format, analysis, all 11 cases in
+  `test/series_edit_repository_test.dart`, and diff check. The fix changed a
+  destructive repository boundary, so the previous receipt was ineligible
+  for reuse. No non-TDAT tests were performed.
+
 ## Smart Import 2.0 recurring task group routes (2026-12-05)
 
 - **FAIL** TDAT Quick before the fix

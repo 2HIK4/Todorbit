@@ -148,6 +148,27 @@ lifecycle. Occurrences remain individually accessible in the group.
   were used. No schema or sync format change was required.
 - Five-hour account allowance remaining after Phase 1A was 76%.
 
-Next action is to prove and address the recurrence edit preview's
-occurrence-owned data guard. Then complete scoped delete and event edit
-handling on the existing recurrence paths.
+## Phase 1B — protect occurrence-owned records
+
+Series edits now protect archived and trashed occurrences and ones with
+checklists, subtasks, resources, work history, timers, reminders, alarms
+or goal links. The preview and transactional recheck use the same record
+classification. The only cleanup candidates are unmodified generated rows
+without protected state.
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222044-0399/result.json`.
+  The new repository scenario showed the previous preview would exclude
+  linked and historical occurrences with the pristine one.
+- **FAIL** Initial changed-source formatting at
+  `.buildlog/verify/20261205-222152-8345/result.json`. The SQL JSON path
+  needed a raw Dart string. The subsequent receipt supersedes this result.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222205-6782/result.json`.
+  `verify.ps1 -Mode Quick -ChangedPaths lib/data/series_edit_repository.dart
+  -Tests test/series_edit_repository_test.dart -InactivityTimeoutSeconds 240
+  -TimeoutSeconds 300` passed format, analysis, 11 isolated repository cases
+  and diff checking. Existing coverage includes stale revision and
+  basic migration behavior. No migration or sync-format change was added.
+- Five-hour account allowance remaining after Phase 1B was 72%.
+
+Next action is to add scoped task deletion with a transactional recurrence
+cutoff and reversible occurrence Trash, then verify event scope behavior.
