@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-05 Signed update recovery and Windows shutdown
+
+Restart a rejected partial signed asset at most once and verify the original
+approved hash before staging. A Windows helper that has acknowledged the
+handoff still needs a separate, per-attempt authorization. Keep the planner
+recoverable before authorization, bar new input and backup and restore
+publication during teardown, and retain the open editor if late preflight
+checks defer an update during normal window close.
+
 ## 2026-12-03 Beta 31 publication provenance and channels
 
 Preserve the published tag and asset identities. PR #33 changes the signed

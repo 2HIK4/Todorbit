@@ -249,7 +249,7 @@ class UpdateController extends ChangeNotifier {
     if (existing < candidate.size) await checkSpace(candidate.size - existing);
     phase = UpdatePhase.downloading;
     _notify();
-    final file = await transfer.download(
+    Future<File> fetch() => transfer.download(
       uri: candidate.uri,
       target: target,
       size: candidate.size,
@@ -261,6 +261,17 @@ class UpdateController extends ChangeNotifier {
         _notify();
       },
     );
+    File file;
+    try {
+      file = await fetch();
+    } on UpdateResumeRejected {
+      if (_closed) return;
+      await transfer.discard(target);
+      received = 0;
+      await checkSpace(candidate.size);
+      if (_closed || !available) return;
+      file = await fetch();
+    }
     await _verify(selected, candidate, file);
   }
 

@@ -3,9 +3,92 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/data/update_helper_launcher.dart';
+import 'package:life_manager/platform/windows_update_install.dart';
 import 'package:path/path.dart' as path;
 
 void main() {
+  test(
+    'failure to close the companion keeps the existing profile live',
+    () async {
+      final actions = <String>[];
+      final error = StateError('Companion unavailable');
+      await expectLater(
+        finishWindowsUpdateHandoff(
+          fence: (action) async => action(),
+          checkExit: () async => actions.add('check'),
+          closeCompanion: () async => throw error,
+          reserveInput: () async =>
+              () => actions.add('release input'),
+          closeProfile: () async => actions.add('close'),
+          authorize: () async => actions.add('authorize'),
+          showRecovery: () => actions.add('recover'),
+        ),
+        throwsA(same(error)),
+      );
+      expect(actions, ['check']);
+    },
+  );
+
+  test('a late guard refusal releases planner input before teardown', () async {
+    var hasFocus = true;
+    var reachedShutdown = false;
+    var checks = 0;
+    final error = StateError('New editor opened');
+    await expectLater(
+      finishWindowsUpdateHandoff(
+        fence: (action) async => action(),
+        checkExit: () async {
+          if (++checks > 1) {
+            expect(hasFocus, isFalse);
+            throw error;
+          }
+        },
+        closeCompanion: () async {},
+        reserveInput: () async {
+          hasFocus = false;
+          return () => hasFocus = true;
+        },
+        closeProfile: () async => reachedShutdown = true,
+        authorize: () async => fail('Unsafe update was authorized'),
+        showRecovery: () => fail('Profile is still running'),
+      ),
+      throwsA(same(error)),
+    );
+    expect(hasFocus, isTrue);
+    expect(reachedShutdown, isFalse);
+  });
+
+  test('authorization failure after shutdown requires reopening', () async {
+    final actions = <String>[];
+    final error = FileSystemException('Authorization could not be written');
+    await expectLater(
+      finishWindowsUpdateHandoff(
+        fence: (action) async {
+          actions.add('reserve');
+          await action();
+          actions.add('release restore fence');
+        },
+        checkExit: () async => actions.add('check'),
+        closeCompanion: () async => actions.add('companion'),
+        reserveInput: () async =>
+            () => actions.add('release input'),
+        closeProfile: () async => actions.add('close'),
+        authorize: () async => throw error,
+        showRecovery: () => actions.add('recover'),
+      ),
+      throwsA(same(error)),
+    );
+    expect(actions, [
+      'reserve',
+      'check',
+      'companion',
+      'check',
+      'close',
+      'release restore fence',
+      'recover',
+    ]);
+  });
+
   test(
     'Windows helper acknowledges handoff and continues independently',
     () async {

@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/update_controller.dart';
+import 'package:life_manager/data/resumable_update_download.dart';
 import 'package:life_manager/data/signed_update_feed.dart';
 import 'package:life_manager/data/software_update_service.dart';
 import 'package:life_manager/features/settings/update_panel.dart';
@@ -31,6 +32,8 @@ void main() {
   var downloads = 0;
   var tamper = false;
   var offline = false;
+  var rejectRange = false;
+  final ranges = <String?>[];
 
   String timestamp(DateTime value) => DateTime.utc(
     value.year,
@@ -109,6 +112,8 @@ void main() {
     downloads = 0;
     tamper = false;
     offline = false;
+    rejectRange = false;
+    ranges.clear();
     envelope = await sign(candidate: release());
     server.listen((request) async {
       if (offline) {
@@ -117,7 +122,13 @@ void main() {
         request.response.add(envelope);
       } else {
         downloads++;
-        request.response.add(tamper ? List.filled(bytes.length, 5) : bytes);
+        final range = request.headers.value(HttpHeaders.rangeHeader);
+        ranges.add(range);
+        if (rejectRange && range != null) {
+          request.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+        } else {
+          request.response.add(tamper ? List.filled(bytes.length, 5) : bytes);
+        }
       }
       await request.response.close();
     });
@@ -325,6 +336,35 @@ void main() {
       expect(restarts, [false, true]);
     },
   );
+
+  _networkTest('a rejected range restarts the signed download once', () async {
+    rejectRange = true;
+    final digest = hashes.sha256.convert(bytes).toString();
+    final target = File('${root.path}/packages/$digest/fixture.zip');
+    await target.parent.create(recursive: true);
+    await File('${target.path}.part').writeAsBytes(bytes.take(5).toList());
+    await File('${target.path}.part.json').writeAsString(
+      jsonEncode(
+        ResumableUpdateDownload.identity(
+          origin.resolve('fixture.zip'),
+          bytes.length,
+          digest,
+          '1.0.0-dev.2+2',
+        ),
+      ),
+    );
+    final neededSpace = <int>[];
+    final updates = controller(
+      checkSpace: (needed) async => neededSpace.add(needed),
+    );
+    addTearDown(updates.dispose);
+    await updates.start();
+    await updates.download();
+    expect(ranges, ['bytes=5-', null]);
+    expect(neededSpace, [bytes.length - 5, bytes.length]);
+    expect(updates.ready, isTrue);
+    expect(await target.readAsBytes(), bytes);
+  });
 
   _networkTest('withdrawn release cannot be installed after staging', () async {
     final updates = controller(

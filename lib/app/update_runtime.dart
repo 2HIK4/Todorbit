@@ -15,7 +15,7 @@ import 'update_controller.dart';
 
 Future<UpdateController?> openUpdateRuntime({
   required Future<void> Function() checkWindowsExit,
-  required Future<void> Function() beforeWindowsExit,
+  required WindowsUpdateHandoff beforeWindowsExit,
 }) async {
   if (PrivateTestEnvironment.enabled ||
       !(Platform.isWindows || Platform.isAndroid)) {

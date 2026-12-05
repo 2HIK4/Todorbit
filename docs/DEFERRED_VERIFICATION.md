@@ -611,9 +611,10 @@ product audit was never established and is not claimed by this scoped review.
 
 ## Signed updater and Dev release acceptance
 
-- Before public promotion, provision the owner HTTPS feed and a separate
-  offline public feed signer. Verify the actual legacy bridge packages with
-  public release identities and approved app configuration. Test old Stable
+- The owner provisioned the offline signer and configured the public key.
+  Verify the actual legacy bridge packages with public release identities
+  and approved app configuration. Deploy the signed HTTPS feed only after
+  the reviewed packages are available. Test old Stable
   and Pre-release profiles and review the Smart Import normal-tag gate.
   Repeat actual registered Windows and signed Android in-app approval and
   recovery on isolated systems before publishing.

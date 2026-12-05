@@ -1,5 +1,17 @@
 # Persistent test run ledger
 
+## Beta 32 independent review repairs (2026-12-05)
+
+- **PASS, focused Windows host verification.** TDAT receipt
+  `.buildlog/verify/20261205-110003-3814/result.json` records 44 cases
+  covering signed lifecycle, range and interruption recovery, Windows helper
+  authorization, and SQLite backup/restore fencing. The first analysis
+  attempt reached the 120-second inactivity watchdog. The bounded rerun
+  completed. The final native window-close callback was separately analyzed.
+- These tests cover the repaired source and local handoff fixtures.
+  Exact protected packages, device upgrade, cloud and shell acceptance remain
+  pending.
+
 ## Owner manual acceptance of Todorbit Dev (2026-12-04)
 
 **PASS, owner-reported Dev acceptance.** The owner installed Dev 3 and

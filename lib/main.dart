@@ -388,6 +388,13 @@ Future<void> _prepareApplication(
   var restarting = false;
   final editorNavigation = EditorNavigationController();
   Future<void> checkUpdateExit() async {
+    if (backupService.snapshotInProgress ||
+        await backupService.hasScheduledRestore() ||
+        await backupService.restoreAwaitingOpen()) {
+      throw StateError(
+        'Finish the backup or restore before installing the update.',
+      );
+    }
     if (restarting || controller.activeTimer != null || privacy.locked) {
       throw StateError(
         'Finish the active session before installing the update.',
@@ -396,26 +403,39 @@ Future<void> _prepareApplication(
     if (editorNavigation.isAttached) {
       throw StateError('Finish editing before installing the update.');
     }
-    if (backupService.snapshotInProgress ||
-        await backupService.hasScheduledRestore() ||
-        await backupService.restoreAwaitingOpen()) {
-      throw StateError(
-        'Finish the backup or restore before installing the update.',
-      );
-    }
   }
 
-  Future<void> beforeUpdateExit() async {
-    await backupService.withRestoreFence(() async {
-      await checkUpdateExit();
+  Future<void> beforeUpdateExit(
+    Future<void> Function() authorize,
+    Future<VoidCallback> Function() reserveInput,
+  ) => finishWindowsUpdateHandoff(
+    fence: backupService.withUpdateExitFence,
+    checkExit: checkUpdateExit,
+    closeCompanion: () async {
+      final companion = NativeWidgetService();
+      if (companion.isAvailable) await companion.close();
+    },
+    reserveInput: reserveInput,
+    closeProfile: () async {
       restarting = true;
       await sync?.shutdown();
       await privacy.shutdown();
-      final companion = NativeWidgetService();
-      if (companion.isAvailable) await companion.close();
       await database.close();
-    });
-  }
+    },
+    authorize: authorize,
+    showRecovery: () {
+      runApp(
+        const MaterialApp(
+          home: StartupPage(
+            children: [
+              Text('The update could not finish.'),
+              Text('Close and reopen Todorbit to continue.'),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 
   Future<void> restartAfterRestore() async {
     if (restarting) return;
@@ -693,7 +713,11 @@ class LifeManagerApp extends ConsumerStatefulWidget {
   final bool mobileLayout;
   final EditorNavigationController? editorNavigation;
   final Future<void> Function()? checkUpdateExit;
-  final Future<void> Function()? beforeUpdateExit;
+  final Future<void> Function(
+    Future<void> Function() authorize,
+    Future<VoidCallback> Function() reserveInput,
+  )?
+  beforeUpdateExit;
 
   @override
   ConsumerState<LifeManagerApp> createState() => _LifeManagerAppState();
@@ -791,7 +815,8 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
     try {
       final updates = await openUpdateRuntime(
         checkWindowsExit: widget.checkUpdateExit!,
-        beforeWindowsExit: widget.beforeUpdateExit!,
+        beforeWindowsExit: (authorize) =>
+            widget.beforeUpdateExit!(authorize, _reserveUpdateInput),
       );
       if (!mounted) {
         updates?.dispose();
@@ -804,8 +829,43 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
     }
   }
 
+  bool _updateInputReserved = false;
+  bool _handlingUpdateExit = false;
+
+  Future<VoidCallback> _reserveUpdateInput() async {
+    final navigator = _navigator.currentState;
+    if (navigator == null) throw StateError('Todorbit is closing.');
+    final route = DialogRoute<void>(
+      context: navigator.context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(content: Text('Preparing to install the update…')),
+      ),
+    );
+    void release() {
+      _updateInputReserved = false;
+      if (route.isActive) navigator.removeRoute(route);
+    }
+
+    _updateInputReserved = true;
+    try {
+      unawaited(navigator.push(route));
+      await WidgetsBinding.instance.endOfFrame.timeout(
+        const Duration(seconds: 3),
+      );
+    } catch (_) {
+      release();
+      rethrow;
+    }
+    return release;
+  }
+
   @override
   Future<AppExitResponse> didRequestAppExit() async {
+    if (_updateInputReserved || _handlingUpdateExit) {
+      return AppExitResponse.cancel;
+    }
     final updates = _updates;
     if (Platform.isWindows &&
         updates != null &&
@@ -814,13 +874,27 @@ class _LifeManagerAppState extends ConsumerState<LifeManagerApp>
         _navigator.currentState?.canPop() == false &&
         ref.read(appControllerProvider).activeTimer == null &&
         !ref.read(privacyManagerProvider).locked) {
-      final editor = widget.editorNavigation;
-      if (editor?.isAttached == true) {
-        // Let the existing editor decide whether Windows may close. A close
-        // with an attached editor defers installation to a later opportunity.
-        if (!await editor!.confirmLeave()) return AppExitResponse.cancel;
-      } else {
-        await updates.install(restart: false);
+      _handlingUpdateExit = true;
+      try {
+        final editor = widget.editorNavigation;
+        if (editor?.isAttached != true) {
+          await updates.install(restart: false);
+          if (!mounted ||
+              ref.read(appControllerProvider).activeTimer != null ||
+              ref
+                      .read(appControllerProvider)
+                      .backupService
+                      ?.snapshotInProgress ==
+                  true) {
+            return AppExitResponse.cancel;
+          }
+        }
+        // Preflight can yield long enough for an editor to open.
+        if (editor?.isAttached == true && !await editor!.confirmLeave()) {
+          return AppExitResponse.cancel;
+        }
+      } finally {
+        _handlingUpdateExit = false;
       }
     }
     return AppExitResponse.exit;

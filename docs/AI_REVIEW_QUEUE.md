@@ -546,9 +546,6 @@ ARCH-01 is independently **APPROVED AFTER REPAIRS** and archived in
 
 ## Signed update redesign
 
-- **Pending independent release engineering and security review.**
-  Review the signed metadata and replay boundary, feed key provisioning,
-  APK identity, Windows handoff and migration/recovery against the exact
-  public bridge candidate. The implementer's native portable evidence is
-  recorded separately. Require the owner approval and release gates before
-  changing production metadata or distributing a public update.
+- Source review and repairs are recorded in [review history](AI_REVIEW_HISTORY.md).
+  Exact package, migration and release acceptance are tracked in
+  [Deferred verification](DEFERRED_VERIFICATION.md).

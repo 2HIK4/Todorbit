@@ -1,5 +1,18 @@
 # Progress
 
+## Beta 32 production build preparation (2026-12-05)
+
+- Verified the owner-provisioned Actions variable contains a canonical
+  32-byte Ed25519 public key. Reference SHA-256 of the raw bytes
+  `c9aa6547a3a0501a454ffb63b8c1963a648326027acd07a462fc69195ace1d88`.
+- Independent review of [PR #36](https://github.com/2HIK4/Todorbit/pull/36)
+  found a signed download retry loop and Windows interruption hazards. The
+  repairs restart a rejected partial once, close the companion before
+  shutting down the planner, reserve backup and restore writes through
+  handoff, and keep new editor input from racing the final exit checks.
+- Confirmed the existing Dev 4 loopback envelope still matched the verified
+  receipt. The public release and production signing gates remain separate.
+
 ## Unified update public release preparation (2026-12-04)
 
 - Owner manually accepted the Dev 3 → Dev 4 automatic update after closing

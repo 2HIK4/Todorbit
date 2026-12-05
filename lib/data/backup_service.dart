@@ -46,9 +46,13 @@ class BackupService {
   BackupService(this.databaseFile);
   static final _restoreFences = <String>{};
   int _activeSnapshots = 0;
+  bool _updateExitReserved = false;
   bool get snapshotInProgress => _activeSnapshots > 0;
 
   Future<T> _whileSnapshot<T>(Future<T> Function() action) async {
+    if (_updateExitReserved) {
+      throw StateError('Todorbit is closing to install an update.');
+    }
     _activeSnapshots++;
     try {
       return await action();
@@ -61,6 +65,13 @@ class BackupService {
   /// Order a confirmed import entirely before or after publishing a pending
   /// restore marker. The fence also covers startup database replacement.
   Future<T> withRestoreFence<T>(Future<T> Function() action) async {
+    if (_updateExitReserved) {
+      throw StateError('Todorbit is closing to install an update.');
+    }
+    return _withRestoreFence(action);
+  }
+
+  Future<T> _withRestoreFence<T>(Future<T> Function() action) async {
     final lock = File(
       path.join(databaseFile.parent.absolute.path, 'restore-access.lock'),
     );
@@ -86,6 +97,23 @@ class BackupService {
       } finally {
         _restoreFences.remove(key);
       }
+    }
+  }
+
+  /// A successful handoff closes the profile. Keep new snapshots excluded
+  /// while authorization is written and the process exits.
+  Future<void> withUpdateExitFence(Future<void> Function() action) async {
+    if (_updateExitReserved || snapshotInProgress) {
+      throw StateError(
+        'Finish the backup or restore before installing the update.',
+      );
+    }
+    _updateExitReserved = true;
+    try {
+      await _withRestoreFence(action);
+    } catch (_) {
+      _updateExitReserved = false;
+      rethrow;
     }
   }
 

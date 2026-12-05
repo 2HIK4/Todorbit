@@ -5,17 +5,54 @@ import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
+import 'package:uuid/uuid.dart';
 
 import '../data/build_identity.dart';
 import '../data/signed_update_feed.dart';
 import '../data/update_helper_launcher.dart';
+
+typedef WindowsUpdateHandoff = Future<void> Function(
+  Future<void> Function() authorize,
+);
+
+Future<void> finishWindowsUpdateHandoff({
+  required WindowsUpdateHandoff fence,
+  required Future<void> Function() checkExit,
+  required Future<void> Function() closeCompanion,
+  required Future<void Function()> Function() reserveInput,
+  required Future<void> Function() closeProfile,
+  required Future<void> Function() authorize,
+  required void Function() showRecovery,
+}) async {
+  var shutdownStarted = false;
+  void Function()? releaseInput;
+  try {
+    await fence(() async {
+      await checkExit();
+      await closeCompanion();
+      releaseInput = await reserveInput();
+      // Recheck changes made before the input barrier was rendered.
+      await checkExit();
+      shutdownStarted = true;
+      await closeProfile();
+    });
+    await authorize();
+  } catch (_) {
+    if (shutdownStarted) {
+      showRecovery();
+    } else {
+      releaseInput?.call();
+    }
+    rethrow;
+  }
+}
 
 class WindowsUpdateInstall {
   WindowsUpdateInstall(this.checkExit, this.beforeExit);
 
   static const channel = MethodChannel('life_manager/window_theme');
   final Future<void> Function() checkExit;
-  final Future<void> Function() beforeExit;
+  final WindowsUpdateHandoff beforeExit;
   final bundle = File(Platform.resolvedExecutable).parent;
   Future<bool> get portable =>
       File(path.join(bundle.path, 'PORTABLE-MODE')).exists();
@@ -52,7 +89,7 @@ class WindowsUpdateInstall {
     }
 
     Directory? stage;
-    var handedOff = false;
+    var authorizedStage = false;
     try {
       if (isPortable) {
         // The compressed package and extracted application may be on different
@@ -87,11 +124,11 @@ class WindowsUpdateInstall {
         await rootBundle.loadString('tools/update-helper.ps1'),
         flush: true,
       );
-      final ready = File(path.join(file.parent.path, 'helper-ready.txt'));
+      final ready = File(
+        path.join(file.parent.path, 'helper-ready-${const Uuid().v4()}.txt'),
+      );
       final authorized = File('${ready.path}.authorized');
       final cancelled = File('${ready.path}.cancelled');
-      if (await cancelled.exists()) await cancelled.delete();
-      if (await authorized.exists()) await authorized.delete();
       await startUpdateHelper(
         script: script,
         readyFile: ready,
@@ -123,18 +160,25 @@ class WindowsUpdateInstall {
           if (stage != null) ...['-Stage', stage.path],
         ],
       );
-      handedOff = true;
       try {
-        await beforeExit();
-        await authorized.writeAsString('authorized', flush: true);
+        await beforeExit(() async {
+          final pending = File('${authorized.path}.tmp');
+          await pending.writeAsString('authorized', flush: true);
+          await pending.rename(authorized.path);
+          authorizedStage = true;
+        });
       } catch (_) {
-        await cancelled.writeAsString('cancelled', flush: true);
+        try {
+          await cancelled.writeAsString('cancelled', flush: true);
+        } on FileSystemException {
+          // The helper also refuses to install without authorization.
+        }
         rethrow;
       }
       // The helper has locked the installation and waits for this process.
       exit(0);
     } finally {
-      if (!handedOff && stage != null && await stage.exists()) {
+      if (!authorizedStage && stage != null && await stage.exists()) {
         await stage.delete(recursive: true);
       }
     }
