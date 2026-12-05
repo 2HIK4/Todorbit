@@ -34,6 +34,7 @@ param(
     [int]$UpdateBuild,
     [string]$UpdateFeed,
     [string]$UpdatePublicKey,
+    [ValidateRange(1, 13)][int]$FeedWarningDays = 5,
     [string]$OutputDirectory,
     [string]$AndroidSigningProperties,
     [string]$AndroidSdk = $env:ANDROID_HOME,
@@ -119,6 +120,7 @@ function Show-Help {
     Write-Host "  dev doctor [--repair] [--json]         Inspect environment, toolchains, RAM, locks." -ForegroundColor Gray
     Write-Host "  dev status [--json]                    Display current git, worktree, and host status." -ForegroundColor Gray
     Write-Host "  dev update build|restart|exit         Build or verify a disposable Todorbit Dev release." -ForegroundColor Gray
+    Write-Host "  dev update feed-expiry -UpdatePublicKey KEY  Verify public feed expiry." -ForegroundColor Gray
     Write-Host "  dev registry [--validate|--refresh]    Query or validate test and tool registry." -ForegroundColor Gray
     Write-Host "  dev cleanup [--dry-run|--force]        Safely clean old logs and disposable profiles." -ForegroundColor Gray
     Write-Host "  dev context <feature>                  Generate concise AI feature context pack." -ForegroundColor Gray
@@ -593,7 +595,13 @@ try {
             { $_ -in 'restart', 'exit' } {
                 & (Join-Path $repoRoot 'tools/test-dev-update.ps1') -InitialPortable $PreviousPortable -TargetVersion $UpdateVersion -TargetBuild $UpdateBuild -OutputDirectory $OutputDirectory -Mode $Subcommand
             }
-            Default { throw 'Use dev update build, restart, or exit.' }
+            'feed-expiry' {
+                if (-not $UpdatePublicKey) { throw 'Supply the pinned public key with -UpdatePublicKey.' }
+                $python = Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+                & $python.Source (Join-Path $repoRoot 'tools/update-feed.py') check-public-expiry --public-key $UpdatePublicKey --warn-days $FeedWarningDays
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            Default { throw 'Use dev update build, restart, exit, or feed-expiry.' }
         }
     }
     'package' {

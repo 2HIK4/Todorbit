@@ -31,8 +31,11 @@ native companion to exit.
   Keep the private key outside source, packages, build logs and the served
   directory. Only the endpoint and public key are compiled in. Public
   endpoints require HTTPS. The Dev fixture server binds to numeric loopback.
-- Feed expiry is at most 14 days. Publish a higher sequence to renew or
-  withdraw the current approval. The client retains its highest authenticated
+- Feed expiry is at most 14 days. The public feed has a five-day expiry
+  warning and an offline owner-signing renewal procedure.
+  [Renew the public feed](RELEASE.md#renew-the-public-feed).
+  Publish a higher sequence to renew or withdraw the current approval.
+  The client retains its highest authenticated
   sequence across restarts and requires fresh authorization to install.
   A client only detects replay against sequences it previously observed.
   A compromised pinned key requires an independently authenticated build

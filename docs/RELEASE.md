@@ -21,8 +21,10 @@ Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
 the intended sequence, source commit, package paths, URLs, version and build.
 The owner reviews the exact candidate, hashes, results and notes. Present the
 same record via `--approval <file>` to sign locally with the offline public
-feed key. Upload reviewed assets first and deploy signed metadata only after
-explicit owner authorization. Publication, public feed changes and website
+feed key. Pass the repository's pinned `--public-key` and use
+`--prompt-key-pass` in your own terminal. Upload reviewed assets first and
+deploy signed metadata only after explicit owner authorization. Publication,
+public feed changes and website
 changes each require authorization. The signer does not publish assets.
 Verify anonymous discovery after the owner publishes.
 
@@ -40,9 +42,9 @@ the package bytes. This uses the existing repository and Pages environment.
 1. The owner provisions a durable, encrypted Ed25519 private key outside this
    repository and retains its recovery copy. Place only the Base64 public key
    in the repository Actions variable `TODORBIT_PUBLIC_UPDATE_KEY`. Use
-   `tools/update-feed.py public-key --key <private-path> --key-pass-env
-   <temporary-env-name>` for encrypted keys. The private key and passphrase
-   never enter GitHub Actions or a repository variable.
+   `tools/update-feed.py public-key --key <private-path> --prompt-key-pass`
+   for encrypted keys. The private key and passphrase stay on the owner's
+   machine.
 2. Thoroughly review the candidate PR into Experimental. Dispatch Windows
    candidate CI and the protected Android workflow from the integrated commit.
 
@@ -85,6 +87,58 @@ the package bytes. This uses the existing repository and Pages environment.
    sequence and a fresh approval record. Sign a higher-sequence withdrawal
    when stopping delivery. Keep the last valid deployed payload for recovery
    and the private key offline.
+
+### Renew the public feed
+
+The live feed is the renewal input. The tool checks its signature with the
+pinned key and copies its exact release and five asset hashes, or preserves a
+withdrawal. It rechecks the published tag, source commit and asset digests.
+Renewals increase the signed sequence by one and are valid for at most 14 days.
+An expired but authenticated feed can supply the same release for renewal.
+The old envelope remains expired for clients until the new one is deployed.
+
+1. In PowerShell, fetch the repository's public key and prepare the approval
+   record in a new local directory. This step requires only public data.
+
+   ~~~powershell
+   $publicKey = gh variable get TODORBIT_PUBLIC_UPDATE_KEY --repo 2HIK4/Todorbit
+   if ($LASTEXITCODE -ne 0) { throw 'Could not read the pinned public key' }
+   python tools/update-feed.py renew-public --public-key $publicKey --prepare-approval ./public-renewal-approval.json
+   ~~~
+
+2. Review the donor SHA-256, new sequence, validity days and complete release
+   or withdrawal. Run the signing command from an interactive terminal under
+   your control. Use your encrypted private key's local path and enter the
+   passphrase at the hidden prompt. Choose fresh names for each run.
+
+   ~~~powershell
+   $privateKey = 'C:/path/outside/repository/todorbit-public-feed.pem'
+   python tools/update-feed.py renew-public --public-key $publicKey --approval ./public-renewal-approval.json --key $privateKey --prompt-key-pass --output ./renewed-feed.json
+   ~~~
+
+3. Review the signed envelope through the existing approved Pages procedure.
+   In the Pages PR on `main`, update only `website/dist/updates/feed.json`
+   for an ordinary renewal and dispatch the approved deployment. The tool
+   stops if the live donor changes between the approval record and signing.
+   The Pages gate checks the deployed sequence again before publishing.
+   Verify the live feed after deployment.
+
+   ~~~powershell
+   .\dev update feed-expiry -UpdatePublicKey $publicKey
+   ~~~
+
+**Advance warning.** Add the Public update feed expiry workflow to the
+default branch after the first Pages feed returns HTTP 200. It checks twice daily
+at 08:23 and 20:23 UTC and fails when five days or less remain, the feed is
+expired, or authentication or retrieval fails. The workflow needs only the
+repository public-key variable and runs with read-only permissions. To run it
+on demand, use `gh workflow run public-feed-expiry.yml --ref main` or select
+**Run workflow** under Actions. TDAT accepts `-FeedWarningDays` for manual checks.
+Enable failed-run Actions notifications on the account associated with the
+schedule. GitHub sends scheduled notifications to the workflow creator or
+the account that last changed its cron or re-enabled it. Check that the owner
+receives those notifications. The workflow run summary contains the expiry
+and next action. [GitHub workflow notifications](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
 
 ## Current status
 
