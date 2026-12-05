@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 recurring event editor (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222846-8985/result.json`
+  showed the edited generation's interval change from 3 to 1.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223002-7186/result.json`
+  passed 5 event editor widget cases, format, analysis and diff check after
+  preserving the interval and guarding unsaved scope changes.
+  No non-TDAT tests were performed.
+
 ## Smart Import 2.0 scoped recurring task Trash (2026-12-05)
 
 - **PASS** TDAT Quick `.buildlog/verify/20261205-222541-3470/result.json`

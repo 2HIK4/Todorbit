@@ -192,5 +192,25 @@ segments and task Trash, with no database migration or sync-format change.
   acceptance. No non-TDAT tests were performed.
 - Five-hour account allowance remaining around Phase 1C completion was 68%.
 
-Next action is event recurrence scope and interval handling, followed by
-shared grouping and historical sections.
+## Phase 1D — recurring event editor
+
+The shared editor retains a rule's repeat interval when editing recurrence,
+exposes the interval field, and protects an unsaved occurrence draft when
+changing scope. Scope changes load the selected source's category, project,
+appearance and alarm fields together. The existing Calendar exception and
+family operations still own individual cancellation, ending future dates and
+family Trash. Audit multi-generation edits, alarm inheritance, time-zone/DST
+and direct event group actions before treating Phase 1 as complete.
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222846-8985/result.json`
+  reproduced a three-day rule becoming daily in the future generation.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223002-7186/result.json`.
+  `verify.ps1 -Mode Quick -ChangedPaths lib/features/calendar/event_editor.dart
+  -Tests test/event_editor_layout_test.dart -InactivityTimeoutSeconds 240
+  -TimeoutSeconds 300` passed 5 widget cases, format, analysis and diff.
+  The regression exercised an unsaved title and verified the stored interval
+  and projected dates after save. No migration or non-TDAT test.
+- Five-hour account allowance remaining after Phase 1D was 64%.
+
+Next action is to share recurring grouping over already-filtered lists on
+desktop and mobile, then organize historical and overdue records.
