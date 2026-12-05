@@ -171,12 +171,15 @@ extension TimeRepository on LifeRepository {
         )
         .getSingleOrNull();
     if (row == null) throw StateError('Open timer interval is missing');
-    final starts = DateTime.parse(row.read<String>('starts_at'));
+    final storedStart = row.read<String>('starts_at');
+    final starts = DateTime.parse(storedStart);
     final safeEnd = end.isBefore(starts) ? starts : end;
+    final (startText, endText) = _storedInterval(starts, safeEnd, storedStart);
     await db.customUpdate(
-      'UPDATE time_entries SET ends_at=?,updated_at=? WHERE id=?',
+      'UPDATE time_entries SET starts_at=?,ends_at=?,updated_at=? WHERE id=?',
       variables: [
-        Variable.withString(safeEnd.toUtc().toIso8601String()),
+        Variable.withString(startText),
+        Variable.withString(endText),
         Variable.withString(DateTime.now().toUtc().toIso8601String()),
         Variable.withString(row.read<String>('id')),
       ],
@@ -329,6 +332,30 @@ extension TimeRepository on LifeRepository {
     });
   }
 
+  (String, String) _storedInterval(
+    DateTime startsAt,
+    DateTime endsAt, [
+    String? storedStart,
+  ]) {
+    final start = startsAt.toUtc();
+    final end = endsAt.toUtc();
+    final startText = storedStart ?? start.toIso8601String();
+    final endText = end.toIso8601String();
+    if (startText.compareTo(endText) <= 0) return (startText, endText);
+
+    // SQLite compares these columns as text. A legacy .905Z start sorts
+    // after .905999Z even though it is earlier. Equal-width fractional
+    // parts preserve both instants without a schema or Sync wire change.
+    String fixedPrecision(DateTime instant) {
+      final encoded = instant.toIso8601String();
+      return instant.microsecond == 0
+          ? '${encoded.substring(0, encoded.length - 1)}000Z'
+          : encoded;
+    }
+
+    return (fixedPrecision(start), fixedPrecision(end));
+  }
+
   void _checkManualInterval(DateTime startsAt, DateTime endsAt) {
     if (!endsAt.toUtc().isAfter(startsAt.toUtc())) {
       throw ArgumentError('Actual work end must follow its start');
@@ -360,6 +387,7 @@ extension TimeRepository on LifeRepository {
         if (row == null) throw ArgumentError('Session does not belong to task');
       }
       final now = DateTime.now().toUtc().toIso8601String();
+      final (startText, endText) = _storedInterval(startsAt, endsAt);
       await db.customInsert(
         '''INSERT INTO time_entries(id,task_id,session_id,source,starts_at,
           ends_at,notes,created_at,updated_at)
@@ -368,8 +396,8 @@ extension TimeRepository on LifeRepository {
           Variable.withString(_uuid.v4()),
           Variable.withString(taskId),
           Variable<String>(sessionId),
-          Variable.withString(startsAt.toUtc().toIso8601String()),
-          Variable.withString(endsAt.toUtc().toIso8601String()),
+          Variable.withString(startText),
+          Variable.withString(endText),
           Variable.withString(notes),
           Variable.withString(now),
           Variable.withString(now),
@@ -390,12 +418,13 @@ extension TimeRepository on LifeRepository {
     _checkManualInterval(startsAt, endsAt);
     await db.transaction(() async {
       final now = DateTime.now().toUtc().toIso8601String();
+      final (startText, endText) = _storedInterval(startsAt, endsAt);
       final count = await db.customUpdate(
         '''UPDATE time_entries SET starts_at=?,ends_at=?,notes=?,updated_at=?
           WHERE id=? AND updated_at=? AND source='manual' ''',
         variables: [
-          Variable.withString(startsAt.toUtc().toIso8601String()),
-          Variable.withString(endsAt.toUtc().toIso8601String()),
+          Variable.withString(startText),
+          Variable.withString(endText),
           Variable.withString(notes),
           Variable.withString(now),
           Variable.withString(previous.id),

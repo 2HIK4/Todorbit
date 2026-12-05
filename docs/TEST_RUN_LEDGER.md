@@ -1,5 +1,20 @@
 # Persistent test run ledger
 
+## Beta 32 hosted timer regression and repair (2026-12-05)
+
+- **FAIL, protected workflow Windows prerequisite.**
+  [Run 47498220340](https://github.com/2HIK4/Todorbit/actions/runs/47498220340)
+  passed 1,416 Windows host tests and skipped 11. The timer pause case
+  failed on SQLite's time interval constraint before protected signing.
+- **FAIL then PASS, deterministic SQLite fixtures.** A legacy timer and
+  manual time entry with a fractional end in the same millisecond reproduced
+  the constraint violation before the repair. TDAT Quick
+  `.buildlog/verify/20261205-115156-9796/result.json` passed formatter,
+  analysis, the 15 timer tests and 7 time repository tests after the fix.
+  The Sync ownership transfer test also passed in an independent command.
+- The focused source review found the timestamp serialization compatible
+  with legacy stores. Exact build and migration checks remain required.
+
 ## Beta 32 independent review repairs (2026-12-05)
 
 - **PASS, focused Windows host verification.** TDAT receipt
