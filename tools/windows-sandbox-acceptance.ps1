@@ -10,6 +10,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'packages.json') -
 $checks = [Collections.Generic.List[string]]::new()
 $openTimes = [Collections.Generic.List[object]]::new()
 $status = 'FAIL'
+$failure = $null
 try {
   foreach ($entry in $manifest.hashes.PSObject.Properties) {
     if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $entry.Name) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.Value) { throw 'Package digest mismatch.' }
@@ -203,6 +204,28 @@ public static class SandboxSQLite {
     }
   }
 
+  function Read-WidgetPreferences($item) {
+    $file = Join-Path $item.profile 'widget-settings.json'
+    Get-Content -Raw -LiteralPath $file | ConvertFrom-Json
+  }
+  function Set-SyntheticWidgetPreferences($item) {
+    Stop-TestCompanions
+    $appExe = '"' + (Join-Path $item.folder 'Todorbit.exe') + '"'
+    foreach ($command in @('startup-off', 'opacity-73')) {
+      $child = Start-Process -FilePath (Join-Path $item.folder 'TodorbitWidget.exe') -WindowStyle Hidden -PassThru -ArgumentList @('--widget-command',$command,'--app-exe',$appExe)
+      try {
+        if (-not $child.WaitForExit(15000) -or $child.ExitCode -ne 0) { throw 'The packaged companion could not set a synthetic widget preference.' }
+      } finally {
+        if (!$child.HasExited) { $child.Kill() }
+        $child.Dispose()
+      }
+    }
+    $item.widgetBefore = Read-WidgetPreferences $item
+    if ($item.widgetBefore.backgroundOpacity -ne 73 -or $item.widgetBefore.launchAtSignIn -ne $false) {
+      throw 'The previous packaged companion did not persist its synthetic widget preference.'
+    }
+  }
+
   function Test-InterruptedSetupHandoff {
     $trial = Join-Path $work 'InterruptedSetup'
     $null = New-Item -ItemType Directory -Path $trial
@@ -255,9 +278,10 @@ public static class SandboxSQLite {
 
   foreach ($item in $profiles) {
     $null = New-Item -ItemType Directory -Path $item.profile -Force
-    '{"launchAtSignIn":false,"backgroundOpacity":73}' | Set-Content -LiteralPath (Join-Path $item.profile 'widget-settings.json') -Encoding UTF8
+    '{"launchAtSignIn":false}' | Set-Content -LiteralPath (Join-Path $item.profile 'widget-settings.json') -Encoding UTF8
     Test-Profile $item -StageDraft:($item.prior -and $manifest.smartImport)
-    if (!$priorSetup -and !$priorPortable) { Test-Profile $item }
+    if ($isBridge) { Set-SyntheticWidgetPreferences $item }
+    if (!$isBridge) { Test-Profile $item }
   }
   $installedDb = Join-Path $profiles[0].profile 'life_manager.sqlite'
   $portableDb = Join-Path $profiles[1].profile 'life_manager.sqlite'
@@ -299,8 +323,13 @@ public static class SandboxSQLite {
   }
   $checks.Add("Installer and path-with-spaces portable open separate schema-$($manifest.schemaVersion), $($manifest.tableCount)-table profiles with integrity OK")
   foreach ($item in $profiles) {
-    $settings = Get-Content -Raw -LiteralPath (Join-Path $item.profile 'widget-settings.json') | ConvertFrom-Json
-    if ($settings.backgroundOpacity -ne 73 -or $settings.launchAtSignIn -ne $false) { throw 'Widget settings did not survive.' }
+    if ($item.widgetBefore) {
+      $settings = Read-WidgetPreferences $item
+      if ($settings.backgroundOpacity -ne $item.widgetBefore.backgroundOpacity -or
+          $settings.launchAtSignIn -ne $item.widgetBefore.launchAtSignIn) {
+        throw 'The upgraded companion changed its predecessor widget preference.'
+      }
+    }
     if ($item.draftSlots) {
       $after = Get-DraftSlots $item
       $expectedSlots = $item.draftSlots
@@ -316,7 +345,7 @@ public static class SandboxSQLite {
       $checks.Add('The previous Smart Import draft remains unchanged and unapplied after opening the upgraded app')
     }
   }
-  $checks.Add('Both profiles retain their native widget preferences')
+  if ($isBridge) { $checks.Add('Both profiles retain their native widget preferences') }
   if ($manifest.verificationOnly -or $manifest.smartImport) {
     if (!(Test-SmartImportAssociation)) { throw 'Smart Import Open with registration did not match the installed app.' }
     $checks.Add('Enabled installer registers the correct Open with program and quoted delivery command')
@@ -341,10 +370,11 @@ public static class SandboxSQLite {
 } catch {
   # There are no OAuth calls or credentials in this smoke runner. Still emit
   # only the stage/type, never application stdout, account labels or token data.
-  $checks.Add('Stopped: ' + $_.Exception.GetType().Name)
+  $failure = @{ type=$_.Exception.GetType().Name; line=$_.InvocationInfo.ScriptLineNumber }
+  $checks.Add('Stopped: ' + $failure.type + ' at runner line ' + $failure.line)
 } finally {
   @{
-    status=$status; checks=@($checks); gui='UNVERIFIED'; google='UNVERIFIED'; cleanWindowsIdentity=$true
+    status=$status; checks=@($checks); failure=$failure; gui='UNVERIFIED'; google='UNVERIFIED'; cleanWindowsIdentity=$true
     candidateVersion=$manifest.version; previousVersion=$manifest.previousVersion; requireWorkspaceAnchors=$isBridge
     sha256=$manifest.hashes; startupReadinessTimings=$openTimes.ToArray()
   } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath 'C:\TodorbitResults\acceptance.json' -Encoding UTF8

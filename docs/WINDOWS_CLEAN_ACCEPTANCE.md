@@ -47,7 +47,10 @@ when enabled, and adds a task before the upgrade. Setup runs over the same
 registered installation and the portable bundle is replaced at the original
 path. The packaged helper also exercises a controlled exit without
 authorization while the prior setup is registered. After reopen, the receipt
-checks the task, draft, widget preferences and companion self-test. Use the
+checks the task, draft, widget preferences and companion self-test. The
+previous package's own companion sets synthetic opacity and startup
+preferences before comparison. The guest reports the runner line when a
+check stops, without exporting profile files or process logs. Use the
 published predecessor SHA-256 values and the production candidate sidecars.
 
 ~~~powershell
