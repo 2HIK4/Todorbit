@@ -24,7 +24,11 @@ Import needs its
 [Stable promotion checks](DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
 and reviewed packaging eligibility. Enable it on the protected release ref
 with the signed public feed configuration. Stable Android packages use the
-normal protected signing lane. Obtain fresh approval for the exact artifacts.
+normal protected signing lane. Before requesting approval, verify that the
+production Windows and GitHub Android binaries contain the configured feed
+URL and public key, and exercise Smart Import on the exact packages. Windows
+CI results with the default flags are verification evidence. Obtain fresh
+approval for the exact artifacts.
 
 Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
 the intended sequence, source commit, package paths, URLs, version and build.

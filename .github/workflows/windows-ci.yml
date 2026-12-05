@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
       smart_import:
-        description: Enable Smart Import for Experimental prerelease packaging
+        description: Enable Smart Import on the protected release branch
         required: false
         type: boolean
         default: false
@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       smart_import:
-        description: Enable Smart Import for Experimental prerelease packaging
+        description: Enable Smart Import on the protected release branch
         required: false
         type: boolean
         default: false

@@ -106,10 +106,11 @@ signature, native alignment and checksums, and emits:
 
 The preparation check also verifies the exact project third-party notice inside each package. Use a fresh candidate output directory so files from an earlier build cannot be mistaken for the current candidate.
 
-For Smart Import, `android-release.yml` accepts `-f smart_import=true` on
-`feature/todorbit-beta27-refinement` strictly for prerelease versions
-(`^\d+\.\d+\.\d+-[0-9A-Za-z]`), keeping `smart_import` disabled by default and
-leaving the Play AAB build (`-Distribution play`) disabled by default.
+For Smart Import, the protected Experimental source branch also builds
+normal GitHub releases. For a normal tag, dispatch with
+`smart_import=true`, `signed_public_feed=true` and `verify_only=false`.
+The gate verifies the repository's public update key before signing.
+The separate Play AAB retains its existing configuration.
 Use `verify_only=true` only at or below the published version floor (54 at
 Beta 31 publication). A new publishable candidate must be above the floor and
 use `verify_only=false` with the existing signer, package ID and notices.
