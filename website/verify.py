@@ -57,6 +57,9 @@ for source, page in pages.items():
 
 for path in ROOT.rglob("*"):
     if path.is_file():
+        if path.relative_to(ROOT).as_posix() == "updates/feed.json":
+            assert path.stat().st_size <= 128 * 1024, "Update feed exceeds the metadata limit"
+            continue
         assert path.name == ".nojekyll" or path.suffix.lower() in {".html", ".css", ".svg", ".png", ".txt"}, f"Unexpected published file: {path.name}"
         assert not re.search(r"client_secret|credential|token|passphrase", path.name, re.I)
 

@@ -1,5 +1,8 @@
 # Todorbit feature catalogue
 
+> Historical Beta 31 details follow. For the current Stable release, see [Installation and recovery](INSTALLATION.md) and [Software Updates](https://github.com/2HIK4/Todorbit/blob/v1.0.19/docs/SOFTWARE_UPDATES.md).
+
+
 [Documentation index](README.md) · [Platform support](PLATFORM_SUPPORT.md) ·
 [Install Todorbit](INSTALLATION.md)
 

@@ -4,9 +4,9 @@
 
 Todorbit is a free, open-source planner for Windows and Android. Use it to organize tasks and fixed events, build habits, work toward goals, and see where your time went. A task's planned day, deadline, and recorded work stay separate. The everyday planner works offline without an account.
 
-[Download Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) · [Official website](https://2hik4.github.io/Todorbit/) · [Reddit community](https://www.reddit.com/r/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
+[Download 1.0.19](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19) · [Official website](https://2hik4.github.io/Todorbit/) · [Reddit community](https://www.reddit.com/r/Todorbit/) · [Installation and recovery](docs/INSTALLATION.md) · [Documentation](docs/README.md)
 
-**Current public download:** Experimental Beta 31. Windows packages are unsigned. Windows 11 is the primary desktop test platform, and Windows 10 testing is limited. Android APKs require Android 8.0 or later on ARM64 or x86-64.
+**Current public download:** Todorbit 1.0.19. Windows packages are unsigned. Windows 11 is the primary desktop test platform, and Windows 10 testing is limited. Android APKs require Android 8.0 or later on ARM64 or x86-64.
 
 [![Todorbit Today on Windows with a sidebar, planning controls, and a list of fictional tasks](docs/screenshots/todorbit-today-redesign.png)](docs/SCREENSHOTS.md)
 
@@ -31,7 +31,7 @@ The [feature catalogue](docs/FEATURES.md) documents 53 end-user capabilities acr
 | Windows x64 | Installer or portable ZIP | Extract the entire ZIP. Moving a portable folder selects a separate local profile. |
 | Android 8.0+ | Universal, ARM64, or x86-64 APK | Direct installation from GitHub. In-place updates require the same signing key. |
 
-Choose an asset from [Beta 31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31), compare its SHA-256 with the matching release checksum file, and export a verified backup before upgrading. See the [installation guide](docs/INSTALLATION.md) and [platform support matrix](docs/PLATFORM_SUPPORT.md).
+Choose an asset from [1.0.19](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19), compare its SHA-256 with the matching release checksum file, and export a verified backup before upgrading. See the [installation guide](docs/INSTALLATION.md) and [platform support matrix](docs/PLATFORM_SUPPORT.md).
 
 The published packages enable Smart Import for `.todorbit` v1 files. Review and edit a draft in List or Calendar before applying it. Source builds keep the feature off by default. SQLite upgrades from schema 29 to 30 require consent and create a backup first. Beta 30 and 31 can still exchange supported planner changes over Sync wire schema 29. Restore the pre-upgrade snapshot to return to a schema-29 app.
 
@@ -50,7 +50,7 @@ Participate in Todorbit through the channel that fits your topic (see the [Code 
 
 ## Source and contributions
 
-- **Release source:** [Beta 31 tag](https://github.com/2HIK4/Todorbit/tree/v1.0.19-beta.31) at `35e90e4`, app build `1.0.19-beta.31+54`.
+- **Release source:** [1.0.19 tag](https://github.com/2HIK4/Todorbit/tree/v1.0.19), app build `1.0.19+56`.
 - **App development:** [Experimental branch](https://github.com/2HIK4/Todorbit/tree/feature/todorbit-beta27-refinement). Flutter handles the app, Drift/SQLite handles storage, and native Windows and Android components provide platform integrations.
 - **Public documentation and site:** `main` also carries the older Windows app source. Use the tagged source to reproduce a release or the Experimental branch to contribute to the current app.
 - **Start here:** [Contributing](CONTRIBUTING.md) · [Starter tasks](docs/CONTRIBUTOR_TASKS.md) · [Roadmap](docs/ROADMAP.md) · [Open-source evidence](docs/OPEN_SOURCE_EVIDENCE.md)

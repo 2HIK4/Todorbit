@@ -1,11 +1,11 @@
 # Install Todorbit
 
 Open [GitHub Releases](https://github.com/2HIK4/Todorbit/releases) and choose
-the experimental pre-release you want to install (currently
-[Beta 31 (`v1.0.19-beta.31`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)).
+the Stable release you want to install (currently
+[1.0.19 (`v1.0.19`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19)).
 Its **Assets** list includes the available packages and SHA-256 checksums. Back
 up your current profile before upgrading and keep any passphrase you need for
-recovery. Beta 31 prompts before upgrading a schema-29 database to schema 30
+recovery. Todorbit prompts before upgrading a schema-29 database to schema 30
 and saves a *Before upgrade* backup. Restore that backup in a compatible
 Beta 30 installation if you need to roll back.
 
@@ -17,7 +17,7 @@ Beta 30 installation if you need to roll back.
 ## Verify the download
 
 Use the checksum for the exact filename you downloaded.
-[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/Todorbit-1.0.19-beta.31-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19-beta.31/ANDROID-SHA256SUMS.txt).
+[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19/Todorbit-1.0.19-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19/ANDROID-SHA256SUMS.txt).
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath '<path-to-downloaded-file>'
@@ -81,7 +81,19 @@ Always export a backup before uninstalling on Android, because uninstalling
 removes app-private storage.
 
 See [Platform support](PLATFORM_SUPPORT.md), [Privacy disclosure](PRIVACY.md),
-and the [recorded Beta 31 platform limits](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
+and the [recorded 1.0.19 platform limits](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
+
+## Upgrading from Beta 31
+
+Beta 31 users on **Stable** or **Pre-release** can discover Todorbit 1.0.19
+through their existing updater. To upgrade manually, verify the correct
+installer, portable ZIP, or Android APK against the published checksums.
+Install in place to keep your profile. Retain the exact portable path
+and keep your verified backup.
+
+After installing 1.0.19, open **Settings → Software Updates** to manage
+automatic downloads. Android asks you to approve APK installation.
+Google Play handles Play installs.
 
 ## Troubleshooting
 

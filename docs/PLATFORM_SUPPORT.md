@@ -1,5 +1,8 @@
 # Todorbit platform support
 
+> Historical Beta 31 details follow. For the current Stable release, see [Installation and recovery](INSTALLATION.md) and [Software Updates](https://github.com/2HIK4/Todorbit/blob/v1.0.19/docs/SOFTWARE_UPDATES.md).
+
+
 This matrix describes [Experimental Beta 31][release] (build 54, SQLite schema
 30, Sync wire schema 29). The [feature catalogue](FEATURES.md) links to the released source and tests
 for each capability. See [Install Todorbit](INSTALLATION.md) for packages,

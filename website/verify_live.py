@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
+import re
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
@@ -44,23 +45,30 @@ class Links(HTMLParser):
             self.external.add(href)
 
 
-def latest_coordinated_release(releases):
-    published_betas = (r for r in releases if r["prerelease"] and not r["draft"])
-    for release in sorted(published_betas, key=lambda r: r["published_at"], reverse=True):
-        tag = release["tag_name"]
-        version = tag.removeprefix("v")
-        checksums = {
-            f"Todorbit-{version}-SHA256SUMS.txt": [
-                f"Todorbit-{version}-win-x64-setup.exe",
-                f"Todorbit-{version}-win-x64-portable.zip",
-            ],
-            "ANDROID-SHA256SUMS.txt": [f"Todorbit-{version}-android-universal.apk"],
-        }
-        assets = {asset["name"]: asset for asset in release["assets"]}
-        required = set(checksums).union(*checksums.values())
-        if required <= assets.keys():
-            return tag, checksums, assets
-    raise AssertionError("No published pre-release with both Windows and Android packages and checksums")
+def published_release(download_links):
+    tags = {
+        link.removeprefix(RELEASE_BASE + "/download/").split("/", 1)[0]
+        for link in download_links
+    }
+    assert len(tags) == 1, "Website must link to one published release"
+    tag = tags.pop()
+    assert re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tag), f"Invalid release tag: {tag}"
+    release = json.loads(request(REPO + "/releases/tags/" + tag))
+    assert release["tag_name"] == tag and not release["draft"] and release["published_at"]
+    assert release["prerelease"] == ("-" in tag), f"GitHub release classification differs for {tag}"
+    version = tag.removeprefix("v")
+    checksums = {
+        f"Todorbit-{version}-SHA256SUMS.txt": [
+            f"Todorbit-{version}-win-x64-setup.exe", f"Todorbit-{version}-win-x64-portable.zip",
+        ],
+        "ANDROID-SHA256SUMS.txt": [
+            f"Todorbit-{version}-android-{architecture}.apk"
+            for architecture in ("universal", "arm64", "x64")
+        ],
+    }
+    assets = {asset["name"]: asset for asset in release["assets"] if asset["state"] == "uploaded"}
+    assert set(checksums).union(*checksums.values()) <= assets.keys(), f"Incomplete release: {tag}"
+    return tag, checksums, assets
 
 
 def main():
@@ -75,12 +83,11 @@ def main():
     links = Links()
     for page in ROOT.glob("*.html"):
         links.feed(page.read_text(encoding="utf-8"))
-    releases = json.loads(request(REPO + "/releases?per_page=100"))
-    tag, checksums, assets = latest_coordinated_release(releases)
-    packages = [name for names in checksums.values() for name in names]
-    required_names = [*packages, *checksums]
-    expected_links = {assets[name]["browser_download_url"] for name in required_names}
     download_links = {link for link in links.external if link.startswith(RELEASE_BASE + "/download/")}
+    tag, checksums, assets = published_release(download_links)
+    packages = [name for names in checksums.values() for name in names]
+    required_names = [*checksums, *(name for name in packages if not name.endswith(("-arm64.apk", "-x64.apk")))]
+    expected_links = {assets[name]["browser_download_url"] for name in required_names}
     assert download_links == expected_links, f"Update the website's package and checksum links to {tag}"
     assert RELEASE_BASE + "/tag/" + tag in links.external, f"Link to the release notes for {tag}"
     for filename, platform_packages in checksums.items():
@@ -111,7 +118,7 @@ def main():
     print(json.dumps({
         "mode": "preview" if args.preview else "published",
         "base": BASE,
-        "public_prerelease": tag,
+        "public_release": tag,
         "files": file_hashes,
         "external_links": len(links.external),
         "packages_with_matching_sha256_metadata": packages,
