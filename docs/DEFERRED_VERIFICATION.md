@@ -1,5 +1,13 @@
 # Deferred Verification Backlog
 
+## Smart Import 2.0
+
+**NOT RUN** for the new development branch. The Smart Import v1 evidence
+remains scoped to its original source and artifacts. Track pending work and
+verification in the [development checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
+The owner will perform manual acceptance. Carry any mandatory check left
+outstanding by the usage threshold as an explicit release blocker.
+
 ## Normal release and Smart Import promotion
 
 The owner authorized deferring optional live Drive backup and Sync,

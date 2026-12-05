@@ -1,5 +1,20 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 baseline and test policy (2026-12-05)
+
+- **PASS** TDAT context for `smart-import`, `calendar`, `task-lists` and
+  `tasks` at base `051b490`. **FAIL** `./dev context recurrence` because
+  there is no separate alias. The existing packs cover those boundaries.
+- **FAIL** Initial `./dev doctor` reported missing package configuration
+  and warned of 556 MB free RAM. Lockfile-enforced dependency preparation
+  completed. This is workspace setup evidence. No app tests ran.
+- The owner clarified that TDAT is primary. Reuse valid evidence and use
+  focused checks. For every mandatory non-TDAT check, record the missing TDAT
+  capability, why the release requires the check, and its actual result.
+  No non-TDAT tests were performed at this checkpoint. Outstanding mandatory
+  checks stay release blockers, including when the account usage threshold
+  requires deferral. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
+
 ## Beta 32 hosted timer regression and repair (2026-12-05)
 
 - **FAIL, protected workflow Windows prerequisite.**

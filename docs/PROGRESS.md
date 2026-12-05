@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import 2.0 Phase 0 and verification policy (2026-12-05)
+
+Development is isolated on `codex/smart-import-2` from published 1.0.19 at
+`051b490`. See the [checkpoint and feature coverage matrix](SMART_IMPORT_2_CHECKPOINT.md)
+for prior work, confirmed baseline, remaining requirements and the next step.
+The owner clarified TDAT-first verification, permitted a documented fallback for
+mandatory release blockers and retained manual acceptance and the usage reserve.
+
 ## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
 
 - Allocate 1.0.19 build 56 for a normal release visible to both old

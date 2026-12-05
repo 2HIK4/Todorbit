@@ -1,0 +1,124 @@
+# Smart Import 2.0 development checkpoint
+
+## Phase 0 — stable baseline and source audit
+
+- Branch `codex/smart-import-2`, worktree `C:/Users/User/.codex/worktrees/smart-import-2/life_manager`.
+  Base `051b49058a3c12d57ec7cd84616c06c484d2bfc5` is the published,
+  non-prerelease `v1.0.19` tag and current application integration tip
+  (`origin/feature/todorbit-beta27-refinement`, PR #41). App version
+  `1.0.19+56`, database schema 30, Smart Import sync wire 29. Use
+  `git rev-parse HEAD` for the latest checkpoint commit and
+  `git diff --name-status v1.0.19` for the cumulative changed-file list.
+- PRs #29, #31–33 integrated the earlier Smart Import work. The existing
+  `codex/smart-import-phase-zero` worktree has uncommitted Progress and test
+  ledger edits. Its committed head `3163dfb` is an ancestor of Stable.
+  Existing v1 parser, preview and atomic transaction are production code.
+  Review [v1 verification](SMART_IMPORT_VERIFICATION.md) for source-,
+  environment- and artifact-bound evidence. The receipt table exists.
+  No user-facing Import History or rollback implementation was found.
+- `origin/main` at `50a708e` contains current site/feed publishing changes
+  (PRs #42 and #43) and has app version `1.0.18+19`. Make eventual site
+  edits against its current site source. The app baseline includes the
+  unified updater, signed feed and Stable association gate.
+- Linux preview head `a3adca3` diverged at the Beta 30 lineage and adds 15
+  Linux-specific commits. Its last evidence covers an Experimental Preview
+  awaiting native acceptance. Leave its worktree intact. Reconcile the
+  applicable Linux integration with current app code at the file-delivery
+  phase and verify the combined Linux source before preparing its artifact.
+- The original engineering-protocol checkout at `9517ce6` lacks Smart
+  Import and has unrelated in-progress tooling and documentation changes.
+  The attached isolated branch preserves those changes and the older
+  Smart Import checkout. No previous Smart Import 2.0 implementation was
+  found in the inspected refs, relevant PRs, commits or checkpoints.
+
+## Portable planner feature coverage
+
+Baseline classifications describe the product and v1 implementation.
+Required behavior describes this assignment. TDAT entries identify the
+next evidence to produce. Existing v1 evidence stays in its own report.
+
+| Feature | Available in app | Current import support | Required support | Implementation status | TDAT verification |
+| --- | --- | --- | --- | --- | --- |
+| Task title, notes, priority and status | Yes; Waiting and On Hold are statuses | Full for these values | Preserve all statuses and content | Existing v1 | Parser, Apply and reopened task |
+| Task planned day and deadline, estimates and remaining minutes, scheduling lock | Yes; separate civil dates, task-level minutes | Full for these fields | Preserve field meaning and date-only handling | Existing v1 | Protocol and planner round trip |
+| Task start date or tags | No separate start-date field or task/event tag model was found | Excluded | Planned day and planned sessions cover existing start semantics | Excluded as absent app features | Source inventory |
+| Subtasks and dependencies | Single-level parents and task prerequisites | Full for local parent and dependency edges | Preserve local ID resolution and DAG checks | Existing v1 | Composition, cycle rejection and atomic Apply |
+| Checklist groups and items | Manual group/item order and completion | Full | Preserve order and completion state | Existing v1 | Composition and reopened task |
+| Task manual ordering and sequences | Task sequences define an ordered task list; views have their own ordering | Partial; draft order only | Portable explicit sequences without changing existing view order | Pending | Sequence round trip and reference validation |
+| Categories and projects | Names, category relationship and category event color | Partial; names and relationship | Preserve metadata and require explicit reuse | Pending metadata | Preview and safe existing destinations |
+| Task, category and project icons | Existing icon registry and entity-specific keys | Unsupported | Use supported icon keys | Pending | Renderer and reopened entity |
+| Task recurrence | Daily, weekly, selected weekdays, monthly, yearly and after completion; date/count limits, exceptions, edited/rescheduled occurrences and repeat plan settings | Unsupported | Rules, bounded materialization, portable exceptions and supported planning options | Pending | Repository recurrence plus Sync and calendar |
+| Task notices and alarms | Custom or session-relative notices; configurable alarms | Unsupported | Support applicable inert rules with explicit preview; use device delivery policy | Pending | Persistence, authorization and lifecycle |
+| Task resources | URLs, managed attachments, local links and subtask assignments | Unsupported | HTTP(S) links in Resources, applicable portable attachments and assignment; never auto-open or fetch | Pending | Resource section, link validation, repository and rollback |
+| Machine-local file/folder targets | Registered local links | Excluded | Keep local file and folder registration as a device action | Intentional exclusion; machine-specific paths may disclose or access local files | Rejection and absence of I/O |
+| Planned work sessions | Task-owned intervals with planner outcome | Partial; starts/ends and upcoming semantics | Preserve schedule semantics distinct from work entries | Pending expanded evidence | Preview, conflicts and planner readback |
+| Historical work | Manual entries and stopped timer-derived history; optional task/session relationships | Unsupported | Admit closed historical entries with safe provenance and truthful metadata | Pending | Time repository, Work Log and Sync |
+| Focus configuration | Stopwatch, countdown and Pomodoro settings are owned by the existing focus experience | Unsupported | Confirm which settings are durable and task-owned before exposing a portable field | Pending ownership verification | Focus editor and restart evidence where applicable |
+| Active timer runs, ownership and recovery state | Present at runtime | Excluded | Never start a timer or import a lease, owner device or mutable checkpoint | Intentional exclusion; runtime and device authority | Apply no-active-timer assertion |
+| Event title, notes, location, category/project and timed interval | Yes, including multi-day elapsed intervals | Full for timed fields | Preserve explicit offsets and ongoing event semantics | Existing v1 | Preview, Calendar and custom timezone cases |
+| All-day event spans | Yes | Unsupported | Preserve civil start and exclusive end dates using event storage semantics | Pending | Calendar, DST and multi-day |
+| Event recurrence | Daily, weekly, selected weekdays, monthly, yearly; generations and dated overrides/cancellation | Unsupported | Preserve rules and supported exceptions through existing event projection | Pending | Calendar, repository and Sync |
+| Event colors, icons and custom details | Color override, supported icon and typed labeled detail values; optional links through details | Unsupported | Preserve event metadata and safe links using existing detail storage | Pending | Reopened editor and rendered details |
+| Separate event attachment collection | Task Resources is task-owned | Excluded | Use event text/link fields where supported | Intentional exclusion; no event attachment owner | Source inventory |
+| Event reminders and alarms | Relative reminder and configurable alarm | Unsupported | Import portable rules with explicit preview and existing delivery policy | Pending | Repository, permissions and reminder scheduling |
+| Task, project and routine templates | Yes, repository-owned payloads | Unsupported | Validate an explicit portable subset against template capabilities | Pending | Template creation and later instantiation |
+| Saved task and event views | Yes, filter/sort configuration | Unsupported | Safe filters and local portable references | Pending | Filter round trip and scoped grouping |
+| Database and device identities, timestamps used for concurrency, live state, credentials, executable behavior and private settings | Internal or device-owned | Excluded | Allocate identities and revisions locally; keep file data inert and use app-owned settings | Intentional exclusion; preserves authority and device boundaries | Parser negatives, atomic Apply and Sync |
+| Create-only import and intentional destination reuse | Interactive preflight, duplicate reporting, atomic Apply | Full for v1 | Extend transaction and diagnostics to v2 entities | Existing v1; v2 pending | Full-table snapshots, replay and injected failure |
+| Import provenance | Local receipt with draft/plan/source digest and created IDs | Partial; current draft replay | Add readable history, legacy receipt recovery, exact-file review and safe selective rollback | Pending | Receipt migration, ambiguity, changed/completed records, Sync |
+| File delivery | Picker, Windows native cold/warm association and Android vendor MIME and share intake | Partial; existing foreground draft lease | Add global drop and multi-file queue; evaluate Linux association | Pending | Native delivery, lock, restart and profile change |
+
+The audit used the task and event domain drafts and recurrence models,
+`LifeRepository` parts for recurrence, events, composition, resources,
+templates, time and Trash, the task and event editors, desktop and mobile
+workspace paths, and the v1 specification, parser and Apply repository.
+Use each pending row to record evidence as the write/read path is completed.
+
+## Implementation sequence and verification
+
+1. Phase 1. Recurring task editing already has transactional rule changes,
+   preview, collision review and future/whole-series scopes. The task editor
+   exposes it, and desktop occurrence rows already expose whole-series Trash.
+   The event editor already has scoped editing, exception/cancellation, future
+   ending and family Trash. Add series actions on group headers, then verify and
+   close gaps in scope affordances and repository behavior. Avoid rewriting
+   completed or individually modified occurrences.
+2. Phases 2–4. Extend shared grouping over the matching records from list views.
+   Preserve individual Calendar occurrences. Add historical sections and
+   durable expansion state, Android menu cleanup, checklist focus, purposeful
+   icons and responsive Today geometry. The supplied attachment contains text;
+   the referenced Today screenshot was unavailable for comparison.
+3. Phases 5–9. Add v2 via the existing parser, draft, review and create-only
+   transaction. Record schema and Sync decisions before changing persistence.
+   Extend safe size bounds, provenance and rollback, platform delivery, and
+   versioned protocol docs. Current public v1 capabilities retain their version.
+4. Phases 10–13. Finish skill and TDAT integration, build private candidates
+   using established version allocation and gates, deliver manual acceptance
+   fixtures and draft communications. Owner approval gates public release.
+
+TDAT is the primary verification route. Reuse eligible receipts and target
+affected boundaries. Add reusable TDAT capabilities where they justify the
+implementation cost. Use non-TDAT checks only for a mandatory release gate that
+TDAT cannot reasonably cover, with the capability gap, necessity and actual
+result in the test ledger. Defer optional non-TDAT checks. If usage forces a
+mandatory check to be deferred, keep it open as a release blocker. The owner
+performs manual acceptance.
+
+- **PASS** Remote refs matched the selected integration head and published tag.
+  Git showed the shipped v1 source and PR ancestry.
+- **PASS** TDAT `./dev context smart-import`, `calendar`, `task-lists`,
+  and `tasks` identified owners and registered verification sets.
+- **FAIL** TDAT `./dev context recurrence` has no feature alias. The existing
+  Calendar and Tasks context packs cover recurrence. TDAT `./dev doctor`
+  initially found an unprepared worktree plus low free memory (556 MB).
+  The lockfile-enforced dependency setup completed. Heavy verification
+  needs a fresh resource check. No application tests ran in Phase 0.
+- **NOT RUN** v2, recurrence changes and private candidates. No migration
+  added or applied, and no personal database opened.
+- Five-hour account usage was available. Latest Phase 0 check recorded 87%
+  remaining. Recheck after logical phases and before heavy work. When about
+  30% remains, leave a safe checkpoint and return control to the owner.
+
+Next action at the Phase 0 checkpoint is to add the task-series menu on the
+shared group header and route it to the existing series editor and family
+Trash path. Exercise it in the desktop and Android list entry points.
