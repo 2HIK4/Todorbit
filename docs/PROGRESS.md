@@ -1,5 +1,57 @@
 # Progress
 
+## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
+
+- Allocate 1.0.19 build 56 for a normal release visible to both old
+  update channels. Smart Import is enabled through the existing protected
+  production builds with the signed public feed configuration.
+- Use applicable automated and earlier live evidence for promotion.
+  Preserve owner reports separately and record deferred OEM, physical
+  performance and duplicate live Drive work in the acceptance ledger.
+- The exact rebuilt artifacts still need runtime checks, owner approval
+  and local feed signing before delivery.
+
+## Stable promotion owner report (2026-12-05)
+
+The owner reported passing SI-01 through SI-04 and authorized the Stable
+release with Smart Import. The local acceptance staging area contains the
+checklist and fixtures. Matching physical device receipts, native
+composition and Android Profile measurements, and paired Sync evidence
+were unavailable for review. Keep the packaging eligibility gate open
+until the required evidence is reviewed. The
+[cumulative ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05)
+records the report separately from independently verified Beta 32 evidence.
+
+## Todorbit Dev 5 publication (2026-12-05)
+
+- Published Dev 5 build 5 on the separate loopback feed at signed sequence 4.
+  The Windows installer, Windows portable and Android APK matched their
+  build receipts and downloaded digests. The Android Dev signer matches
+  Dev 4 and the APK passed packaged native alignment checks. Both platforms
+  include enabled Smart Import and the unified updater from the reviewed
+  code recorded at 4295a3f.
+- The isolated Windows Dev 4 portable discovered Dev 5, installed through
+  Restart and update, and retained its synthetic task with SQLite integrity
+  OK. The updated app opened a synthetic Smart Import draft without
+  applying it. The installed Dev 4 points to the same key and feed.
+- Keep required physical and isolated Sync work in the
+  [cumulative manual acceptance ledger](MANUAL_ACCEPTANCE.md).
+  Android physical consent and Stable promotion remain separate.
+
+## Normal release eligibility (2026-12-05)
+
+- The owner authorized a normal release for both legacy channels. Both
+  Beta 31 Stable updaters reject the Beta 32 tag regardless of GitHub's
+  release classification. Android also checks agreement between the tag,
+  the manifest and the signed APK version name.
+- v1.0.19 was available when checked. The normal release requires newly
+  built packages, exact candidate verification and fresh hash approval.
+  Smart Import is restricted to prerelease builds. Stable promotion needs
+  its outstanding checks and reviewed release eligibility.
+- The existing Beta 32 checks still apply to the exact Beta 32 packages.
+  See the [verification backlog](DEFERRED_VERIFICATION.md#normal-release-and-smart-import-promotion)
+  for the owner's optional deferrals and remaining promotion gates.
+
 ## Beta 32 exact candidate verification (2026-12-05)
 
 - Regular branch protection integrated [PR #36](https://github.com/2HIK4/Todorbit/pull/36).

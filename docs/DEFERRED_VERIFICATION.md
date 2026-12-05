@@ -1,5 +1,25 @@
 # Deferred Verification Backlog
 
+## Normal release and Smart Import promotion
+
+The owner authorized deferring optional live Drive backup and Sync,
+physical Android and Windows widget checks, additional performance
+testing, and extra screenshots and notification-dot demonstrations.
+These checks were deferred.
+
+The owner reported SI-01 through SI-04 as successful. The
+[manual acceptance ledger](MANUAL_ACCEPTANCE.md#owner-acceptance-report-2026-12-05)
+keeps those observations separate from source and artifact receipts.
+
+The 1.0.19 promotion uses signed Android upgrade and 16 KiB runtime checks,
+native file-delivery checks, isolated Windows migration and Calendar checks,
+and import/Sync transaction checks. Older evidence remains scoped to its
+recorded binaries. Repeat package acceptance on the rebuilt Stable artifacts.
+OEM-only observations, elevated Windows composition tracing, physical Android
+Profile measurements, and live paired Drive repetition are deferred for this
+release after review of the applicable automated and prior live evidence.
+Do not defer a reproduced data-safety, update, migration or convergence defect.
+
 ## Smart Import Beta 31 Experimental — Owner-approved deferrals & release gates (2026-12-02)
 
 - **Scope basis**: Owner-authorized risk-based reduction for Experimental prerelease `1.0.19-beta.31+54` under [TODORBIT_ENGINEERING_PROTOCOL.md](TODORBIT_ENGINEERING_PROTOCOL.md#authority-and-discovery) without waiving essential data safety, security, schema migration, signing, or compatibility invariants, and without claiming deferred checks passed.

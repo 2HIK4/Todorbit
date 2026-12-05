@@ -7,6 +7,21 @@ Use a new chat for a distinct objective; continue the current chat while fixing 
 
 Use low reasoning for narrow, reversible edits and routine questions; medium for multi-file implementation or debugging; high for migrations, native interop, difficult regressions, and architectural tradeoffs. Raise effort when evidence warrants it. Keep the model choice and effort adjustable per task; do not sacrifice correctness to save tokens.
 
+## Single-pass delivery and manual acceptance
+
+Carry implementation, review, risk-based TDAT verification and authorized
+publication through in one pass. Reuse matching receipts. Public is the
+default destination for completed, approved features after mandatory checks
+and exact artifact approval. Keep features explicitly designated experimental
+on Todorbit Dev until their promotion is approved. Keep the signing,
+data-safety, migration and production security gates in force.
+
+Maintain one [cumulative manual acceptance ledger](MANUAL_ACCEPTANCE.md).
+Record the last completed results, remove superseded or automated copies,
+and carry open checks forward. Defer noncritical manual checks until the
+owner requests a consolidated session. Run acceptance gates required for
+the intended release before publication.
+
 ## Working sequence
 
 Use `./dev app list` for live Windows scenarios and `./dev context app-automation`
