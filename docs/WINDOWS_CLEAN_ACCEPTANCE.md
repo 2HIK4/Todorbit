@@ -38,6 +38,28 @@ script itself has been parsed and its host guard tested; actual VM execution
 must produce evidence before any clean-user PASS. A script PASS covers only
 the listed process/schema/installer checks, not GUI or Google acceptance.
 
+## Same-schema signed updater bridge
+
+For Beta 31 to Beta 32, supply both verified previous Windows packages to the
+existing preparation command. The Sandbox boots each previous package in its
+own profile, verifies SQLite integrity, stages a synthetic Smart Import draft
+when enabled, and adds a task before the upgrade. Setup runs over the same
+registered installation and the portable bundle is replaced at the original
+path. The packaged helper also exercises a controlled exit without
+authorization while the prior setup is registered. After reopen, the receipt
+checks the task, draft, widget preferences and companion self-test. Use the
+published predecessor SHA-256 values and the production candidate sidecars.
+
+~~~powershell
+./tools/prepare-windows-sandbox-acceptance.ps1 -PackagesDirectory $candidateWindows `
+  -SmartImport -PreviousSetup $publishedSetup -PreviousSetupSha256 $setupSha256 `
+  -PreviousPortable $publishedPortable -PreviousPortableSha256 $portableSha256
+~~~
+
+This exercises the manual in-place bridge. In-app download and installation,
+physical widget input, cross-schema upgrades, App Lock and live Drive still
+have their own acceptance checks.
+
 ## Manual checks remaining inside the VM
 
 1. Start only one candidate at a time. Verify **Settings > Privacy & Data** shows

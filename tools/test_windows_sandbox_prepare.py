@@ -13,7 +13,8 @@ SHELL = shutil.which('pwsh') or shutil.which('powershell')
 
 @unittest.skipUnless(SHELL, 'PowerShell required')
 class SandboxPreparationTest(unittest.TestCase):
-    def stage(self, version, *, bad_digest=False, schema=26, verification_only=False, smart_import=False):
+    def stage(self, version, *, bad_digest=False, schema=26, verification_only=False,
+              smart_import=False, previous=False, bad_previous_digest=False):
         temporary = tempfile.TemporaryDirectory(prefix='todorbit-sandbox-prepare-')
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -51,6 +52,19 @@ class SandboxPreparationTest(unittest.TestCase):
             args.append('-VerificationOnly')
         elif smart_import:
             args.append('-SmartImport')
+        if previous:
+            helpers = root/'tools/dev/app_automation'
+            helpers.mkdir(parents=True)
+            shutil.copyfile(ROOT/'tools/dev/app_automation/WindowsAccessibility.cs',
+                            helpers/'WindowsAccessibility.cs')
+            for flag, suffix in (('PreviousSetup', 'setup.exe'), ('PreviousPortable', 'portable.zip')):
+                source = packages/f'Todorbit-1.0.19-beta.31-win-x64-{suffix}'
+                payload = suffix.encode()
+                source.write_bytes(payload)
+                digest = hashlib.sha256(payload).hexdigest()
+                if bad_previous_digest and flag == 'PreviousPortable':
+                    digest = '0'*64
+                args.extend([f'-{flag}', str(source), f'-{flag}Sha256', digest])
         result = subprocess.run(args, capture_output=True, text=True, timeout=30)
         return root, result
 
@@ -130,6 +144,23 @@ class SandboxPreparationTest(unittest.TestCase):
         self.assertTrue(manifest['smartImport'])
         self.assertTrue((payload/'minimal.todorbit').is_file())
         self.assertTrue((payload/'unicode.todorbit').is_file())
+
+    def test_previous_setup_and_portable_are_bound_to_one_release(self):
+        root, result = self.stage('1.0.19-beta.32', schema=30, smart_import=True, previous=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = next(root.glob('.buildlog/*/payload'))
+        manifest = json.loads((payload/'packages.json').read_text(encoding='utf-8-sig'))
+        self.assertEqual(manifest['previousVersion'], '1.0.19-beta.31')
+        for name in ('previous-setup.exe', 'previous-portable.zip', 'WindowsAccessibility.cs'):
+            self.assertEqual(manifest['hashes'][name], hashlib.sha256((payload/name).read_bytes()).hexdigest())
+        config = (payload.parent/'Todorbit-Acceptance.wsb').read_text(encoding='utf-8-sig')
+        self.assertIn('-NoProfile -NonInteractive', config)
+
+    def test_wrong_previous_portable_digest_prevents_vm_configuration(self):
+        root, result = self.stage('1.0.19-beta.32', previous=True, bad_previous_digest=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Prior portable.zip digest mismatch', result.stderr)
+        self.assertEqual(list(root.glob('.buildlog/*/*.wsb')), [])
 
     def test_unreviewed_schema_cannot_emit_a_vm_configuration(self):
         root, result = self.stage('1.0.19-beta.12', schema=31)
