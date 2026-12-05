@@ -1,5 +1,19 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 past events and Android navigation (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223857-4369/result.json`
+  completed the appearance-store (6) and desktop workspace (16) cases.
+  **FAIL** in the mobile step because the IME test assumed the result was
+  already built in the lazy list. Updated the test to scroll to it.
+- **FAIL** `.buildlog/verify/20261205-224252-8080/result.json` identified
+  an unavailable token. **FAIL** `.buildlog/verify/20261205-224329-7953/result.json`
+  identified a duplicate compact menu and remaining left-drawer test calls.
+- **PASS** `.buildlog/verify/20261205-224526-3838/result.json` passed format,
+  scoped analysis, 27 mobile workspace cases, the Shared Files navigation
+  test and diff check. Reused earlier unrelated desktop/preference steps.
+  No non-TDAT tests were performed.
+
 ## Smart Import 2.0 scoped recurring lists (2026-12-05)
 
 - **PASS** TDAT registry refresh and validation (253 entries).

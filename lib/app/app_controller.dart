@@ -356,6 +356,7 @@ class AppController extends ChangeNotifier {
   ThemeCustomization customization = const ThemeCustomization();
   int? taskPanelWidth;
   TaskViewPreferences taskViewPreferences = const TaskViewPreferences();
+  bool pastEventsExpanded = false;
   bool get isFullPageDetails => taskViewPreferences.isFullPageDetails;
   HotkeyPreferences hotkeys = HotkeyPreferences();
   CalendarContent calendarContent = CalendarContent.both;
@@ -516,11 +517,25 @@ class AppController extends ChangeNotifier {
     }
     final now = DateTime.now();
     final nextMidnight = DateTime(now.year, now.month, now.day + 1);
-    final delay =
-        retryAfter ?? nextMidnight.difference(now) + const Duration(seconds: 1);
+    var nextBoundary = nextMidnight.add(const Duration(seconds: 1));
+    for (final event in events.followedBy(todayEvents)) {
+      if (!event.cancelled &&
+          event.endsAt.isAfter(now) &&
+          event.endsAt.isBefore(nextBoundary)) {
+        nextBoundary = event.endsAt;
+      }
+    }
+    final delay = retryAfter ?? nextBoundary.difference(now);
     _midnightTimer = Timer(delay, () async {
       try {
-        await checkDateRollover();
+        if (retryAfter == null &&
+            nextBoundary.isBefore(nextMidnight) &&
+            _lastKnownDate == localDate(DateTime.now())) {
+          _scheduleMidnightTimer();
+          notifyListeners();
+        } else {
+          await checkDateRollover();
+        }
       } catch (error, stack) {
         // Keep the previous projection and retry; never replace it with empty
         // data or advance the date marker after a failed refresh.
@@ -631,6 +646,7 @@ class AppController extends ChangeNotifier {
           .cast<String>();
       categoriesExpanded = navigation['categoriesExpanded'] == true;
       taskViewPreferences = await appearanceStore!.loadTaskViewPreferences();
+      pastEventsExpanded = await appearanceStore!.loadPastEventsExpanded();
       hotkeys = await appearanceStore!.loadHotkeys();
       firstWeekday = await appearanceStore!.loadFirstWeekday();
       lastCalendarMode = await appearanceStore!.loadLastCalendarMode();
@@ -805,6 +821,13 @@ class AppController extends ChangeNotifier {
     _invalidateTaskCaches();
     notifyListeners();
     onLocalChange?.call();
+  }
+
+  Future<void> setPastEventsExpanded(bool expanded) async {
+    await appearanceStore?.savePastEventsExpanded(expanded);
+    if (_disposed) return;
+    pastEventsExpanded = expanded;
+    notifyListeners();
   }
 
   Future<void> setHotkeys(HotkeyPreferences value) async {

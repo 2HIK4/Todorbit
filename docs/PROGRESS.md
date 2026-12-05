@@ -1,5 +1,14 @@
 # Progress
 
+## Smart Import 2.0 scoped lists and Android navigation (2026-12-05)
+
+Scoped task and event lists group matching series. Past Events is collapsed
+by default and persists its state in the active profile. On Android, the
+top-right menu remains the route to the full drawer and the bottom bar
+contains pinned destinations only. See the
+[checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-2b--past-events-in-scoped-lists)
+for TDAT evidence, remaining work and the resume step.
+
 ## Smart Import 2.0 recurring task actions (2026-12-05)
 
 Task series can be edited or moved to Trash directly from expandable group

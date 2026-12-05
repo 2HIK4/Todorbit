@@ -2155,9 +2155,15 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         }.contains(controller.view)
         ? controller.filteredEvents.where((event) => !event.cancelled).toList()
         : <FixedEvent>[];
-    final eventGroups = groupListEvents(scopedEvents);
     final isToday = controller.view == WorkspaceView.today;
     final now = DateTime.now();
+    final eventGroups = groupListEvents(scopedEvents);
+    final currentEventGroups = eventGroups
+        .where((group) => !group.isPastAt(now))
+        .toList();
+    final pastEventGroups = eventGroups
+        .where((group) => group.isPastAt(now))
+        .toList();
     final today = localDate(now);
     final dayStart = DateUtils.dateOnly(now);
     final dayEnd = DateTime(now.year, now.month, now.day + 1);
@@ -2502,10 +2508,35 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                 horizontal: AppLayout.pageInsetH,
               ),
               sliver: SliverList.builder(
-                itemCount: eventGroups.length + 1,
+                itemCount:
+                    currentEventGroups.length +
+                    (currentEventGroups.isEmpty ? 0 : 1) +
+                    (pastEventGroups.isEmpty ? 0 : 1) +
+                    (controller.pastEventsExpanded
+                        ? pastEventGroups.length
+                        : 0),
                 itemBuilder: (context, index) {
-                  if (index == 0) return const AppSectionHeading('Events');
-                  final group = eventGroups[index - 1];
+                  final currentEnd = currentEventGroups.isEmpty
+                      ? 0
+                      : currentEventGroups.length + 1;
+                  if (index == 0 && currentEnd != 0) {
+                    return const AppSectionHeading(
+                      'Current and Upcoming Events',
+                    );
+                  }
+                  if (index == currentEnd) {
+                    return PastEventsHeading(
+                      expanded: controller.pastEventsExpanded,
+                      onToggle: () => _run(
+                        () => controller.setPastEventsExpanded(
+                          !controller.pastEventsExpanded,
+                        ),
+                      ),
+                    );
+                  }
+                  final group = index < currentEnd
+                      ? currentEventGroups[index - 1]
+                      : pastEventGroups[index - currentEnd - 1];
                   return EventListGroupView(
                     key: ValueKey(group.key),
                     group: group,

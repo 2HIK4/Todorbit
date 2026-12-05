@@ -40,6 +40,26 @@ class _TestAuth extends GoogleDriveAuth {
 
 void main() {
   test(
+    'past-event expansion survives reopening an older settings file',
+    () async {
+      final folder = await Directory.systemTemp.createTemp(
+        'todorbit-past-events-',
+      );
+      addTearDown(() => folder.delete(recursive: true));
+      final file = File('${folder.path}/appearance-settings.json');
+      await file.writeAsString('{"firstWeekday": 1}');
+      final store = AppearancePreferenceStore(file);
+      expect(await store.loadPastEventsExpanded(), isFalse);
+      await store.savePastEventsExpanded(true);
+      expect(
+        await AppearancePreferenceStore(file).loadPastEventsExpanded(),
+        isTrue,
+      );
+      expect(await AppearancePreferenceStore(file).loadFirstWeekday(), 1);
+    },
+  );
+
+  test(
     'headless preference projection preserves local metadata and widget layout',
     () async {
       final root = await Directory.systemTemp.createTemp(

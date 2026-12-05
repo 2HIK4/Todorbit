@@ -9,6 +9,9 @@ class EventListGroup {
   final String key;
   final List<FixedEvent> events;
   final bool recurring;
+
+  bool isPastAt(DateTime now) =>
+      events.every((event) => !event.endsAt.isAfter(now));
 }
 
 List<EventListGroup> groupListEvents(Iterable<FixedEvent> matchingEvents) {
@@ -29,6 +32,32 @@ List<EventListGroup> groupListEvents(Iterable<FixedEvent> matchingEvents) {
   ];
 }
 
+class PastEventsHeading extends StatelessWidget {
+  const PastEventsHeading({
+    super.key,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      expanded: expanded,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.related,
+        ),
+        title: const Text('Past Events'),
+        trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+        onTap: onToggle,
+      ),
+    );
+  }
+}
+
 class EventListGroupView extends StatelessWidget {
   const EventListGroupView({super.key, required this.group, required this.row});
 
@@ -41,6 +70,7 @@ class EventListGroupView extends StatelessWidget {
     final ordered = List.of(group.events)
       ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final now = DateTime.now();
+    final past = ordered.where((event) => !event.endsAt.isAfter(now)).toList();
     final next = ordered
         .where((event) => event.endsAt.isAfter(now))
         .firstOrNull;
@@ -61,7 +91,19 @@ class EventListGroupView extends StatelessWidget {
       ),
       shape: const Border(),
       collapsedShape: const Border(),
-      children: [for (final event in ordered) row(event)],
+      children: [
+        for (final event in ordered)
+          if (next == null || event.endsAt.isAfter(now)) row(event),
+        if (next != null && past.isNotEmpty)
+          ExpansionTile(
+            key: PageStorageKey('past:${group.key}'),
+            title: const Text('Past occurrences'),
+            subtitle: Text('${past.length}'),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [for (final event in past) row(event)],
+          ),
+      ],
     );
   }
 }

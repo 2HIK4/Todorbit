@@ -216,7 +216,16 @@ void main() {
           );
         }
         final result = find.text('Planning briefing');
-        await tester.ensureVisible(result);
+        await tester.scrollUntilVisible(
+          result,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(RefreshIndicator),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
         expect(
           tester.getRect(result).bottom,
@@ -251,11 +260,32 @@ void main() {
           projectId: project.id,
         ),
       );
+      final pastStart = DateTime.now().subtract(const Duration(days: 2));
+      await controller.repository.addEvent(
+        EventDraft(
+          title: 'Earlier lecture',
+          startsAt: pastStart,
+          endsAt: pastStart.add(const Duration(hours: 1)),
+          categoryId: category.id,
+          projectId: project.id,
+        ),
+      );
       await controller.refresh();
       try {
         await open(tester);
         controller.navigate(WorkspaceView.project, id: project.id);
         await tester.pumpAndSettle();
+        expect(find.text('Current and Upcoming Events'), findsOneWidget);
+        expect(find.text('Project lecture'), findsOneWidget);
+        expect(find.text('Earlier lecture'), findsNothing);
+        await tester.tap(find.text('Past Events'));
+        await tester.pumpAndSettle();
+        expect(find.text('Earlier lecture'), findsOneWidget);
+        controller.navigate(WorkspaceView.today);
+        await tester.pumpAndSettle();
+        controller.navigate(WorkspaceView.project, id: project.id);
+        await tester.pumpAndSettle();
+        expect(find.text('Earlier lecture'), findsOneWidget);
         await tester.tap(find.text('Project lecture'));
         await tester.pumpAndSettle();
         expect(find.byType(EventEditor), findsOneWidget);
@@ -268,7 +298,9 @@ void main() {
         expect(controller.view, WorkspaceView.project);
         expect(controller.scopeId, project.id);
         expect(
-          (await controller.repository.events()).single.projectId,
+          (await controller.repository.events())
+              .singleWhere((event) => event.title == 'Revised lecture')
+              .projectId,
           project.id,
         );
         expect(find.text('Revised lecture'), findsOneWidget);
@@ -455,43 +487,40 @@ void main() {
   }
 
   testWidgets(
-    'unpinned mobile view selects More and retains pinned navigation',
+    'unpinned mobile view keeps one navigation menu and the pinned bar',
     (tester) async {
       final semantics = tester.ensureSemantics();
       try {
         await open(tester, size: const Size(320, 640), scale: 1.5);
         controller.navigate(WorkspaceView.habits);
         await tester.pumpAndSettle();
-        final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-        expect(
-          bar.destinations.last,
-          isA<NavigationDestination>().having((d) => d.label, 'label', 'More'),
-        );
-        expect(bar.selectedIndex, bar.destinations.length - 1);
+        final bar = find.byKey(const ValueKey('pinned-navigation'));
+        final menu = find.byTooltip('Open navigation menu');
+        final tasks = find.byKey(const ValueKey('pinned-all'));
+        expect(find.descendant(of: bar, matching: menu), findsNothing);
+        expect(menu, findsOneWidget);
+        expect(tester.getCenter(menu).dx, greaterThan(240));
+        expect(tester.widget<Semantics>(tasks).properties.selected, isFalse);
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        expect(
-          bar.labelBehavior,
-          NavigationDestinationLabelBehavior.alwaysHide,
-        );
-        await tester.tap(find.byType(NavigationDestination).last);
+
+        await tester.tap(menu);
         await tester.pumpAndSettle();
         expect(
-          tester.state<ScaffoldState>(find.byType(Scaffold)).isDrawerOpen,
+          tester.state<ScaffoldState>(find.byType(Scaffold)).isEndDrawerOpen,
           isTrue,
         );
         expect(controller.view, WorkspaceView.habits);
-        tester.state<ScaffoldState>(find.byType(Scaffold)).closeDrawer();
+        await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(NavigationDestination).at(1));
+        expect(
+          tester.state<ScaffoldState>(find.byType(Scaffold)).isEndDrawerOpen,
+          isFalse,
+        );
+        await tester.tap(tasks);
         await tester.pumpAndSettle();
         expect(controller.view, WorkspaceView.all);
-        expect(
-          tester
-              .widget<NavigationBar>(find.byType(NavigationBar))
-              .selectedIndex,
-          1,
-        );
+        expect(tester.widget<Semantics>(tasks).properties.selected, isTrue);
         expect(tester.takeException(), isNull);
       } finally {
         semantics.dispose();
@@ -601,7 +630,11 @@ void main() {
         expect(rowActions.hitTestable(), findsOneWidget);
         expect(
           tester.getBottomLeft(rowActions).dy,
-          lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
+          lessThan(
+            tester
+                .getTopLeft(find.byKey(const ValueKey('pinned-navigation')))
+                .dy,
+          ),
         );
         await tester.tap(rowActions);
         await tester.pumpAndSettle();
@@ -716,7 +749,7 @@ void main() {
         expect(find.text('Support Todorbit'), findsNothing);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+        await tester.tap(find.byTooltip('Open navigation menu'));
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.text('Support Todorbit'),

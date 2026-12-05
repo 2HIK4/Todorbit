@@ -104,6 +104,12 @@ class AppearancePreferenceStore {
     });
   }
 
+  Future<bool> loadPastEventsExpanded() async =>
+      (await _read())['pastEventsExpanded'] == true;
+
+  Future<void> savePastEventsExpanded(bool expanded) =>
+      _write({'pastEventsExpanded': expanded});
+
   Future<int?> loadTaskPanelWidth() async {
     final value = (await _read())['taskPanelWidth'];
     return value is int && value >= 320 && value <= 560 ? value : null;

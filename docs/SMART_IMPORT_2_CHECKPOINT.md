@@ -235,5 +235,44 @@ need coverage and implementation.
   checks the count after a task is reassigned out of the category. No
   non-TDAT tests were used.
 
-Next action is to split current and historical list items with remembered
-expansion, then resume Android navigation and checklist changes.
+## Phase 2B — past events in scoped lists
+
+Category, Project, saved views and Android list-search separate ended events
+from active and upcoming events. Past Events starts collapsed and the profile's
+appearance file remembers its expansion across navigation and restart. Mixed
+series remain under one active header, with ended dates under the series'
+Past occurrences disclosure. A shared timer reprojects at an event's end from
+loaded records. Calendar-based time grids and the Today agenda keep their
+existing individual occurrences.
+
+## Phase 3 — one Android navigation menu
+
+Android keeps a top-right hamburger. The bottom bar contains only pinned
+destinations, with no selected pin on an unpinned screen. Tablet navigation
+keeps the existing rail. The shared drawer still exposes Settings, Shared Files
+and every existing destination. Existing destination preferences, deep-link
+handling and routes remain in use.
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223857-4369/result.json`
+  passed 6 appearance-store and 16 desktop workspace cases. **FAIL** mobile
+  search interaction used ensureVisible before the lazy result was built.
+  Corrected the interaction to scroll the list under the IME.
+- **FAIL** early Android attempts
+  `.buildlog/verify/20261205-224252-8080/result.json` and
+  `.buildlog/verify/20261205-224329-7953/result.json` caught a spacing
+  token and duplicate toolbar route plus outdated left-drawer test calls.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-224526-3838/result.json`.
+  Changed Android shell and settings paths passed formatting and scoped
+  analysis. Mobile workspace (27) and Shared Files navigation (1) passed.
+  Included drawer Back behavior, pinned state, compact and tablet layouts,
+  IME search and Past Events expansion. Desktop and preference evidence did
+  not need another run. No schema change and no non-TDAT tests.
+- **NOT RUN** native Android and physical acceptance. The Past Events
+  preference is profile-local. Today historical sections, Overdue and
+  Completed Tasks sections, and desktop Quick Search grouping remain open.
+
+The next bounded unit is checklist Enter focus. The attached worktree has
+one uncommitted test-only modification in
+`test/task_composition_widget_test.dart` to exercise three consecutive
+keyboard submissions with the same focused field. No checklist production
+changes are present in this checkpoint.
