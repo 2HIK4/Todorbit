@@ -13,3 +13,5 @@
 | Review the release implementation | [Architecture map](https://github.com/2HIK4/Todorbit/blob/v1.0.19/docs/ARCHITECTURE_MAP.md), [release verification](OPEN_SOURCE_EVIDENCE.md), [open acceptance gates](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md) |
 
 The release-specific guides above point to the 1.0.19 source tag. The [contributor guide](../CONTRIBUTING.md) points to the current development branch and its build instructions.
+
+[Todorbit 1.0.19 Stable publication record](TODORBIT_1_0_19_PUBLICATION.md)

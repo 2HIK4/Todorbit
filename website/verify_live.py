@@ -112,7 +112,8 @@ def main():
             assert request(BASE) == (ROOT / "index.html").read_bytes().replace(b"\r\n", b"\n"), (
                 "The live homepage differs from this checkout. Use --preview before approved deployment."
             )
-            files = sorted(p for p in ROOT.rglob("*") if p.is_file())
+            # Pages upload omits the .nojekyll build marker from the served artifact.
+            files = sorted(p for p in ROOT.rglob("*") if p.is_file() and p != ROOT / ".nojekyll")
             file_hashes = list(pool.map(check_file, files))
         list(pool.map(lambda url: request(url, "HEAD"), sorted(remote_links)))
     print(json.dumps({

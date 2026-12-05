@@ -1,0 +1,26 @@
+name: Public update feed expiry
+
+on:
+  schedule:
+    - cron: '23 8,20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expiry:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the live signature and warn five days before expiry
+        shell: bash
+        env:
+          PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
+        run: |
+          python3 -u tools/update-feed.py check-public-expiry \
+            --public-key "$PUBLIC_UPDATE_KEY" --warn-days 5 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
