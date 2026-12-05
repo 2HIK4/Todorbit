@@ -1,5 +1,75 @@
 # Persistent test run ledger
 
+## Beta 32 independent review repairs (2026-12-05)
+
+- **PASS, focused Windows host verification.** TDAT receipt
+  `.buildlog/verify/20261205-110003-3814/result.json` records 44 cases
+  covering signed lifecycle, range and interruption recovery, Windows helper
+  authorization, and SQLite backup/restore fencing. The first analysis
+  attempt reached the 120-second inactivity watchdog. The bounded rerun
+  completed. The final native window-close callback was separately analyzed.
+- These tests cover the repaired source and local handoff fixtures.
+  Exact protected packages, device upgrade, cloud and shell acceptance remain
+  pending.
+
+## Owner manual acceptance of Todorbit Dev (2026-12-04)
+
+**PASS, owner-reported Dev acceptance.** The owner installed Dev 3 and
+confirmed that the automatic update produced Dev 4 after closing and
+reopening the app. This is owner acceptance of the Dev experience. Public
+migration, production signing, and platform-specific release evidence
+remain separately required.
+
+## Beta 32 Windows host regression (2026-12-05)
+
+- **FAIL, full Windows host run.** `flutter test --no-pub --concurrency=1
+  --reporter=expanded test` on `00c8ea3` ran to completion. It passed 1,411
+  cases, skipped 11, and failed one Windows helper case when the completed
+  fixture's PowerShell process had yet to release its working directory.
+  The database crash cases passed. See
+  `.buildlog/public-bridge-flutter-tests-fixed.log`.
+- **PASS, Windows helper retest.** Release the fixture's result by rename
+  and bound teardown retry to five seconds for Windows sharing violations.
+  All four helper cases plus focused analysis and format passed in
+  `.buildlog/verify/20261205-001717-1733/result.json`. The handoff case
+  passed four additional serial executions.
+- **PASS, Python tooling.** Full discovery passed 202 cases and skipped
+  two after installing the repository's pinned schema requirements into a
+  local test directory and clearing inherited Git overrides for the test
+  subprocess. See `.buildlog/public-bridge-python-tools-fixed.log`.
+- **PASS, hosted source checks for `40656d8`.**
+  [CI Gate](https://github.com/2HIK4/Todorbit/actions/runs/47421443285)
+  includes the Android debug emulator and native widget self-test.
+  [CodeQL](https://github.com/2HIK4/Todorbit/actions/runs/47421443282)
+  passed. These source receipts and the local Windows handoff fixture
+  do not certify the production migration packages.
+
+## Beta 32 bridge source verification (2026-12-04)
+
+- **PASS, focused host verification.** TDAT receipt
+  `.buildlog/verify/20261204-232509-4571/result.json` records formatter,
+  analysis, 56 Flutter cases (including all 23 database initialization
+  cases), five feed tool cases, and the diff check. The six recovery cases
+  that timed out before the standalone Dart build identity fix now pass.
+- **FAIL, earlier full host run.** Stopped after six database crash-test
+  timeouts while the standalone Dart worker still depended on Flutter.
+  Repository-wide formatting separately flagged 43 unchanged files.
+- **PASS, distribution inputs.** Real Beta 31 Setup, portable ZIP and all
+  three Android APKs matched the
+  [Beta 31 publication inventory](TODORBIT_BETA_31_PUBLICATION_ASSETS.json).
+  The separate Dev 4 feed signature and all three Dev package digests
+  matched over loopback. These receipts cover existing release inputs.
+- **PASS, prepublication retrieval rehearsal.** The 16 KiB workflow
+  command rejected dual inputs, a missing predecessor, a wrong source
+  and a wrong hash. It accepted the actual Beta 31 x64 bytes and live
+  signing-run metadata and attestation with the file transport simulated.
+  The direct local download of the historical Actions archive timed out.
+  The isolated rehearsal did not launch the Android runtime.
+- **PENDING, exact public candidate.** Production signing, Beta 31
+  in-place migration, installed and portable Windows acceptance, Android
+  consent and 16 KiB upgrade, protected feature and live Drive data checks,
+  production timings, and screenshots remain candidate requirements.
+
 ## Beta 31 Experimental publication and public updater (2026-12-03)
 
 - **PASS, public asset verification.** Release `466867053`, tag `v1.0.19-beta.31`
@@ -1985,3 +2055,64 @@ protects production/startup/keys/docs;052 analyzes the corrected final fixture;
 053 proves native staged-source continuity. Native030 is reused by exact binary
 hash after043. No further full suite, signing/build or real exchange is justified
 by the final documentation-only checkpoint.
+
+## Signed updater Dev Release Windows evidence (2026-12-04)
+
+- Native Windows portable Dev 3 → Dev 4 passed in two isolated profiles.
+  Normal exit updated without relaunch and reported 4.898 s through helper
+  completion. Restart and update relaunched and reported 23.098 s from the
+  test action sequence through the helper receipt, including UI automation.
+  Both reopened the retained SQLite profile with `integrity_check=ok` and
+  the original synthetic task. TDAT captured real Settings and updated-app
+  screenshots. Initial retries exposed a helper working-directory lock and
+  the default collapsed Settings section. The later runs used the corrected
+  launch, and the harness expanded the original Dev 3 panel.
+- Published Beta 31 portable SHA-256 matched the publication record. Beta 31
+  and Dev 4 opened simultaneously with separate process IDs and databases
+  under the same disposable APPDATA. One window/database startup observation
+  was 13.695 s for Beta 31 and 13.971 s for Dev 4 with automatic checks off.
+  Process working sets were 222,552,064 versus 249,061,376 bytes. The three
+  second sample followed sequential startup and may include startup tasks.
+  Dev omits the companion. This is a comparison of two different artifacts,
+  not a controlled updater performance regression test.
+- Dev 4 portable transfer size was 16,170,339 bytes. Dev 1 → Dev 2 ZIP analysis
+  found 38 of 40 files byte-identical, totaling 10,927,727 compressed bytes
+  (67.58% of the complete Dev 2 archive). No reconstructed delta was timed.
+- Signing/approval Python tests passed (3) and Android release validator
+  tests passed (23). Repository security hygiene and registry checks passed.
+
+### Dev Android packaging, emulator and broader tooling
+
+- Android Dev 3 and 4 signed Release universal APKs were built from the
+  `e014a65` application source. Both verified the separate
+  `io.github.hik4.todorbit.dev` identity and eight ELF/APK alignment checks.
+  Each was 53,258,699 bytes. The early signing setup and manifest-lint
+  failures are superseded by these successful rebuilds.
+- API 35 x64 emulator `emulator-5588` reported 4,096-byte pages. The verified
+  published Beta 31 APK and Dev 3 installed in separate app sandboxes.
+  Dev downloaded and verified the signed Dev 4 APK, opened Android's
+  installer and updated through the actual Update action. Dev advanced to
+  `1.0.19-dev.4` and public remained `1.0.19-beta.31`. The first automated
+  consent read briefly saw the underlying app while Android was opening.
+  The continuation waited for the package installer and captured its prompt.
+- The full Python tooling run completed with 202 cases and two skips after
+  supplying the existing pinned Smart Import schema dependencies and clearing
+  invalid inherited Git test overrides. The prior 200-case run had an
+  environment error importing `jsonschema` and a Git override failure.
+
+- TDAT Quick receipt `20261204-195254-2033` completed all 17 steps. Dart
+  formatting (18 files), analysis (30 files), 98 focused Flutter tests,
+  three signing-tool tests and `git diff --check HEAD` passed. The Windows
+  helper suite passed after TDAT's bounded transient asset-lock retry.
+  Android Dev 4 also rendered the Planner workspace after reopening. The
+  emulator's first activity-launch wait timed out while the splash was
+  visible; the later accessibility tree and real capture confirmed the
+  reopened workspace.
+
+- Windows Sandbox installed Dev 3 through Inno Setup under the separate
+  `{96D8248D-BD28-46BB-A5E0-A910E0EF36AF}` AppId. The offline host-mapped
+  fixture served the signed manifest and Dev 4 setup over guest loopback.
+  The Dev app staged the matching setup digest and updated in place on
+  normal exit. Dev 4 reopened with the profile sentinel retained. This
+  complements the native portable runs. The public AppId, public candidate
+  signer and migration release still have their own acceptance gates.

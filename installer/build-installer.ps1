@@ -37,7 +37,7 @@ if ($privateData) {
   throw 'Release bundle contains private data or secrets. Remove it before packaging.'
 }
 $obsoleteBinaries = Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object {
-  $_.Name -in @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe')
+  $_.Name -in @('life_manager.exe', 'life_manager_widget.exe', 'TodoPilot.exe', 'TodoPilotWidget.exe', 'TodorbitDev.exe')
 }
 if ($obsoleteBinaries) { throw 'Release bundle contains obsolete executable names.' }
 

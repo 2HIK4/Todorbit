@@ -1,5 +1,14 @@
 # Decisions
 
+## 2026-12-05 Signed update recovery and Windows shutdown
+
+Restart a rejected partial signed asset at most once and verify the original
+approved hash before staging. A Windows helper that has acknowledged the
+handoff still needs a separate, per-attempt authorization. Keep the planner
+recoverable before authorization, bar new input and backup and restore
+publication during teardown, and retain the open editor if late preflight
+checks defer an update during normal window close.
+
 ## 2026-12-03 Beta 31 publication provenance and channels
 
 Preserve the published tag and asset identities. PR #33 changes the signed
@@ -868,3 +877,12 @@ See [implementation and evidence](SYNC_START_NEW.md).
   temporary directory, and `release/` holds only the current candidate and its
   notices. The proposed license and public-name clearance remain creator
   decisions; no publication follows from building a candidate.
+
+### Signed public approval and separate Todorbit Dev
+
+Use an expiring Ed25519 manifest to approve releases independently of GitHub
+prerelease flags. Keep Dev keys, app identities and profiles separate and use
+the owner-controlled local feed for acceptance. Keep Inno, portable swap and
+Android's native installer for full-package delivery. A future delta framework
+must independently verify migration and recovery.
+See [Software updates](SOFTWARE_UPDATES.md).

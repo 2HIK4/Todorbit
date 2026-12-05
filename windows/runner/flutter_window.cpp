@@ -1,3 +1,4 @@
+#include <netlistmgr.h>
 #include "flutter_window.h"
 
 #include <string_view>
@@ -537,6 +538,43 @@ bool FlutterWindow::OnCreate() {
   window_theme_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() == "isDevBuild") {
+#ifdef TODORBIT_DEV_BUILD
+          result->Success(flutter::EncodableValue(true));
+#else
+          result->Success(flutter::EncodableValue(false));
+#endif
+          return;
+        }
+        if (call.method_name() == "getBuildNumber") {
+          result->Success(flutter::EncodableValue(FLUTTER_VERSION_BUILD));
+          return;
+        }
+        if (call.method_name() == "updateUnmetered") {
+          INetworkCostManager* manager = nullptr;
+          DWORD cost = NLM_CONNECTION_COST_UNKNOWN;
+          if (SUCCEEDED(CoCreateInstance(CLSID_NetworkListManager, nullptr,
+                                         CLSCTX_ALL, IID_PPV_ARGS(&manager)))) {
+            manager->GetCost(&cost, nullptr);
+            manager->Release();
+          }
+          result->Success(flutter::EncodableValue(
+              cost == NLM_CONNECTION_COST_UNRESTRICTED));
+          return;
+        }
+        if (call.method_name() == "updateFreeBytes") {
+          const auto* path = std::get_if<std::string>(call.arguments());
+          ULARGE_INTEGER free_bytes{};
+          if (path != nullptr &&
+              GetDiskFreeSpaceExW(Utf16FromUtf8(*path).c_str(), &free_bytes,
+                                 nullptr, nullptr)) {
+            result->Success(flutter::EncodableValue(
+                static_cast<int64_t>(free_bytes.QuadPart)));
+          } else {
+            result->Error("storage", "Could not check update storage.");
+          }
+          return;
+        }
         if (call.method_name() == "getVersion") {
           result->Success(flutter::EncodableValue(std::string(FLUTTER_VERSION)));
           return;

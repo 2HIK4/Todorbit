@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -32,10 +34,14 @@ class AndroidUpdater(private val activity: Activity) {
     fun handle(call: MethodCall, result: MethodChannel.Result): Boolean {
         when (call.method) {
             "updateInfo" -> result.success(mapOf("versionName" to installed().versionName,
-                "versionCode" to version(installed()), "distribution" to "github",
+                "versionCode" to version(installed()), "distribution" to BuildConfig.FLAVOR,
                 "sdk" to Build.VERSION.SDK_INT, "abis" to Build.SUPPORTED_ABIS.toList(),
                 "directory" to root.path, "freeBytes" to root.usableSpace,
                 "canInstall" to activity.packageManager.canRequestPackageInstalls()))
+            "updateUnmetered" -> {
+                val network = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                result.success(network.activeNetwork != null && !network.isActiveNetworkMetered)
+            }
             "updateVerify", "updateInstall" -> {
                 if (installReply != null) { result.error("busy", "An installation is already open.", null); return true }
                 Thread {
@@ -73,7 +79,9 @@ class AndroidUpdater(private val activity: Activity) {
 
     private fun verify(call: MethodCall): File {
         val file = File(requireNotNull(call.argument<String>("path"))).canonicalFile
-        require(file.parentFile == root && file.extension == "apk" && file.isFile) { "Update must be an app-private APK." }
+        val parent = file.parentFile
+        val digestDirectory = parent?.parentFile == root && parent.name.matches(Regex("[a-f0-9]{64}"))
+        require((parent == root || digestDirectory) && file.extension == "apk" && file.isFile) { "Update must be an app-private APK." }
         val expectedSize = requireNotNull(call.argument<Number>("size")).toLong()
         require(file.length() == expectedSize && expectedSize in 1..1_073_741_824) { "APK download is incomplete." }
         val expectedDigest = requireNotNull(call.argument<String>("sha256"))
@@ -88,14 +96,17 @@ class AndroidUpdater(private val activity: Activity) {
         val current = installed()
         val installedSigners = installedSigners(current)
         val archive = requireNotNull(activity.packageManager.getPackageArchiveInfo(file.path, 0)) { "APK metadata is unreadable or damaged." }
-        require(archive.packageName == "io.github.hik4.todorbit" && archive.packageName == activity.packageName) { "APK package identity is incorrect. Download the official Todorbit package." }
+        require(archive.packageName == BuildConfig.APPLICATION_ID && archive.packageName == activity.packageName) { "APK package identity is incorrect. Download the official Todorbit package." }
         val certificates = if (Build.VERSION.SDK_INT >= 28) current.signingInfo?.apkContentsSigners else current.signatures
         val development = certificates?.any {
             val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
                 .generateCertificate(it.toByteArray().inputStream()) as java.security.cert.X509Certificate
             certificate.subjectX500Principal.name.contains("CN=Android Debug")
         } == true
-        val signerFailure = AndroidUpdateSigning.failure(signers, installedSigners, development, BuildConfig.DEBUG)
+        val signerFailure = if (BuildConfig.FLAVOR == "dev") {
+            if (signers.isNotEmpty() && signers == installedSigners) null
+            else "This APK does not use the installed Todorbit Dev signing key."
+        } else AndroidUpdateSigning.failure(signers, installedSigners, development, BuildConfig.DEBUG)
         require(signerFailure == null) { signerFailure!! }
         require(version(archive) > version(current) && version(archive) == requireNotNull(call.argument<Number>("versionCode")).toLong()) { "APK version code is not the expected newer version." }
         require(archive.versionName == call.argument<String>("versionName")) { "APK version name differs from release metadata." }

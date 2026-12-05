@@ -39,8 +39,12 @@ on:
         description: Reuse a verified APK pair from this debug workflow and branch
         required: false
         type: string
+      candidate_run_id:
+        description: Protected signing run ID at this commit for a prepublication x64 upgrade
+        required: false
+        type: string
       asset_id:
-        description: Existing x64 APK asset ID for the artifact runtime mode
+        description: Existing x64 APK release asset ID instead of candidate_run_id
         required: false
       sha256:
         description: Expected APK SHA-256 for the artifact runtime mode
@@ -56,6 +60,7 @@ permissions:
   # artifact-only job makes no repository/release write calls and has no signing keys.
   contents: write
   actions: read
+  attestations: read
 jobs:
   runtime:
     if: "!inputs.smart_import_debug && !inputs.beta26_testing_downloads && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[16k-runtime]'))"
@@ -73,20 +78,46 @@ jobs:
         with:
           packages: platform-tools
       - name: Retrieve and verify existing artifact
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          MANUAL_WITHOUT_ARTIFACT: ${{ github.event_name == 'workflow_dispatch' && (inputs.asset_id == '' || inputs.sha256 == '') }}
-          ASSET_ID: ${{ inputs.asset_id || '695758240' }}
-          APK_SHA256: ${{ inputs.sha256 || '7c348bc0286eb9c9134698426a9569d9f9a264063c559c196da5a4a2fdd42d74' }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          ASSET_ID: ${{ inputs.asset_id || (github.event_name == 'push' && '695758240') || '' }}
+          APK_SHA256: ${{ inputs.sha256 || (github.event_name == 'push' && '7c348bc0286eb9c9134698426a9569d9f9a264063c559c196da5a4a2fdd42d74') || '' }}
           PREVIOUS_ASSET_ID: ${{ inputs.previous_asset_id }}
           PREVIOUS_APK_SHA256: ${{ inputs.previous_sha256 }}
         run: |
-          [[ "$MANUAL_WITHOUT_ARTIFACT" != true ]]
-          [[ "$ASSET_ID" =~ ^[0-9]+$ ]]
           [[ "$APK_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          mkdir -p .buildlog/16k-runtime
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" -H 'Accept: application/octet-stream' > .buildlog/16k-runtime/candidate.apk
-          echo "$APK_SHA256  .buildlog/16k-runtime/candidate.apk" | sha256sum -c -
+          root=.buildlog/16k-runtime
+          mkdir -p "$root"
+          if [[ -n "$CANDIDATE_RUN_ID" ]]; then
+            [[ "$CANDIDATE_RUN_ID" =~ ^[0-9]+$ && -z "$ASSET_ID" ]]
+            [[ "$GITHUB_REF" == refs/heads/feature/todorbit-beta27-refinement ]]
+            [[ "$PREVIOUS_ASSET_ID" =~ ^[0-9]+$ && "$PREVIOUS_APK_SHA256" =~ ^[a-f0-9]{64}$ ]]
+            candidate_source=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID" --jq '
+              select(.path == ".github/workflows/android-release.yml" and
+                .event == "workflow_dispatch" and .conclusion == "success")
+              | "\(.head_repository.full_name)@\(.head_sha):\(.head_branch)"
+            ')
+            [[ "$candidate_source" == "$GITHUB_REPOSITORY@$GITHUB_SHA:$GITHUB_REF_NAME" ]]
+            candidate_dir=$(mktemp -d "$root/signing.XXXXXX")
+            gh run download "$CANDIDATE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+              --name Todorbit-Android-signed-unpublished-candidate --dir "$candidate_dir"
+            shopt -s nullglob
+            candidates=("$candidate_dir"/Todorbit-*-android-x64.apk)
+            [[ "${#candidates[@]}" -eq 1 ]]
+            cp -- "${candidates[0]}" "$root/candidate.apk"
+          else
+            [[ "$ASSET_ID" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" \
+              -H 'Accept: application/octet-stream' > "$root/candidate.apk"
+          fi
+          echo "$APK_SHA256  $root/candidate.apk" | sha256sum -c -
+          if [[ -n "$CANDIDATE_RUN_ID" ]]; then
+            gh attestation verify "$root/candidate.apk" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/android-release.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+          fi
           if [[ -n "$PREVIOUS_ASSET_ID" || -n "$PREVIOUS_APK_SHA256" ]]; then
             [[ "$PREVIOUS_ASSET_ID" =~ ^[0-9]+$ ]]
             [[ "$PREVIOUS_APK_SHA256" =~ ^[a-f0-9]{64}$ ]]
@@ -100,7 +131,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
-          APK_SHA256: ${{ inputs.sha256 || '7c348bc0286eb9c9134698426a9569d9f9a264063c559c196da5a4a2fdd42d74' }}
+          APK_SHA256: ${{ inputs.sha256 || (github.event_name == 'push' && '7c348bc0286eb9c9134698426a9569d9f9a264063c559c196da5a4a2fdd42d74') || '' }}
           PREVIOUS_APK_SHA256: ${{ inputs.previous_sha256 }}
         with:
           api-level: 36

@@ -11,20 +11,24 @@ enum UpdateChannel { stable, prerelease }
 class UpdatePreferences {
   const UpdatePreferences({
     this.automaticChecks = true,
+    this.automaticDownloads = true,
     this.channel = UpdateChannel.stable,
     this.lastChecked,
   });
 
   final bool automaticChecks;
+  final bool automaticDownloads;
   final UpdateChannel channel;
   final DateTime? lastChecked;
 
   UpdatePreferences copyWith({
     bool? automaticChecks,
+    bool? automaticDownloads,
     UpdateChannel? channel,
     DateTime? lastChecked,
   }) => UpdatePreferences(
     automaticChecks: automaticChecks ?? this.automaticChecks,
+    automaticDownloads: automaticDownloads ?? this.automaticDownloads,
     channel: channel ?? this.channel,
     lastChecked: lastChecked ?? this.lastChecked,
   );
@@ -46,6 +50,8 @@ class UpdatePreferenceStore {
     if (value is! Map<String, dynamic> ||
         value['version'] != 1 ||
         value['automaticChecks'] is! bool ||
+        (value.containsKey('automaticDownloads') &&
+            value['automaticDownloads'] is! bool) ||
         !const ['stable', 'prerelease'].contains(value['channel']) ||
         (value['lastCheckedUtc'] != null &&
             value['lastCheckedUtc'] is! String)) {
@@ -54,6 +60,7 @@ class UpdatePreferenceStore {
     final checked = value['lastCheckedUtc'];
     return UpdatePreferences(
       automaticChecks: value['automaticChecks'] as bool,
+      automaticDownloads: value['automaticDownloads'] == true,
       channel: value['channel'] == 'prerelease'
           ? UpdateChannel.prerelease
           : UpdateChannel.stable,
@@ -68,6 +75,7 @@ class UpdatePreferenceStore {
       jsonEncode({
         'version': 1,
         'automaticChecks': value.automaticChecks,
+        'automaticDownloads': value.automaticDownloads,
         'channel': value.channel.name,
         'lastCheckedUtc': value.lastChecked?.toUtc().toIso8601String(),
       }),

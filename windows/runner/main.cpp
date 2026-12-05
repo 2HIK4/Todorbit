@@ -15,6 +15,15 @@
 #include "widget_diagnostics.h"
 
 namespace {
+#ifdef TODORBIT_DEV_BUILD
+constexpr wchar_t kProfileBase[] = L"\\TodorbitDev\\TodoPilot";
+constexpr wchar_t kUpdateMutex[] = L"Local\\TodorbitDevUpdateHandoff";
+constexpr wchar_t kWindowTitle[] = L"Todorbit Dev";
+#else
+constexpr wchar_t kProfileBase[] = L"\\TodoPilot";
+constexpr wchar_t kUpdateMutex[] = L"Local\\TodorbitUpdateHandoff";
+constexpr wchar_t kWindowTitle[] = L"Todorbit";
+#endif
 
 std::wstring ProfileInstanceKey() {
   wchar_t executable[MAX_PATH];
@@ -33,8 +42,8 @@ std::wstring ProfileInstanceKey() {
     return {};
   root.resize(root_size - 1);
   std::wstring profile = portable
-      ? root + L"\\TodoPilot\\portable|" + directory
-      : root + L"\\TodoPilot";
+      ? root + kProfileBase + L"\\portable|" + directory
+      : root + kProfileBase;
   std::transform(profile.begin(), profile.end(), profile.begin(),
                  [](wchar_t value) { return std::towlower(value); });
   uint64_t hash = 14695981039346656037ULL;
@@ -132,6 +141,37 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+#ifdef TODORBIT_DEV_BUILD
+  wchar_t local[MAX_PATH];
+  const DWORD local_size = ::GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+  if (local_size == 0 || local_size >= MAX_PATH) {
+    ::OleUninitialize();
+    return EXIT_FAILURE;
+  }
+  const std::wstring dev_local = std::wstring(local, local_size) + L"\\TodorbitDev";
+  const std::wstring dev_temp = dev_local + L"\\Temp";
+  const auto ensure_directory = [](const std::wstring& path) {
+    if (::CreateDirectoryW(path.c_str(), nullptr)) return true;
+    const DWORD attributes = ::GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+        (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        !(attributes & FILE_ATTRIBUTE_REPARSE_POINT);
+  };
+  if (!ensure_directory(dev_local) || !ensure_directory(dev_temp) ||
+      !::SetEnvironmentVariableW(L"TEMP", dev_temp.c_str()) ||
+      !::SetEnvironmentVariableW(L"TMP", dev_temp.c_str())) {
+    ::OleUninitialize();
+    return EXIT_FAILURE;
+  }
+  for (const auto& argument : command_line_arguments) {
+    if (argument == "--widget" || argument == "--legacy-flutter-widget" ||
+        argument == "--sync-background") {
+      ::OleUninitialize();
+      return EXIT_FAILURE;
+    }
+  }
+#endif
+
   // The helper owns this mutex while replacing the bundle. A normal launch
   // during that interval exits promptly so it cannot lock the executable.
   // The helper starts the updated app after installation.
@@ -152,7 +192,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                 "--update-restart") != command_line_arguments.end();
   if (!update_restart) {
     HANDLE update_mutex = ::OpenMutexW(SYNCHRONIZE | MUTEX_MODIFY_STATE, FALSE,
-                                      L"Local\\TodorbitUpdateHandoff");
+                                      kUpdateMutex);
     if (update_mutex == nullptr && ::GetLastError() != ERROR_FILE_NOT_FOUND) {
       ::OleUninitialize();
       return EXIT_FAILURE;
@@ -260,7 +300,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                                ? Win32Window::Size(360, 480)
                                : Win32Window::Size(1280, 720);
   const wchar_t* window_title =
-      legacy_widget_mode ? L"Todorbit Legacy Widget" : L"Todorbit";
+      legacy_widget_mode ? L"Todorbit Legacy Widget" : kWindowTitle;
   if (!window.Create(window_title, origin, size)) {
     WidgetDiagnostics::Log(L"window creation failed");
     WidgetDiagnostics::Stop();

@@ -6,6 +6,10 @@ on:
         description: Tracked Markdown release-notes path
         required: true
         default: docs/ANDROID_BETA_2_RELEASE_NOTES.md
+      signed_public_feed:
+        description: Require the production signed update feed configuration
+        type: boolean
+        default: false
       verify_only:
         description: Verify signing at or below the published Android version floor
         required: false
@@ -30,6 +34,8 @@ jobs:
       attestations: write
       id-token: write
     uses: ./.github/workflows/windows-ci.yml
+    with:
+      signed_public_feed: ${{ inputs.signed_public_feed }}
     secrets:
       GOOGLE_DRIVE_RELEASE_CONFIG: ${{ secrets.GOOGLE_DRIVE_RELEASE_CONFIG }}
   candidate:
@@ -99,9 +105,19 @@ jobs:
         shell: pwsh
         env:
           SMART_IMPORT: ${{ inputs.smart_import }}
+          SIGNED_PUBLIC_FEED: ${{ inputs.signed_public_feed }}
+          PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
         run: |
           $enable = $env:SMART_IMPORT -eq 'true'
-          ./tools/build-android.ps1 -Mode Release -Distribution github -SplitPerAbi -SmartImport:$enable
+          $signedFeed = @{}
+          if ($env:SIGNED_PUBLIC_FEED -eq 'true') {
+            if ($env:GITHUB_REF -ne 'refs/heads/feature/todorbit-beta27-refinement' -or !$env:PUBLIC_UPDATE_KEY) {
+              throw 'Production update candidates require the protected Experimental ref and TODORBIT_PUBLIC_UPDATE_KEY.'
+            }
+            $signedFeed.UpdateFeedUrl = 'https://2hik4.github.io/Todorbit/updates/feed.json'
+            $signedFeed.UpdateFeedPublicKey = $env:PUBLIC_UPDATE_KEY
+          }
+          ./tools/build-android.ps1 -Mode Release -Distribution github -SplitPerAbi -SmartImport:$enable @signedFeed
       - name: Test Android signing decisions
         shell: pwsh
         run: |

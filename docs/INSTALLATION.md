@@ -92,3 +92,28 @@ removes app-private storage.
 
 See [Platform support](PLATFORM_SUPPORT.md), [Privacy disclosure](PRIVACY.md),
 and [Deferred verification](DEFERRED_VERIFICATION.md) for current platform limits.
+
+## Moving from the old updater
+
+The Beta 32 bridge requires no uninstall. It will become available after
+the candidate is verified and published. Beta 31's **Pre-release** setting
+can discover the Experimental bridge. If you use the old **Stable** setting,
+download the verified package for your installation from the published
+release and apply it in place.
+
+- **Windows installed.** Close Todorbit and its widget, then run the
+  verified per-user installer from the same account and install path.
+- **Windows portable.** Export a verified backup, close the app and
+  companion, and keep a copy of the old bundle. Replace it with the entire
+  extracted bundle at the exact original path. The path determines the
+  profile. Open it and check your tasks and settings before removing
+  recovery files.
+- **Android GitHub.** Install the matching architecture or universal
+  production-signed APK over the existing app and approve Android's
+  installer. Keep the installed app if Android reports a certificate or
+  package mismatch. The Play distribution follows Google Play.
+
+After the bridge, Settings uses the signed public approval feed. Both old
+channel preferences converge to the same update source. The prior automatic
+check preference carries over, and existing profiles can opt in to
+unattended downloads.

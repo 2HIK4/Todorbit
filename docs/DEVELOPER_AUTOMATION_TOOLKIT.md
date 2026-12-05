@@ -212,3 +212,85 @@ dev reproduce
 # 3. Fix code and re-verify
 dev verify changed
 ```
+
+## Todorbit Dev update workflow
+
+Use a separate worktree for Release builds to keep developer and public
+bundles separate. Keep the Dev feed key, local endpoint and Android Dev
+signer consistent across successive builds. Advance both version and build.
+The build receipt records the source commit, dirty state and artifact hashes.
+
+~~~powershell
+.\dev verify feature windows-updates
+.\dev verify feature android-updates
+python -m unittest discover -s tools -p test_update_feed.py
+
+$openssl = 'C:\Program Files\Git\usr\bin\openssl.exe'
+$public = python tools/update-feed.py --openssl $openssl public-key --key $devSigningKey
+$feed = 'http://127.0.0.1:48731/feed.json'
+.\dev update build -Platform Windows -UpdateVersion 1.0.19-dev.5 -UpdateBuild 5 -UpdateFeed $feed -UpdatePublicKey $public -OutputDirectory $output -InstallerCompiler $innoCompiler
+.\dev update build -Platform Android -UpdateVersion 1.0.19-dev.5 -UpdateBuild 5 -UpdateFeed $feed -UpdatePublicKey $public -OutputDirectory $androidOutput -AndroidSdk $sdk -JavaHome $jdk -AndroidSigningProperties $devSigningProperties
+~~~
+
+Generate the feed key once with OpenSSL Ed25519 and store it privately outside
+Git. Android Dev signing properties use `storeFile`, `storePassword`,
+`keyAlias` and `keyPassword` with a durable keystore separate from production.
+Keep the key and properties outside the served directory. When Smart Import
+is part of the acceptance scope, add the existing `-SmartImport` flag to
+the Dev build command.
+
+Copy Dev artifacts into a dedicated local directory. Sign their exact bytes
+with `python tools/update-feed.py sign`. Pass `--track dev`,
+`--sequence <next>`, `--commit <source commit>`, `--version <version>`,
+`--build <code>`, `--base-url http://127.0.0.1:48731`, one
+`--artifact target=path` for each package, `--key <dev key>` and
+`--output <directory>/feed.json`. Start the fixture with
+`python tools/update-feed.py serve --directory <directory> --port 48731`.
+Revise the signed feed with a higher sequence and use `--withdraw` without
+artifacts to withdraw a candidate.
+
+For the disposable Android emulator use
+`adb -s emulator-N reverse tcp:48731 tcp:48731`. Install the initial Dev APK
+once. Open Software Updates and approve Android's request when the next
+version is staged. For Windows portable acceptance use a fresh evidence folder.
+
+~~~powershell
+.\dev update restart -PreviousPortable $initialZip -UpdateVersion $nextVersion -UpdateBuild $nextBuild -OutputDirectory $restartReceiptDirectory
+.\dev update exit -PreviousPortable $initialZip -UpdateVersion $nextVersion -UpdateBuild $nextBuild -OutputDirectory $exitReceiptDirectory
+~~~
+
+The harness launches the exact Dev Release portable with isolated APPDATA,
+LOCALAPPDATA and temporary paths. Restart mode opens Software Updates and uses
+TDAT MSAA to invoke the real button. Exit mode closes the window, checks that
+the helper did not relaunch, then starts the updated app. Both modes verify
+SQLite integrity and retention of a synthetic task and report timings.
+
+### Drive and Windows companion test coverage
+
+Todorbit Dev keeps standard updates and planner testing separate from live
+Drive. Its Windows companion is omitted. Reuse the
+[Private Drive acceptance workflow](GOOGLE_DRIVE_RELEASE_READINESS.md) with
+dedicated test accounts, disposable profiles and purpose-built acceptance
+binaries for cloud behavior. Use the regular Windows Release bundle in
+[Windows clean acceptance](WINDOWS_CLEAN_ACCEPTANCE.md) for native widgets,
+the companion, and installed-release update checks. Record those receipts
+with the Dev acceptance so each test names the identity and services it
+actually reached. Keep a production snapshot copy local and never attach its
+Sync workspace or recovery credentials to these tests.
+
+### Dev acceptance checklist
+
+- Install Dev Setup or extract its portable copy beside the corresponding
+  public release. Confirm the Dev name and the two data profile locations.
+- Use a verified snapshot export for a representative copy. Confirm App Lock
+  and absence of a live production Sync binding.
+- Start the Dev loopback feed with a later signed candidate. Verify the
+  Settings indicators, background download and version and notes under
+  Software Updates. Open and close Settings while a download runs.
+- On Windows, verify Restart and update and a separate normal-close update.
+  Confirm version, retained data and expected relaunch. On Android, approve
+  the installer and check tasks and local preferences after reopening.
+- Exercise a withdrawal or an offline interruption with an isolated profile.
+  Verify a previously staged withdrawn package cannot install, then check
+  recovery with a newer approved sequence. Record the package hashes, device
+  or desktop environment, observed results and any owner follow-ups.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.19-beta.32 (candidate)
+
+- Add signed public update approval and a separate Todorbit Dev distribution.
+- Share software update status, notification dots and background transfer.
+  Support signed update installation on Windows exit and Android OS approval.
+
 ## Unreleased development
 
 ## 1.0.19-beta.31+54 (Experimental)

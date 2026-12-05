@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-02T18:03:07.2176386+03:00",
-    "TotalTests":  251,
+    "GeneratedAt":  "2026-12-04T19:17:03.5972312+03:00",
+    "TotalTests":  253,
     "Metrics":  {
-                    "TotalExecutableSuites":  247,
+                    "TotalExecutableSuites":  249,
                     "DeveloperTools":  4,
-                    "DartUnitAndWidgetSuites":  221,
+                    "DartUnitAndWidgetSuites":  222,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  23,
+                    "ToolTestSuites":  24,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1418
+                    "EstimatedIndividualTestCases":  1429
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -2706,6 +2706,27 @@
                                         ]
                   },
                   {
+                      "Id":  "test:signed_update_lifecycle_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/signed_update_lifecycle_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/signed_update_lifecycle_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "android-updates",
+                                       "windows-updates"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: signed_update_lifecycle_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
                       "Id":  "test:smart_import_corpus_test",
                       "Type":  "flutter_test",
                       "Path":  "test/smart_import_corpus_test.dart",
@@ -4884,6 +4905,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_tdat_watchdog",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_update_feed",
+                      "Type":  "python_test",
+                      "Path":  "tools/test_update_feed.py",
+                      "Command":  "python -m unittest discover -s tools -p test_update_feed.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_update_feed",
                       "Prerequisites":  [
                                             "python"
                                         ]

@@ -14,6 +14,42 @@ import 'support/legacy_sync_fixture.dart';
 
 void main() {
   test(
+    'update handoff reserves backups until exit or failed preflight',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'todorbit-exit-fence-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/life.sqlite');
+      final database = AppDatabase(NativeDatabase(file));
+      await LifeRepository(database).addTask(const TaskDraft(title: 'Keep me'));
+      await database.close();
+      final backup = BackupService(file);
+      final destination = File('${directory.path}/export.sqlite');
+      final busy = isA<StateError>().having(
+        (error) => error.message,
+        'message',
+        'Todorbit is closing to install an update.',
+      );
+      final companionFailure = StateError('Companion unavailable');
+      await expectLater(
+        backup.withUpdateExitFence(() async {
+          await expectLater(backup.exportTo(destination), throwsA(busy));
+          expect(await destination.exists(), isFalse);
+          throw companionFailure;
+        }),
+        throwsA(same(companionFailure)),
+      );
+      await backup.exportTo(destination);
+      expect(await destination.exists(), isTrue);
+
+      await backup.withUpdateExitFence(() async {});
+      await expectLater(backup.createBackup(BackupKind.manual), throwsA(busy));
+      await expectLater(backup.withRestoreFence(() async {}), throwsA(busy));
+    },
+  );
+
+  test(
     'incomplete v20/v21 reminder schema is rejected without replacement',
     () async {
       final directory = await Directory.systemTemp.createTemp(

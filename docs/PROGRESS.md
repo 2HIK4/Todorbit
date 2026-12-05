@@ -1,5 +1,83 @@
 # Progress
 
+## Beta 32 production build preparation (2026-12-05)
+
+- Verified the owner-provisioned Actions variable contains a canonical
+  32-byte Ed25519 public key. Reference SHA-256 of the raw bytes
+  `c9aa6547a3a0501a454ffb63b8c1963a648326027acd07a462fc69195ace1d88`.
+- Independent review of [PR #36](https://github.com/2HIK4/Todorbit/pull/36)
+  found a signed download retry loop and Windows interruption hazards. The
+  repairs restart a rejected partial once, close the companion before
+  shutting down the planner, reserve backup and restore writes through
+  handoff, and keep new editor input from racing the final exit checks.
+- Confirmed the existing Dev 4 loopback envelope still matched the verified
+  receipt. The public release and production signing gates remain separate.
+
+## Unified update public release preparation (2026-12-04)
+
+- Owner manually accepted the Dev 3 → Dev 4 automatic update after closing
+  and reopening Todorbit Dev. This adds owner acceptance for the Dev
+  distribution. The existing host, Windows and Android Dev receipts remain
+  recorded, and public migration and production-specific gates are separate.
+- GitHub releases, tags, open PRs and local worktrees showed Beta 31
+  (`1.0.19-beta.31+54`) as published and no existing Beta 32 allocation.
+  Use `1.0.19-beta.32+55` as the proposed Experimental bridge under the
+  existing Smart Import prerelease gate. Recheck the allocation before tagging.
+- All five Beta 31 packages, Windows Setup and Portable plus the three
+  Android APKs, matched the public SHA-256 digests. They are the migration
+  inputs. The 16 KiB gate can retrieve an APK from the exact protected
+  signing run before any release upload. Beta 32 packaging and migration
+  remain pending production key provisioning, release-branch integration,
+  and Android signing.
+- Kept build identity usable by standalone Dart. The new Flutter services
+  dependency prevented the SQLite crash worker from reaching its checkpoint.
+  The targeted rerun passed all database, migration, and update tests cited
+  in the [test ledger](TEST_RUN_LEDGER.md).
+
+- The full Windows host rerun passed 1,411 cases and skipped 11. Its
+  sole failure was the handoff test attempting to clean its temporary
+  directory before PowerShell closed. Fixed the fixture teardown and
+  reran the Windows helper suite. The application binaries and updater
+  behavior are unchanged by this test fix.
+- Experimental CI Gate and CodeQL passed for application and workflow
+  source `40656d8`. The protected signing and exact binary acceptance
+  remain pending. The owner must provision the public feed key before
+  the release candidate build.
+
+## Signed update redesign and Todorbit Dev (2026-12-04)
+
+- Base `b5c5df8` is the verified Beta 31 Experimental source line plus
+  follow-up verification and release documentation. Original checkout and
+  unrelated worktrees remain separate.
+- The isolated `codex/todorbit-update-redesign` branch implements the signed
+  feed, shared lifecycle and notification dots, Windows handoff, Android Dev
+  flavor and local packaging and promotion tools. `5752532` adds the updater
+  and Dev packages. `de01ad7` separates Android Dev links and adds signing
+  approval and OpenSSL verification.
+- The first live Dev 1 run downloaded and staged the signed Dev 2 package.
+  The normal-exit run reached the helper and surfaced a portable directory
+  lock. The corrected launcher starts the helper from the profile cache.
+  TDAT's later native receipts supersede the initial failed acceptance.
+- The first Android Dev build reached Gradle Release signing and failed on a
+  malformed fixture signing properties file. The rebuild uses a dedicated
+  four-property fixture and explicit Dev environment input.
+- Python signing/approval checks passed (3), security hygiene passed,
+  Android package-validator checks passed (23), and the registry passed
+  (253 entries). Measured Dev 2 portable archive is 16,170,932 bytes.
+  Of its 40 files, 38 have identical contents to Dev 1 and represent
+  10,927,727 compressed bytes. This is reusable-content evidence.
+- Native Windows portable exit and restart paths passed Dev 3 → Dev 4 with
+  SQLite integrity and task retention. Beta 31 and Dev 4 ran side by side
+  with independent databases. Signed Android Dev 3 and Dev 4 artifacts
+  passed APK identity and alignment validation. In-app update and actual
+  Android consent passed on a disposable API 35 x64 emulator alongside
+  Beta 31. Registered Dev Setup also updated in place on normal exit in
+  Windows Sandbox. The focused TDAT and full Python tooling suites passed as
+  recorded in the ledger.
+- Public publication, production metadata and website changes remain subject
+  to owner approval. See [Release](RELEASE.md#signed-feed-migration-and-approval)
+  and [Deferred Verification](DEFERRED_VERIFICATION.md).
+
 ## Smart Import Beta 31 publication verification (2026-12-03)
 
 - [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31) is public.

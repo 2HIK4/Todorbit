@@ -246,3 +246,12 @@ target manifests, exact base hashes, authenticated patches, free-space checks,
 atomic staging, interrupted-patch recovery, rollback and full-package fallback.
 Final package hashes/signers must still be verified. That infrastructure is
 deferred; no delta protocol was introduced here.
+
+## Signed feed candidates
+
+The new shared updater keeps resumed packages in digest-bound profile
+directories and persists the signed feed as a replay high-water mark.
+A newer signed withdrawal removes the update and prevents installation of
+staged bytes. Use [Software updates](SOFTWARE_UPDATES.md#trust-and-recovery)
+for signed candidate recovery. The download and signing evidence above
+remains specific to the recorded Beta 2 packages.

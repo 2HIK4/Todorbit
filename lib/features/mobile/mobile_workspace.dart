@@ -23,6 +23,9 @@ import '../shared/scroll_edge_fade.dart';
 import '../shared/status_snackbar.dart';
 
 import 'dart:async';
+
+import '../settings/update_panel.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -1474,7 +1477,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.settings_outlined),
+            leading: const UpdateDot(child: Icon(Icons.settings_outlined)),
             title: const Text('Settings'),
             onTap: () async {
               Navigator.pop(context);

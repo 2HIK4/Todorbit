@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as path;
 
 import 'private_test_environment.dart';
+import 'build_identity.dart';
 
 /// A fresh TodoPilot profile never selects Life Manager data by its presence.
 /// The installer writes this marker only when upgrading an installed TodoPilot.
@@ -29,8 +30,10 @@ class ProfilePaths {
     }
     if (Platform.isWindows) {
       if (PrivateTestEnvironment.enabled) PrivateTestEnvironment.validate();
-      return Platform.environment['APPDATA'] ??
+      final root =
+          Platform.environment['APPDATA'] ??
           (throw StateError('Windows APPDATA directory is unavailable'));
+      return BuildIdentity.isDev ? path.join(root, 'TodorbitDev') : root;
     }
     final home = Platform.environment['HOME'];
     return Platform.environment['XDG_DATA_HOME'] ??

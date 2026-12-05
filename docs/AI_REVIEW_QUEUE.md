@@ -543,3 +543,9 @@ remain pending; code-review completion is distinct from them.
 ARCH-01 is independently **APPROVED AFTER REPAIRS** and archived in
 [history](AI_REVIEW_HISTORY.md) with its
 [review receipt](ARCH01_CODEX_REVIEW_2026_11_14.md). No pending code-review items remain.
+
+## Signed update redesign
+
+- Source review and repairs are recorded in [review history](AI_REVIEW_HISTORY.md).
+  Exact package, migration and release acceptance are tracked in
+  [Deferred verification](DEFERRED_VERIFICATION.md).

@@ -608,3 +608,26 @@ nonlinear accessibility scaling, IME/safe insets, physical pressed/focused input
 TalkBack, locale/RTL and launcher behavior. Verify affected Windows pointer/
 keyboard/agenda appearance before shared UI release acceptance. A complete 24×11
 product audit was never established and is not claimed by this scoped review.
+
+## Signed updater and Dev release acceptance
+
+- The owner provisioned the offline signer and configured the public key.
+  Verify the actual legacy bridge packages with public release identities
+  and approved app configuration. Deploy the signed HTTPS feed only after
+  the reviewed packages are available. Test old Stable
+  and Pre-release profiles and review the Smart Import normal-tag gate.
+  Repeat actual registered Windows and signed Android in-app approval and
+  recovery on isolated systems before publishing.
+- Verify Windows startup failure after database migration, interrupted
+  installation, active timers, backup/restore contention, Smart Import
+  drafts, and production companion and widget handoff on an exact public
+  candidate. Dev omits the public Windows companion and does not cover it.
+- Android requires physical ARM64 and OEM background/consent tests and the
+  hosted 16 KiB candidate gate. A local emulator contributes separate evidence.
+- The Linux worktree remains independent. A read-only merge rehearsal with
+  Linux preview checkpoint `a3adca3` found overlap in `lib/main.dart`,
+  `task_editor.dart`, TDAT metadata and documentation. Reconcile those
+  changes on the Linux integration line and run Linux packaging and runtime
+  verification before promoting that preview. No Linux release changes are
+  part of Beta 32. Delta prototypes and controlled comparisons are later work.
+  The first native performance measurements are single observations.

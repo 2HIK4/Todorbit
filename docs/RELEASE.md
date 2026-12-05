@@ -1,5 +1,91 @@
 # Windows v1.0 release preparation
 
+## Signed feed migration and approval
+
+Exercise features on Todorbit Dev in Release mode before building public
+candidates. Run the existing package and provenance gates on the actual
+public candidate with its signing identities and feature configuration.
+
+Pass owner-provisioned `-UpdateFeedUrl` and `-UpdateFeedPublicKey` to
+`tools/build-windows-release.ps1` and the GitHub APK build in
+`tools/build-android.ps1`. The bridge retains the Windows AppId and Android
+production signer and application identity. Choose a higher version and
+Android code than published packages. Preserve the legacy GitHub tag, asset
+names, digests and Android metadata. Beta 31 Pre-release clients can discover
+a bridge published as a prerelease. Old Stable clients require a normal
+semantic version and non-prerelease GitHub classification, or a verified
+manual bridge installation. Both preferences then use the signed feed.
+Review Smart Import enablement policy for bridges that use ordinary tags.
+
+Run `tools/update-feed.py sign --track public --prepare-approval <file>` with
+the intended sequence, source commit, package paths, URLs, version and build.
+The owner reviews the exact candidate, hashes, results and notes. Present the
+same record via `--approval <file>` to sign locally with the offline public
+feed key. Upload reviewed assets first and deploy signed metadata only after
+explicit owner authorization. Publication, public feed changes and website
+changes each require authorization. The signer does not publish assets.
+Verify anonymous discovery after the owner publishes.
+
+Keep the public feed key separate from APK signing and Authenticode keys.
+Provision the HTTPS feed and plan renewal before expiry and recovery after
+key compromise. The independent Dev fixture key is for verification only.
+See [Software updates](SOFTWARE_UPDATES.md) for recovery.
+
+### Beta 32 bridge gate
+
+GitHub Pages serves the permanent manifest at
+`https://2hik4.github.io/Todorbit/updates/feed.json`. GitHub Releases carries
+the package bytes. This uses the existing repository and Pages environment.
+
+1. The owner provisions a durable, encrypted Ed25519 private key outside this
+   repository and retains its recovery copy. Place only the Base64 public key
+   in the repository Actions variable `TODORBIT_PUBLIC_UPDATE_KEY`. Use
+   `tools/update-feed.py public-key --key <private-path> --key-pass-env
+   <temporary-env-name>` for encrypted keys. The private key and passphrase
+   never enter GitHub Actions or a repository variable.
+2. Thoroughly review the candidate PR into Experimental. Dispatch Windows
+   candidate CI and the protected Android workflow from the integrated commit.
+
+   ~~~powershell
+   gh workflow run windows-ci.yml --ref feature/todorbit-beta27-refinement -f smart_import=true -f signed_public_feed=true
+   gh workflow run android-release.yml --ref feature/todorbit-beta27-refinement -f smart_import=true -f signed_public_feed=true -f verify_only=false -f notes_path=docs/TODORBIT_BETA_32_RELEASE_NOTES.md
+   ~~~
+
+   The Windows standalone run produces the Smart Import-enabled Windows
+   artifacts. Android's prerequisite Windows run covers the default-off
+   configuration. Keep those artifacts distinct. An environment reviewer
+   approves the Android signing job. Verify the signed x64 candidate upgrades
+   the published Beta 31 x64 APK on 16 KiB pages before publication. The
+   runtime workflow fetches the protected signing run's unpublished APK and
+   verifies its hash and source attestation. Use the same Experimental ref
+   and commit for both runs.
+
+   ~~~powershell
+   gh workflow run android-16k-runtime.yml --ref feature/todorbit-beta27-refinement `
+     -f "candidate_run_id=$signingRun" -f "sha256=$candidateX64Sha256" `
+     -f previous_asset_id=824018268 -f previous_sha256=40da1cb3462acd25da45d0eb8a5518323a70d60fe752decae20470594b01baa9
+   ~~~
+3. Individually verify the Windows setup/portable, Android APKs and Play AAB
+   against their receipts and the prior published artifacts. Test old
+   Pre-release discovery and Stable's supported manual in-place bridge.
+   Record the exact paths, versions, commit and package SHA-256 for final
+   owner review. Include production captures and verification on the exact
+   signed packages.
+4. After approval, publish all validated release assets together. Commit only
+   the signed public envelope to `website/dist/updates/feed.json` in the
+   approved Pages change on `main`. Include the Pages verifier and signing
+   utility from this candidate when first wiring the old documentation branch.
+   Bring in the guard and signed envelope together. Every deployment from
+   that point requires the public key and feed file.
+   The deployment checks the signature and expiry against the pinned public
+   key, prevents sequence regression, and confirms the public tag and every
+   package digest already exist. Follow the separate approved Pages dispatch
+   and verify the live feed body and website downloads anonymously.
+5. Renew the same approved package set before expiration with a higher
+   sequence and a fresh approval record. Sign a higher-sequence withdrawal
+   when stopping delivery. Keep the last valid deployed payload for recovery
+   and the private key offline.
+
 ## Current status
 
 - **[v1.0.19-beta.31](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)** is the current public

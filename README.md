@@ -163,3 +163,10 @@ Active development tracks accessibility & multi-monitor/physical-device acceptan
 - **Security vulnerabilities**: Do **not** file public issues for exploits, credentials, or private backups; follow [SECURITY.md](SECURITY.md).
 - **Creator**: [Hussam Alkhatib](https://2hik4.github.io/) ([Email](mailto:hussamalkhatib24@gmail.com) · [LinkedIn](https://www.linkedin.com/in/hussam-alkhatib-dev)). Community attributions live in `assets/contributors.json`.
 - **License**: [MIT](LICENSE). Third-party attributions: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Testing updates in Todorbit Dev
+
+For release engineering and owner acceptance, see the
+[Todorbit Dev update workflow](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#todorbit-dev-update-workflow).
+Dev uses separate installation and data identities. Current public release
+instructions remain in [Installation](docs/INSTALLATION.md).

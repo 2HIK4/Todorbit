@@ -1,5 +1,17 @@
 # Independent AI review history
 
+## Beta 32 signed updater source review (2026-12-05)
+
+The independent release review inspected `b5c5df8..6b24d9a`. It found that
+rejected signed ranges retained the same incomplete download, and a failed
+companion shutdown could leave the planner partially shut down. The follow-up
+also checked snapshots, pending restores, portable staging and late editor
+or timer activity. The repair gives invalid resumed ranges one clean restart,
+reserves backup and restore writes, and protects editor input and the current
+profile before authorizing the helper. See [PR #36](https://github.com/2HIK4/Todorbit/pull/36)
+and the [test ledger](TEST_RUN_LEDGER.md). Review of exact production
+packages and native acceptance remain release gates.
+
 ## Beta 31 Experimental acceptance review (2026-12-03)
 
 The independent pre-merge review `a66e8ab1` had no open Blocker, High or

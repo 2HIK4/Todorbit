@@ -507,15 +507,17 @@
     "primaryRequirements": [
       "Resumable byte-range HTTP download with checksum validation.",
       "Non-blocking background download with progress presentation.",
-      "Clean handoff to update-helper.ps1 with process termination and replacement."
+      "Verify the signed feed before a clean process handoff and replacement."
     ],
     "entryPoints": {
       "presentation": [
-        "lib/features/settings/software_updates_page.dart"
+        "lib/features/settings/update_panel.dart"
       ],
       "logicAndPersistence": [
         "lib/data/software_update_service.dart",
         "lib/data/update_helper_launcher.dart",
+        "lib/app/update_controller.dart",
+        "lib/data/signed_update_feed.dart",
         "lib/data/resumable_update_download.dart"
       ]
     },
@@ -559,15 +561,17 @@
   "android-updates": {
     "summary": "Android application update checking, GitHub release APK download, signature check, and package installer intent.",
     "primaryRequirements": [
-      "Resumable download of GitHub release APK.",
+      "Resumable download from the signed public or Dev feed.",
       "Package installer intent trigger on Android GitHub build flavor; Play Store redirect on Play flavor."
     ],
     "entryPoints": {
       "presentation": [
-        "lib/features/settings/android_software_updates_page.dart"
+        "lib/features/settings/update_panel.dart"
       ],
       "logicAndPersistence": [
         "lib/platform/android/android_update_service.dart",
+        "lib/app/update_controller.dart",
+        "lib/data/signed_update_feed.dart",
         "lib/data/resumable_update_download.dart"
       ]
     },

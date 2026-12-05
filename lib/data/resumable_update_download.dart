@@ -10,6 +10,11 @@ class UpdateDownloadPaused implements Exception {
   String toString() => 'Download paused. Saved bytes are retained; tap Resume.';
 }
 
+/// The server could not resume this partial asset.
+class UpdateResumeRejected extends StateError {
+  UpdateResumeRejected(super.message);
+}
+
 /// A private, persisted transfer. Only a length/hash-verified file is promoted.
 /// The on-disk length is authoritative after process death, not a percentage.
 class ResumableUpdateDownload {
@@ -164,9 +169,9 @@ class ResumableUpdateDownload {
         if (response == null || response.isRedirect) {
           throw StateError('Too many update redirects.');
         }
-        if (response.statusCode == 416) {
+        if (response.statusCode == 416 && offset > 0) {
           // Do not trust a range error as evidence that local bytes are complete.
-          throw StateError(
+          throw UpdateResumeRejected(
             'Server rejected the saved range. Discard this download and retry.',
           );
         }
@@ -184,9 +189,10 @@ class ResumableUpdateDownload {
               int.parse(range[3]!) != size ||
               (stored['validator'] != null &&
                   validator != stored['validator'])) {
-            throw StateError(
-              'Remote asset changed or returned an invalid range. Discard and retry.',
-            );
+            const message =
+                'Remote asset changed or returned an invalid range. Discard and retry.';
+            if (offset > 0) throw UpdateResumeRejected(message);
+            throw StateError(message);
           }
         } else if (response.statusCode == 200) {
           if (offset > 0) {
@@ -209,7 +215,11 @@ class ResumableUpdateDownload {
         }
         if (response.contentLength >= 0 &&
             response.contentLength != size - offset) {
-          throw StateError('Response length differs from the published asset.');
+          const message = 'Response length differs from the published asset.';
+          if (response.statusCode == 206 && offset > 0) {
+            throw UpdateResumeRejected(message);
+          }
+          throw StateError(message);
         }
         stored = {...key, 'validator': ?validator};
         await persist(stored);

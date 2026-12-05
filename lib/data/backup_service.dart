@@ -45,11 +45,33 @@ class BackupSummary {
 class BackupService {
   BackupService(this.databaseFile);
   static final _restoreFences = <String>{};
+  int _activeSnapshots = 0;
+  bool _updateExitReserved = false;
+  bool get snapshotInProgress => _activeSnapshots > 0;
+
+  Future<T> _whileSnapshot<T>(Future<T> Function() action) async {
+    if (_updateExitReserved) {
+      throw StateError('Todorbit is closing to install an update.');
+    }
+    _activeSnapshots++;
+    try {
+      return await action();
+    } finally {
+      _activeSnapshots--;
+    }
+  }
 
   /// Share the profile's restore boundary with confirmed planner imports.
   /// Order a confirmed import entirely before or after publishing a pending
   /// restore marker. The fence also covers startup database replacement.
   Future<T> withRestoreFence<T>(Future<T> Function() action) async {
+    if (_updateExitReserved) {
+      throw StateError('Todorbit is closing to install an update.');
+    }
+    return _withRestoreFence(action);
+  }
+
+  Future<T> _withRestoreFence<T>(Future<T> Function() action) async {
     final lock = File(
       path.join(databaseFile.parent.absolute.path, 'restore-access.lock'),
     );
@@ -75,6 +97,23 @@ class BackupService {
       } finally {
         _restoreFences.remove(key);
       }
+    }
+  }
+
+  /// A successful handoff closes the profile. Keep new snapshots excluded
+  /// while authorization is written and the process exits.
+  Future<void> withUpdateExitFence(Future<void> Function() action) async {
+    if (_updateExitReserved || snapshotInProgress) {
+      throw StateError(
+        'Finish the backup or restore before installing the update.',
+      );
+    }
+    _updateExitReserved = true;
+    try {
+      await _withRestoreFence(action);
+    } catch (_) {
+      _updateExitReserved = false;
+      rethrow;
     }
   }
 
@@ -208,7 +247,10 @@ class BackupService {
     return createBackup(BackupKind.automatic, now: current);
   }
 
-  Future<BackupRecord> createBackup(BackupKind kind, {DateTime? now}) async {
+  Future<BackupRecord> createBackup(BackupKind kind, {DateTime? now}) =>
+      _whileSnapshot(() => _createBackup(kind, now: now));
+
+  Future<BackupRecord> _createBackup(BackupKind kind, {DateTime? now}) async {
     if (!await databaseFile.exists()) {
       throw StateError('There is no database to back up');
     }
@@ -253,7 +295,10 @@ class BackupService {
 
   /// Publishes a consistent, standalone SQLite export at a user-chosen path.
   /// An existing file is never intentionally replaced.
-  Future<File> exportTo(File destination) async {
+  Future<File> exportTo(File destination) =>
+      _whileSnapshot(() => _exportTo(destination));
+
+  Future<File> _exportTo(File destination) async {
     if (!await databaseFile.exists()) {
       throw StateError('There is no database to export');
     }
@@ -288,7 +333,12 @@ class BackupService {
   Future<BackupRecord> importSnapshot(
     File source, {
     required int appSchemaVersion,
-  }) async {
+  }) => _whileSnapshot(() => _importSnapshot(source, appSchemaVersion));
+
+  Future<BackupRecord> _importSnapshot(
+    File source,
+    int appSchemaVersion,
+  ) async {
     if (!await source.exists()) throw StateError('Import file is missing');
     await backupDirectory.create(recursive: true);
     final instant = DateTime.now().toUtc();

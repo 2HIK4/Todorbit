@@ -104,8 +104,16 @@ object AndroidSurfaces {
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,maxOf(item.getLong("at"),now+1000),alarmIntent(context,item.getString("key")))
         }
     }
+    private val appLinkScheme get() = if (BuildConfig.FLAVOR == "dev") "todorbit-dev" else "todorbit"
+
+    fun appLink(link: String): Uri = Uri.parse(link).buildUpon().scheme(appLinkScheme).build()
+
+    fun plannerLink(uri: Uri?): String? =
+        uri?.takeIf { it.scheme == appLinkScheme }
+            ?.buildUpon()?.scheme("todorbit")?.build()?.toString()
+
     fun open(context: Context, link: String): PendingIntent = PendingIntent.getActivity(context,0,
-        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(link))
+        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(appLink(link))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 

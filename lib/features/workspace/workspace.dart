@@ -20,6 +20,10 @@ import 'dart:io';
 import '../../data/private_test_environment.dart';
 
 import 'dart:async';
+
+import '../settings/update_panel.dart';
+import '../../data/build_identity.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -80,12 +84,14 @@ class Workspace extends ConsumerStatefulWidget {
     this.initialNavigation,
     this.editWidget,
     this.legacyImportFile,
+    this.editorNavigation,
   });
 
   final bool openAppearance;
   final String? initialNavigation;
   final DesktopWidgetKind? editWidget;
   final File? legacyImportFile;
+  final TaskEditorController? editorNavigation;
 
   @override
   ConsumerState<Workspace> createState() => _WorkspaceState();
@@ -163,6 +169,17 @@ class _WorkspaceState extends ConsumerState<Workspace> {
   DateTime? _lastCalendarDate;
   bool navigating = false;
   void receiveNavigation(String payload) {
+    if (BuildIdentity.isDev && payload == 'software-updates') {
+      showDialog<void>(
+        context: context,
+        builder: (_) => SettingsHubDialog(
+          nativeWidget: nativeWidget,
+          showDataProfile: _showDataProfile,
+          openUpdates: true,
+        ),
+      );
+      return;
+    }
     try {
       final request = NavigationRequest.decode(payload);
       final current = ref.read(appControllerProvider).selectedTask;
@@ -279,7 +296,8 @@ class _WorkspaceState extends ConsumerState<Workspace> {
   bool changingEditor = false;
   int editorRevision = 0;
   double? _resizedPanelWidth;
-  final editorNavigation = TaskEditorController();
+  late final editorNavigation =
+      widget.editorNavigation ?? TaskEditorController();
   String? _focusWorkspaceTaskId;
   bool _viewingTaskDetails = false;
   bool _viewingEventDetails = false;
@@ -1978,7 +1996,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
             padding: const EdgeInsets.all(8),
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.settings_outlined),
+              leading: const UpdateDot(child: Icon(Icons.settings_outlined)),
               title: const Text('Settings'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showDialog<void>(

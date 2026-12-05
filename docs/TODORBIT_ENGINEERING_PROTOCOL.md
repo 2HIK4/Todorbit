@@ -101,8 +101,9 @@ to the Design System or the UI skill. Report unavailable runtime checks.
 
 Preserve offline-first behavior, conflict handling, backup/restore, encryption,
 forward migrations and updater compatibility. Use synthetic data and verified
-disposable profiles for tests that may write data. Protect credentials and
-signing material and keep Experimental and Stable release channels isolated.
+disposable profiles for tests that may write data. Keep public and developer
+update authority and signing material separate. Preserve legacy release
+classification compatibility during the signed-feed migration.
 Follow subsystem safety tests and existing security and manual gates.
 
 ### I. Integrate and release deliberately
