@@ -58,6 +58,41 @@ void main() {
     );
   });
 
+  test('pausing a legacy interval preserves later microseconds in the same millisecond', () async {
+    final run = await repo.startTimer(first.id);
+    final start = DateTime.utc(2026, 1, 1, 0, 0, 0, 905);
+    final end = start.add(const Duration(microseconds: 999));
+    await db.customStatement(
+      'UPDATE time_entries SET starts_at=? WHERE timer_run_id=?',
+      [start.toIso8601String(), run.id],
+    );
+
+    await repo.pauseTimer(run, endsAt: end);
+
+    final interval = (await repo.timeEntries(taskId: first.id)).single;
+    expect(interval.startsAt, start);
+    expect(interval.endsAt, end);
+    expect((await repo.activeTimerRun())!.state, TimerState.paused);
+  });
+
+  test(
+    'manual work can be recorded and edited within one millisecond',
+    () async {
+      final start = DateTime.utc(2026, 1, 1, 0, 0, 0, 905);
+      final end = start.add(const Duration(microseconds: 2));
+      await repo.addManualTime(first.id, start, end, 'Exact interval');
+      final original = (await repo.timeEntries(taskId: first.id)).single;
+      expect(original.startsAt, start);
+      expect(original.endsAt, end);
+
+      final adjusted = start.add(const Duration(microseconds: 999));
+      await repo.updateManualTime(original, start, adjusted, 'Edited interval');
+      final edited = (await repo.timeEntries(taskId: first.id)).single;
+      expect(edited.startsAt, start);
+      expect(edited.endsAt, adjusted);
+    },
+  );
+
   test('atomic switch preserves intervals, task status and plans; stale switch rolls back', () async {
     final plan = await repo.addSession(
       SessionDraft(

@@ -1,5 +1,19 @@
 # Progress
 
+## Beta 32 protected build repair (2026-12-05)
+
+- [PR #36](https://github.com/2HIK4/Todorbit/pull/36) integrated as
+  `2789f44` after CI Gate, CodeQL and independent source review.
+- The first [protected candidate run](https://github.com/2HIK4/Todorbit/actions/runs/47498220340)
+  stopped at its Windows regression before requesting signing approval.
+  SQLite compared variable-width fractional seconds lexically when pausing
+  a timer. A hosted test and two deterministic fixtures reproduce the defect.
+  Normalize the interval's persisted start and end to equal width when their
+  text order is wrong. This preserves exact instants and schema 30.
+- Rebuild both distributions from the same integrated repair commit. The
+  first Windows run remains historical evidence. The artifact-specific,
+  Android 16 KiB and native production acceptance gates are still open.
+
 ## Beta 32 production build preparation (2026-12-05)
 
 - Verified the owner-provisioned Actions variable contains a canonical

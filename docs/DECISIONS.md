@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-05 Timer interval timestamp compatibility
+
+Keep the existing SQLite constraint and Sync wire schema. When Dart's
+variable-width UTC fractional seconds violate the text comparison for a
+chronologically valid interval, store equal-width fractions for that row.
+Preserve both instants, read legacy starts, and leave other row identities
+and compare-and-swap values as supplied.
+
 ## 2026-12-05 Signed update recovery and Windows shutdown
 
 Restart a rejected partial signed asset at most once and verify the original
