@@ -59,6 +59,11 @@ published predecessor SHA-256 values and the production candidate sidecars.
   -PreviousPortable $publishedPortable -PreviousPortableSha256 $portableSha256
 ~~~
 
+Add `-CaptureSoftwareUpdates` to open the signed panel through the isolated
+candidate's TDAT accessibility controls and save its client capture alongside
+the receipt. Its legacy preference fixture has background checks disabled
+during capture. A notification dot needs a newer approved release.
+
 This exercises the manual in-place bridge. In-app download and installation,
 physical widget input, cross-schema upgrades, App Lock and live Drive still
 have their own acceptance checks.

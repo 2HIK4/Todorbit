@@ -11,6 +11,7 @@ $checks = [Collections.Generic.List[string]]::new()
 $openTimes = [Collections.Generic.List[object]]::new()
 $status = 'FAIL'
 $failure = $null
+$captureFailure = $null
 try {
   foreach ($entry in $manifest.hashes.PSObject.Properties) {
     if ((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $entry.Name) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.Value) { throw 'Package digest mismatch.' }
@@ -57,8 +58,10 @@ try {
     $versionName = ((Get-Item -LiteralPath (Join-Path $portable 'Todorbit.exe')).VersionInfo.ProductVersion -split '\+')[0]
     if ($versionName -ne $manifest.previousVersion) { throw 'Previous portable version mismatch.' }
   }
-  Add-Type @'
+  Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class SandboxWindow {
@@ -67,6 +70,27 @@ public static class SandboxWindow {
   [DllImport("user32")] private static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
   [DllImport("user32", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+  [StructLayout(LayoutKind.Sequential)] private struct ClientRect {
+    public int Left, Top, Right, Bottom;
+  }
+  [DllImport("user32")] private static extern bool GetClientRect(IntPtr window, out ClientRect area);
+  [DllImport("user32")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+  public static void CaptureClient(IntPtr window, string filename) {
+    ClientRect area;
+    if (!GetClientRect(window, out area) || area.Right <= 0 || area.Bottom <= 0 ||
+        area.Right > 4096 || area.Bottom > 4096) throw new InvalidOperationException("Invalid client area.");
+    using (var bitmap = new Bitmap(area.Right, area.Bottom)) {
+      using (var drawing = Graphics.FromImage(bitmap)) {
+        var dc = drawing.GetHdc();
+        try {
+          if (!PrintWindow(window, dc, 3)) throw new InvalidOperationException("Client capture failed.");
+        } finally {
+          drawing.ReleaseHdc(dc);
+        }
+      }
+      bitmap.Save(filename, ImageFormat.Png);
+    }
+  }
   public static IntPtr FindFlutterWindow(uint process) {
     IntPtr result = IntPtr.Zero;
     EnumWindows(delegate(IntPtr window, IntPtr state) {
@@ -135,8 +159,58 @@ public static class SandboxSQLite {
     }
     return $slots
   }
+  function Invoke-UpdatePanel($window, $process) {
+    foreach ($name in @('Settings','Software Updates')) {
+      $deadline = [DateTime]::UtcNow.AddSeconds(8)
+      $invoked = $false
+      do {
+        $match = [TodorbitWindowsAccessibility]::Query($window,$process.Id,$name,0,'','inspect',$false,16)
+        $actions = @($match.Elements | Where-Object {
+          ($_.Role -eq 43 -or $_.Action) -and (($_.State -band 0x18001) -eq 0)
+        })
+        if ($actions.Count -eq 1 -and $match.Complete) {
+          try {
+            $selected = [TodorbitWindowsAccessibility]::Query(
+              $window,$process.Id,$name,$actions[0].Role,$actions[0].Path,'invoke',$false,1)
+            $invoked = $selected.MatchCount -eq 1
+          } catch [System.Management.Automation.MethodInvocationException] {
+            # Flutter may rebuild the accessibility tree between reads.
+          }
+        }
+        if ($invoked) { break }
+        Start-Sleep -Milliseconds 200
+      } while ([DateTime]::UtcNow -lt $deadline -and !$process.HasExited)
+      if (!$invoked) { throw "Could not open '$name' in the candidate." }
+    }
+    $productVersion = (Get-Item -LiteralPath $process.MainModule.FileName).VersionInfo.ProductVersion
+    $versionLabels = @("Installed version $($manifest.version)", "Installed version $productVersion") | Select-Object -Unique
+    $deadline = [DateTime]::UtcNow.AddSeconds(8)
+    $panelVisible = $false
+    do {
+      $tree = [TodorbitWindowsAccessibility]::Query($window,$process.Id,'',0,'','inspect',$false,4096)
+      $labels = @($tree.Elements | Where-Object { $_.Label -and (($_.State -band 0x18000) -eq 0) } |
+        ForEach-Object { $_.Label -split '\r?\n' } | ForEach-Object { $_.Trim() })
+      $versionFound = @($versionLabels | Where-Object { $_ -in $labels }).Count -gt 0
+      $splitVersionFound = 'Installed version' -in $labels -and ($manifest.version -in $labels -or $productVersion -in $labels)
+      $panelVisible = $tree.Complete -and ($versionFound -or $splitVersionFound) -and
+        'Automatic updates' -in $labels -and 'Updates are unavailable in this build.' -notin $labels -and
+        'Update channel' -notin $labels -and 'Automatically check for updates' -notin $labels
+      if ($panelVisible) { break }
+      Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline -and !$process.HasExited)
+    if (!$panelVisible) {
+      $file = 'C:\TodorbitResults\windows-software-updates-diagnostic.png'
+      [SandboxWindow]::CaptureClient($window,$file)
+      $updateLabels = ($labels | Where-Object { $_ -match 'version|update|Settings|checks' } | Select-Object -Unique -First 20) -join ' | '
+      throw "The signed Software Updates panel was not confirmed. Visible update labels: $updateLabels"
+    }
+    $file = 'C:\TodorbitResults\windows-software-updates.png'
+    [SandboxWindow]::CaptureClient($window,$file)
+    $checks.Add('Opened the production Software Updates panel without the old automatic-check control')
+  }
+
   function Test-Profile {
-    param($item, [switch]$StageDraft)
+    param($item, [switch]$StageDraft, [switch]$CaptureUpdatePanel)
     $db = Join-Path $item.profile 'life_manager.sqlite'
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = Join-Path $item.folder 'Todorbit.exe'
@@ -186,6 +260,16 @@ public static class SandboxSQLite {
           throw 'The previous public app did not retain the synthetic import draft without applying it.'
         }
         $item.draftSlots = Get-DraftSlots $item
+      }
+      if ($CaptureUpdatePanel) {
+        try {
+          Invoke-UpdatePanel $window $process
+        } catch {
+          $script:captureFailure = @{
+            type=$_.Exception.GetType().Name; line=$_.InvocationInfo.ScriptLineNumber
+            detail=$_.Exception.Message
+          }
+        }
       }
     } finally {
       if (-not $process.HasExited) { $process.Kill() }
@@ -279,6 +363,11 @@ public static class SandboxSQLite {
   foreach ($item in $profiles) {
     $null = New-Item -ItemType Directory -Path $item.profile -Force
     '{"launchAtSignIn":false}' | Set-Content -LiteralPath (Join-Path $item.profile 'widget-settings.json') -Encoding UTF8
+    if ($manifest.captureSoftwareUpdates -and $item.folder -eq $portable) {
+      $settingsPath = Join-Path $item.profile 'update-settings.json'
+      $settingsFixture = '{"version":1,"automaticChecks":false,"channel":"prerelease"}'
+      [IO.File]::WriteAllText($settingsPath,$settingsFixture)
+    }
     Test-Profile $item -StageDraft:($item.prior -and $manifest.smartImport)
     if ($isBridge) { Set-SyntheticWidgetPreferences $item }
     if (!$isBridge) { Test-Profile $item }
@@ -317,7 +406,7 @@ public static class SandboxSQLite {
     Move-Item -LiteralPath $previousBundle -Destination (Join-Path $work 'Retained Previous Portable')
     Expand-Archive -LiteralPath $candidatePortable -DestinationPath $portableParent
     if ((Get-FileHash -LiteralPath $portableDb -Algorithm SHA256).Hash -ne $prePortable) { throw 'Same-path portable replacement changed existing database bytes.' }
-    Test-Profile $profiles[1]
+    Test-Profile $profiles[1] -CaptureUpdatePanel:$manifest.captureSoftwareUpdates
     if ([SandboxSQLite]::Scalar($portableDb,$sentinelQuery) -ne 'Synthetic upgrade sentinel') { throw 'Portable upgrade lost the sentinel task.' }
     $checks.Add("Published $($manifest.previousVersion) portable upgrades at the exact original path and retains its sentinel task")
   }
@@ -377,6 +466,15 @@ public static class SandboxSQLite {
     status=$status; checks=@($checks); failure=$failure; gui='UNVERIFIED'; google='UNVERIFIED'; cleanWindowsIdentity=$true
     candidateVersion=$manifest.version; previousVersion=$manifest.previousVersion; requireWorkspaceAnchors=$isBridge
     sha256=$manifest.hashes; startupReadinessTimings=$openTimes.ToArray()
+    softwareUpdatesCapture=if (!$manifest.captureSoftwareUpdates) {
+      'NOT REQUESTED'
+    } elseif ($captureFailure) {
+      $captureFailure
+    } elseif (Test-Path -LiteralPath 'C:\TodorbitResults\windows-software-updates.png' -PathType Leaf) {
+      'windows-software-updates.png'
+    } else {
+      'NOT EXECUTED'
+    }
   } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath 'C:\TodorbitResults\acceptance.json' -Encoding UTF8
 }
 Write-Host "Sandbox process/schema smoke: $status. See C:\TodorbitResults\acceptance.json."

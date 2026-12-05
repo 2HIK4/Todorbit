@@ -14,7 +14,7 @@ SHELL = shutil.which('pwsh') or shutil.which('powershell')
 @unittest.skipUnless(SHELL, 'PowerShell required')
 class SandboxPreparationTest(unittest.TestCase):
     def stage(self, version, *, bad_digest=False, schema=26, verification_only=False,
-              smart_import=False, previous=False, bad_previous_digest=False):
+              smart_import=False, previous=False, bad_previous_digest=False, capture=False):
         temporary = tempfile.TemporaryDirectory(prefix='todorbit-sandbox-prepare-')
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -65,6 +65,8 @@ class SandboxPreparationTest(unittest.TestCase):
                 if bad_previous_digest and flag == 'PreviousPortable':
                     digest = '0'*64
                 args.extend([f'-{flag}', str(source), f'-{flag}Sha256', digest])
+        if capture:
+            args.append('-CaptureSoftwareUpdates')
         result = subprocess.run(args, capture_output=True, text=True, timeout=30)
         return root, result
 
@@ -146,11 +148,13 @@ class SandboxPreparationTest(unittest.TestCase):
         self.assertTrue((payload/'unicode.todorbit').is_file())
 
     def test_previous_setup_and_portable_are_bound_to_one_release(self):
-        root, result = self.stage('1.0.19-beta.32', schema=30, smart_import=True, previous=True)
+        root, result = self.stage('1.0.19-beta.32', schema=30, smart_import=True,
+                                  previous=True, capture=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = next(root.glob('.buildlog/*/payload'))
         manifest = json.loads((payload/'packages.json').read_text(encoding='utf-8-sig'))
         self.assertEqual(manifest['previousVersion'], '1.0.19-beta.31')
+        self.assertTrue(manifest['captureSoftwareUpdates'])
         for name in ('previous-setup.exe', 'previous-portable.zip', 'WindowsAccessibility.cs'):
             self.assertEqual(manifest['hashes'][name], hashlib.sha256((payload/name).read_bytes()).hexdigest())
         config = (payload.parent/'Todorbit-Acceptance.wsb').read_text(encoding='utf-8-sig')

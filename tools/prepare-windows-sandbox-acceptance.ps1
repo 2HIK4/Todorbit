@@ -5,12 +5,17 @@ param(
   [string]$PreviousSetup,
   [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousSetupSha256,
   [string]$PreviousPortable,
-  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousPortableSha256
+  [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$PreviousPortableSha256,
+  [switch]$CaptureSoftwareUpdates
 )
 
 if ([bool]$PreviousSetup -ne [bool]$PreviousSetupSha256 -or
     [bool]$PreviousPortable -ne [bool]$PreviousPortableSha256) {
   throw 'Provide both the path and digest for each previous Windows package.'
+}
+
+if ($CaptureSoftwareUpdates -and !$PreviousPortable) {
+  throw 'Software Updates capture requires the previous portable for the bridge.'
 }
 
 $ErrorActionPreference = 'Stop'
@@ -101,7 +106,7 @@ $tableCount = switch ($schemaVersion) {
   30 { 56 }
   default { throw "Review the Sandbox table count for schema $schemaVersion." }
 }
-@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; smartImport=[bool]($VerificationOnly -or $SmartImport); artifactSource=$artifactReceipt.source; previousVersion=$previousVersion} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
+@{version=$version; installerVersion=$installerVersion; hashes=$hashes; schemaVersion=$schemaVersion; tableCount=$tableCount; verificationOnly=[bool]$VerificationOnly; smartImport=[bool]($VerificationOnly -or $SmartImport); artifactSource=$artifactReceipt.source; previousVersion=$previousVersion; captureSoftwareUpdates=[bool]$CaptureSoftwareUpdates} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $payload 'packages.json') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-sandbox-acceptance.ps1') -Destination $payload
 # Map only the two packages and this runner; never map the repository, Desktop
 # OAuth JSON, profile roots, private build configuration or token storage.
