@@ -221,7 +221,8 @@
     "entryPoints": {
       "windowsPresentation": [
         "lib/features/workspace/workspace.dart",
-        "lib/features/shared/task_list_group.dart"
+        "lib/features/shared/task_list_group.dart",
+        "lib/features/shared/event_list_group.dart"
       ],
       "androidPresentation": [
         "lib/features/mobile/mobile_workspace.dart"

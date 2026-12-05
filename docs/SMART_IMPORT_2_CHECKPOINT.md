@@ -212,5 +212,28 @@ and direct event group actions before treating Phase 1 as complete.
   and projected dates after save. No migration or non-TDAT test.
 - Five-hour account allowance remaining after Phase 1D was 64%.
 
-Next action is to share recurring grouping over already-filtered lists on
-desktop and mobile, then organize historical and overdue records.
+## Phase 2A — scoped recurring groups
+
+Standard, Category, Project and saved-view task lists on desktop and Android
+group matching recurring tasks. Android's list-search results use the same
+projection. Category, Project, saved-view and Android list-search events group
+by event family, with a count and the next matching occurrence. The caller
+supplies only its matching records. Individual Calendar views use their
+existing occurrence paths. Desktop Quick Search and Today event grouping still
+need coverage and implementation.
+
+- **PASS** TDAT registry refresh and validation after adding the shared
+  event renderer. The registry records 253 test entries.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223316-2777/result.json`
+  desktop checks (16 cases). **FAIL** in the same receipt on the compact
+  mobile scenario because the test tapped the series menu below the
+  viewport. The rendered grouping assertions had passed.
+- **PASS** mobile-only TDAT Quick retry
+  `.buildlog/verify/20261205-223507-6995/result.json`, 27 cases after
+  scrolling the menu into view. The desktop evidence remains valid.
+  The compact Category test verifies a recurring task and event group and
+  checks the count after a task is reassigned out of the category. No
+  non-TDAT tests were used.
+
+Next action is to split current and historical list items with remembered
+expansion, then resume Android navigation and checklist changes.

@@ -12,6 +12,7 @@ import '../shared/item_filters.dart';
 import '../shared/scroll_edge_fade.dart';
 import '../../domain/task_list_projection.dart';
 import '../shared/task_list_group.dart';
+import '../shared/event_list_group.dart';
 import '../shared/task_list_presentation.dart';
 import '../shared/task_date_label.dart';
 
@@ -2141,12 +2142,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
     final roots = projectTaskList(
       items,
       controller.taskParents,
-      groupRecurrence: controller.view == WorkspaceView.all,
-      relatedOccurrences:
-          controller.view == WorkspaceView.all &&
-              !controller.activeFilter.isActive
-          ? controller.tasks
-          : const [],
+      groupRecurrence: true,
     );
     final groupByPlannedDay =
         controller.view == WorkspaceView.upcoming &&
@@ -2159,6 +2155,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         }.contains(controller.view)
         ? controller.filteredEvents.where((event) => !event.cancelled).toList()
         : <FixedEvent>[];
+    final eventGroups = groupListEvents(scopedEvents);
     final isToday = controller.view == WorkspaceView.today;
     final now = DateTime.now();
     final today = localDate(now);
@@ -2505,20 +2502,24 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                 horizontal: AppLayout.pageInsetH,
               ),
               sliver: SliverList.builder(
-                itemCount: scopedEvents.length + 1,
+                itemCount: eventGroups.length + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) return const AppSectionHeading('Events');
-                  final event = scopedEvents[index - 1];
-                  return TodayEventRow(
-                    event: event,
-                    showDate: true,
-                    hasAlarm:
-                        eventAlarmRule(
-                          event,
-                          controller.alarmRules,
-                        )?.config.enabled ==
-                        true,
-                    onOpen: () => _openEventDetails(event),
+                  final group = eventGroups[index - 1];
+                  return EventListGroupView(
+                    key: ValueKey(group.key),
+                    group: group,
+                    row: (event) => TodayEventRow(
+                      event: event,
+                      showDate: true,
+                      hasAlarm:
+                          eventAlarmRule(
+                            event,
+                            controller.alarmRules,
+                          )?.config.enabled ==
+                          true,
+                      onOpen: () => _openEventDetails(event),
+                    ),
                   );
                 },
               ),

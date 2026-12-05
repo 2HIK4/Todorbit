@@ -1,6 +1,6 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-04T19:17:03.5972312+03:00",
+    "GeneratedAt":  "2026-12-05T22:33:07.7829861+03:00",
     "TotalTests":  253,
     "Metrics":  {
                     "TotalExecutableSuites":  249,
@@ -9,7 +9,7 @@
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  24,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1429
+                    "EstimatedIndividualTestCases":  1441
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",

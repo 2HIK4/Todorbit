@@ -86,12 +86,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('opens series actions from the compact task group', (
+  testWidgets('groups only matching tasks and events in a compact Category', (
     tester,
   ) async {
+    final repo = controller.repository;
+    final category = await repo.addCategory('Practice');
+    final start = DateTime.now().add(const Duration(days: 2));
     final day = localDate(DateTime.now());
-    await controller.repository.addRecurringTask(
-      TaskDraft(title: 'Daily practice', scheduledDate: day),
+    await repo.addRecurringTask(
+      TaskDraft(
+        title: 'Daily practice',
+        scheduledDate: day,
+        categoryId: category.id,
+      ),
       RecurrenceRule(
         kind: RecurrenceKind.daily,
         startDate: day,
@@ -99,15 +106,60 @@ void main() {
       ),
     );
     await controller.refresh();
+    final moved = controller.tasks
+        .where((task) => task.title == 'Daily practice')
+        .last;
+    await repo.updateTask(
+      moved,
+      TaskDraft(
+        title: 'Practice outside category',
+        scheduledDate: moved.scheduledDate,
+      ),
+    );
+    await repo.addEvent(
+      EventDraft(
+        title: 'Seminar series',
+        startsAt: start,
+        endsAt: start.add(const Duration(hours: 1)),
+        categoryId: category.id,
+        repeat: EventRepeat(
+          kind: EventRepeatKind.daily,
+          untilDate: localDate(start.add(const Duration(days: 1))),
+        ),
+      ),
+    );
+    await controller.refresh();
     try {
       await open(tester, size: const Size(320, 640), scale: 1.5, dark: true);
-      controller.navigate(WorkspaceView.all);
+      controller.navigate(WorkspaceView.category, id: category.id);
       await tester.pumpAndSettle();
+      final eventGroup = find.widgetWithText(ExpansionTile, 'Seminar series');
+      expect(eventGroup, findsOneWidget);
+      expect(
+        find.descendant(
+          of: eventGroup,
+          matching: find.textContaining('2 occurrences'),
+        ),
+        findsOneWidget,
+      );
+      final taskGroup = find.widgetWithText(ExpansionTile, 'Daily practice');
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(taskGroup, 140, scrollable: list);
+      expect(
+        find.descendant(
+          of: taskGroup,
+          matching: find.textContaining('2 occurrences'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Practice outside category'), findsNothing);
       final actions = find.byTooltip('Recurring series actions');
       expect(
         tester.getSize(actions).width,
         greaterThanOrEqualTo(kMinInteractiveDimension),
       );
+      await tester.ensureVisible(actions);
+      await tester.pumpAndSettle();
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit series'));

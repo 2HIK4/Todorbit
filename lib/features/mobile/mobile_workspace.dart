@@ -18,6 +18,7 @@ import '../settings/sync_conflicts_dialog.dart';
 import '../settings/sync_settings_page.dart';
 import '../../domain/task_list_projection.dart';
 import '../shared/task_list_group.dart';
+import '../shared/event_list_group.dart';
 import '../shared/task_list_presentation.dart';
 import '../shared/scroll_edge_fade.dart';
 import '../shared/status_snackbar.dart';
@@ -790,17 +791,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               '${t.title} ${t.notes}'.toLowerCase().contains(needle),
         )
         .toList();
-    final groups = projectTaskList(
-      tasks,
-      c.taskParents,
-      groupRecurrence: c.view == WorkspaceView.all && needle.isEmpty,
-      relatedOccurrences:
-          c.view == WorkspaceView.all &&
-              needle.isEmpty &&
-              !c.activeFilter.isActive
-          ? c.tasks
-          : const [],
-    );
+    final groups = projectTaskList(tasks, c.taskParents, groupRecurrence: true);
     final groupByPlannedDay =
         c.view == WorkspaceView.upcoming &&
         c.sort == TaskSort.schedule &&
@@ -823,6 +814,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               )
               .toList()
         : <FixedEvent>[];
+    final eventGroups = groupListEvents(scopedEvents);
     final overdue = isToday
         ? c.filteredTasks
               .where(
@@ -850,7 +842,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
     final events = isToday ? c.agendaForDay(now) : const <FixedEvent>[];
     final showTaskSection =
         !isToday && (tasks.isNotEmpty || scopedEvents.isNotEmpty);
-    final eventEnd = scopedEvents.length + 1;
+    final eventEnd = eventGroups.length + 1;
     final taskStart = eventEnd + (showTaskSection ? 1 : 0);
     return RefreshIndicator(
       onRefresh: () => run(c.refresh),
@@ -1003,13 +995,17 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
             );
           }
           if (index < eventEnd) {
-            final event = scopedEvents[index - 1];
-            return TodayEventRow(
-              event: event,
-              showDate: true,
-              hasAlarm:
-                  eventAlarmRule(event, c.alarmRules)?.config.enabled == true,
-              onOpen: () => openEvent(event),
+            final group = eventGroups[index - 1];
+            return EventListGroupView(
+              key: ValueKey(group.key),
+              group: group,
+              row: (event) => TodayEventRow(
+                event: event,
+                showDate: true,
+                hasAlarm:
+                    eventAlarmRule(event, c.alarmRules)?.config.enabled == true,
+                onOpen: () => openEvent(event),
+              ),
             );
           }
           if (showTaskSection && index == eventEnd) {

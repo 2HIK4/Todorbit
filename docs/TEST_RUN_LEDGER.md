@@ -1,5 +1,15 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 scoped recurring lists (2026-12-05)
+
+- **PASS** TDAT registry refresh and validation (253 entries).
+- **PASS** format, scoped analysis and 16 desktop cases in
+  `.buildlog/verify/20261205-223316-2777/result.json`. **FAIL** mobile test
+  tapped a valid control below the viewport. **PASS** mobile-only TDAT
+  retry `.buildlog/verify/20261205-223507-6995/result.json` (27 cases)
+  after correcting the widget test interaction. Desktop checks were reused.
+  No non-TDAT tests were performed.
+
 ## Smart Import 2.0 recurring event editor (2026-12-05)
 
 - **FAIL** TDAT Quick `.buildlog/verify/20261205-222846-8985/result.json`
