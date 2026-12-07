@@ -322,6 +322,38 @@ class SmartImportController {
     await _refreshAfterCommit();
   }
 
+  Future<List<ImportHistoryEntry>> listHistory() =>
+      _repository.listImportHistory();
+
+  Future<ImportRollbackPreview> previewRollback(
+    String draftId, {
+    Set<String>? selectedLocalIds,
+  }) => _repository.previewImportRollback(
+    draftId,
+    selectedLocalIds: selectedLocalIds,
+  );
+
+  Future<ImportRollbackPreview> previewRemoveByFile(ImportDocument document) =>
+      _repository.previewRemoveImportByFile(document);
+
+  Future<ImportRollbackResult> commitRollback(
+    ImportRollbackPreview preview, {
+    Set<String>? selectedLocalIds,
+    Set<String>? confirmedProtectedLocalIds,
+    void Function()? requireAccess,
+  }) async {
+    final result = await _repository.commitImportRollback(
+      preview,
+      selectedLocalIds: selectedLocalIds,
+      confirmedProtectedLocalIds: confirmedProtectedLocalIds,
+      requireAccess: requireAccess,
+    );
+    if (result.removedCount > 0) {
+      await _refreshAfterCommit();
+    }
+    return result;
+  }
+
   Future<ImportCommitReceipt?> _matchingReceipt(ImportDraft draft) async {
     final receipt = await _repository.readImportReceipt(draft.id);
     if (receipt != null &&

@@ -13,6 +13,7 @@ class TaskListGroupView extends StatefulWidget {
     required this.parents,
     required this.row,
     this.subtaskRow,
+    this.seriesActions,
   });
 
   final TaskListGroup group;
@@ -20,6 +21,7 @@ class TaskListGroupView extends StatefulWidget {
   final Map<String, String> parents;
   final Widget Function(LifeTask) row;
   final Widget Function(LifeTask)? subtaskRow;
+  final Widget Function(LifeTask)? seriesActions;
 
   @override
   State<TaskListGroupView> createState() => _TaskListGroupViewState();
@@ -131,7 +133,12 @@ class _TaskListGroupViewState extends State<TaskListGroupView> {
       children: [
         ExpansionTile(
           key: PageStorageKey(widget.group.key),
-          leading: const Icon(Icons.repeat),
+          controlAffinity: widget.seriesActions == null
+              ? ListTileControlAffinity.platform
+              : ListTileControlAffinity.leading,
+          leading: widget.seriesActions == null
+              ? const Icon(Icons.repeat)
+              : null,
           title: Text((next ?? ordered.first).title),
           subtitle: Text(
             '${next == null ? 'Recurring task' : 'Next ${taskDateLabel(context, next.scheduledDate!)}'} · ${ordered.length} occurrences',
@@ -140,6 +147,7 @@ class _TaskListGroupViewState extends State<TaskListGroupView> {
           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           shape: const Border(),
           collapsedShape: const Border(),
+          trailing: widget.seriesActions?.call(next ?? ordered.first),
           children: [for (final task in ordered) hierarchy(task)],
         ),
         const Divider(height: 1),

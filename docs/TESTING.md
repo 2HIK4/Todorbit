@@ -4,6 +4,24 @@ Run commands from the repository root in PowerShell. Resolve dependencies with
 `flutter pub get` after checkout/dependency changes. `--no-pub` below assumes that
 has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 
+## TDAT and fallback verification
+
+Use TDAT as the primary automated route. Reuse eligible evidence and run the
+smallest checks that cover the affected boundaries. Extend TDAT where the
+capability is useful beyond the current check and reasonably efficient to
+implement.
+
+If TDAT cannot reasonably cover a mandatory verification, use the minimum
+external check needed to determine whether release can proceed safely. For
+every such invocation, record the TDAT gap, the release requirement that makes
+the check necessary, and the actual command, result and evidence in the test
+ledger. Defer optional checks outside TDAT.
+
+Usage limits can suspend work at a safe checkpoint. Record outstanding
+mandatory checks as release blockers. Preserve security, data integrity,
+migration, compatibility and all mandatory gates. Record owner manual
+acceptance separately from automated results.
+
 ## Choose checks by changed boundary
 
 Before testing, read the repository instructions and relevant feature guidance,

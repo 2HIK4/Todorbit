@@ -1,4 +1,5 @@
 import '../models.dart';
+import '../recurrence.dart';
 import 'import_document.dart';
 
 class ImportReviewRow {
@@ -161,6 +162,40 @@ abstract final class ImportValidator {
     ImportKind.session: {'taskId', 'startsAt', 'endsAt', 'sourceId'},
   };
 
+  static const supportedFieldsV2 = {
+    ImportKind.category: {'title', 'icon'},
+    ImportKind.project: {'title', 'categoryId', 'icon', 'color'},
+    ImportKind.task: {
+      ..._taskFields,
+      'resources',
+      'recurrence',
+      'icon',
+      'sequence',
+      'reminderMinutes',
+    },
+    ImportKind.checklist: {'title', 'taskId'},
+    ImportKind.checklistItem: {'title', 'taskId', 'groupId', 'done'},
+    ImportKind.event: {
+      'title',
+      'notes',
+      'location',
+      'startsAt',
+      'endsAt',
+      'allDay',
+      'recurrence',
+      'icon',
+      'color',
+      'reminderMinutes',
+      'categoryId',
+      'projectId',
+      'sourceId',
+    },
+    ImportKind.session: {'taskId', 'startsAt', 'endsAt', 'sourceId'},
+  };
+
+  static Set<String> supportedFieldsFor(ImportKind kind, {int version = 1}) =>
+      (version >= 2 ? supportedFieldsV2 : supportedFields)[kind]!;
+
   static const requiredFields = {
     ImportKind.category: {'title'},
     ImportKind.project: {'title', 'categoryId'},
@@ -229,10 +264,14 @@ abstract final class ImportValidator {
       final included = !content.excluded.contains(source.id);
       final normalized = <String, Object?>{};
       final issues = <(String, String)>[];
+      final rowAllowed = supportedFieldsFor(
+        source.kind,
+        version: document.protocolVersion,
+      );
       for (final entry in source.fields.entries) {
         final field = entry.key;
         final value = entry.value;
-        if (!supportedFields[source.kind]!.contains(field)) {
+        if (!rowAllowed.contains(field)) {
           issues.add(('field.unsupported', field));
           continue;
         }
@@ -240,12 +279,45 @@ abstract final class ImportValidator {
           issues.add(('field.explicit_null', field));
           continue;
         }
-        final normalizedValue = _normalizeField(field, value);
+        final normalizedValue = _normalizeField(
+          field,
+          value,
+          kind: source.kind,
+          allDay: source.fields['allDay'] == true,
+        );
         if (normalizedValue == null) {
           issues.add(('field.invalid', field));
           continue;
         }
         normalized[field] = normalizedValue;
+      }
+      if (source.kind == ImportKind.task &&
+          normalized.containsKey('recurrence')) {
+        final scheduled = normalized['scheduledDay'] as String?;
+        final status = normalized['status'] as String?;
+        if (scheduled == null ||
+            (status != null && status != TaskStatus.notStarted.name)) {
+          issues.add(('field.invalid', 'recurrence'));
+        } else {
+          final rec = normalized['recurrence'] as Map<String, Object?>;
+          if (!_validRecurrence(rec, scheduled)) {
+            issues.add(('field.invalid', 'recurrence'));
+          }
+        }
+      }
+      if (source.kind == ImportKind.event &&
+          normalized.containsKey('recurrence')) {
+        final startsAt = normalized['startsAt'] as String?;
+        final rec = normalized['recurrence'] as Map<String, Object?>;
+        if (startsAt == null ||
+            rec['kind'] == RecurrenceKind.afterCompletion.name) {
+          issues.add(('field.invalid', 'recurrence'));
+        } else {
+          final startDay = localDate(parseImportInstant(startsAt)!.toLocal());
+          if (!_validRecurrence(rec, startDay)) {
+            issues.add(('field.invalid', 'recurrence'));
+          }
+        }
       }
 
       for (final field in requiredFields[source.kind]!) {
@@ -466,7 +538,12 @@ abstract final class ImportValidator {
     return ImportPlan(content, rows, diagnostics);
   }
 
-  static Object? _normalizeField(String field, Object value) {
+  static Object? _normalizeField(
+    String field,
+    Object value, {
+    ImportKind? kind,
+    bool allDay = false,
+  }) {
     switch (field) {
       case 'title':
         return value is String && value.trim().isNotEmpty ? value.trim() : null;
@@ -488,17 +565,51 @@ abstract final class ImportValidator {
                 value <= 2147483647
             ? value
             : null;
+      case 'sequence':
+        return value is int && value >= 0 && value <= 2147483647 ? value : null;
+      case 'reminderMinutes':
+        return value is int && value >= 0 && value <= 40320 ? value : null;
       case 'schedulingLocked':
       case 'done':
+      case 'allDay':
         return value is bool ? value : null;
+      case 'icon':
+        return value is String &&
+                RegExp(r'^[a-z][a-z0-9_]{0,39}$').hasMatch(value)
+            ? value
+            : null;
+      case 'color':
+        if (value is int && value >= 0 && value <= 0xFFFFFFFF) return value;
+        if (value is String) {
+          final m = RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$')
+              .firstMatch(value);
+          if (m != null) {
+            final hex = m.group(1)!;
+            return int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16);
+          }
+        }
+        return null;
       case 'deadline':
       case 'scheduledDay':
         return value is String && parseImportDay(value) != null ? value : null;
       case 'startsAt':
       case 'endsAt':
-        return value is String
-            ? parseImportInstant(value)?.toIso8601String()
-            : null;
+        if (value is! String) return null;
+        if (allDay) {
+          final civil = parseImportDay(value);
+          if (civil != null) {
+            return DateTime(
+              civil.year,
+              civil.month,
+              civil.day,
+            ).toUtc().toIso8601String();
+          }
+        }
+        return parseImportInstant(value)?.toIso8601String();
+      case 'resources':
+        return _normalizeResources(value);
+      case 'recurrence':
+        return _normalizeRecurrence(value, kind: kind);
       case 'dependsOn':
         return value is List &&
                 value.every((id) => id is String && idPattern.hasMatch(id)) &&
@@ -507,6 +618,108 @@ abstract final class ImportValidator {
             : null;
       default:
         return value is String && idPattern.hasMatch(value) ? value : null;
+    }
+  }
+
+  static List<Map<String, String>>? _normalizeResources(Object value) {
+    if (value is! List || value.length > ImportLimits.maxResourceLinksPerItem) {
+      return null;
+    }
+    final out = <Map<String, String>>[];
+    for (final entry in value) {
+      if (entry is! Map) return null;
+      final title = entry['title'];
+      final url = entry['url'];
+      if (title is! String ||
+          title.trim().isEmpty ||
+          title.length > 200 ||
+          url is! String ||
+          url.length > 2000) {
+        return null;
+      }
+      final cleaned = url.trim();
+      final uri = Uri.tryParse(cleaned);
+      if (uri == null ||
+          (uri.scheme != 'http' && uri.scheme != 'https') ||
+          uri.host.isEmpty ||
+          RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(cleaned)) {
+        return null;
+      }
+      out.add(Map.unmodifiable({'title': title.trim(), 'url': uri.toString()}));
+    }
+    return List.unmodifiable(out);
+  }
+
+  static Map<String, Object?>? _normalizeRecurrence(
+    Object value, {
+    ImportKind? kind,
+  }) {
+    if (value is! Map) return null;
+    const allowedKeys = {
+      'kind',
+      'interval',
+      'weekdays',
+      'endDate',
+      'maxOccurrences',
+    };
+    if (value.keys.any((k) => !allowedKeys.contains(k))) return null;
+    final rawKind = value['kind'];
+    if (rawKind is! String ||
+        !RecurrenceKind.values.any((k) => k.name == rawKind)) {
+      return null;
+    }
+    if (kind == ImportKind.event &&
+        rawKind == RecurrenceKind.afterCompletion.name) {
+      return null;
+    }
+    final interval = value['interval'] ?? 1;
+    if (interval is! int || interval < 1 || interval > 366) return null;
+    final weekdaysRaw = value['weekdays'];
+    List<int>? weekdays;
+    if (weekdaysRaw != null) {
+      if (weekdaysRaw is! List ||
+          weekdaysRaw.isEmpty ||
+          weekdaysRaw.any((d) => d is! int || d < 1 || d > 7)) {
+        return null;
+      }
+      weekdays = List<int>.unmodifiable(
+        weekdaysRaw.cast<int>().toSet().toList()..sort(),
+      );
+    }
+    final endDate = value['endDate'];
+    if (endDate != null &&
+        (endDate is! String || parseImportDay(endDate) == null)) {
+      return null;
+    }
+    final maxOccurrences = value['maxOccurrences'];
+    if (maxOccurrences != null &&
+        (maxOccurrences is! int ||
+            maxOccurrences < 1 ||
+            maxOccurrences > 1000)) {
+      return null;
+    }
+    return Map<String, Object?>.unmodifiable({
+      'kind': rawKind,
+      'interval': interval,
+      'weekdays': ?weekdays,
+      'endDate': ?endDate,
+      'maxOccurrences': ?maxOccurrences,
+    });
+  }
+
+  static bool _validRecurrence(Map<String, Object?> rec, String startDate) {
+    try {
+      RecurrenceRule(
+        kind: RecurrenceKind.values.byName(rec['kind'] as String),
+        startDate: startDate,
+        interval: rec['interval'] as int? ?? 1,
+        weekdays: ((rec['weekdays'] as List?)?.cast<int>() ?? const []).toSet(),
+        endDate: rec['endDate'] as String?,
+        maxOccurrences: rec['maxOccurrences'] as int?,
+      );
+      return true;
+    } on ArgumentError {
+      return false;
     }
   }
 }

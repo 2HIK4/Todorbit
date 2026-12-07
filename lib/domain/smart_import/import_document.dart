@@ -54,37 +54,68 @@ class ImportRow {
     }
     var bytes = 0;
     var references = 0;
-    void countScalar(Object? value) {
-      if (!_scalar(value)) {
-        throw const FormatException('Invalid internal import value');
+    void checkValue(Object? value, int depth) {
+      if (depth > 4) {
+        throw const FormatException('Import row exceeds nesting limits');
       }
-      bytes += utf8.encode(jsonEncode(value)).length + 1;
-      if (bytes > ImportLimits.contentBytes) {
-        throw const FormatException('Import row exceeds internal value limits');
+      if (_scalar(value)) {
+        bytes += utf8.encode(jsonEncode(value)).length + 1;
+        if (bytes > ImportLimits.v2ContentBytes) {
+          throw const FormatException(
+            'Import row exceeds internal value limits',
+          );
+        }
+        return;
       }
-    }
-
-    for (final entry in fields.entries) {
-      countScalar(entry.key);
-      final value = entry.value;
       if (value is List) {
         references += value.length;
-        if (references > ImportLimits.references) {
+        if (references > ImportLimits.v2References) {
           throw const FormatException('Import row exceeds reference limits');
         }
         for (final item in value) {
-          countScalar(item);
+          checkValue(item, depth + 1);
         }
-      } else {
-        countScalar(value);
+        return;
       }
+      if (value is Map) {
+        if (value.length > ImportLimits.fieldsPerRow) {
+          throw const FormatException(
+            'Import row exceeds internal value limits',
+          );
+        }
+        for (final entry in value.entries) {
+          final key = entry.key;
+          if (key is! String || key.length > ImportLimits.identifierLength) {
+            throw const FormatException('Invalid internal import value');
+          }
+          checkValue(key, depth + 1);
+          checkValue(entry.value, depth + 1);
+        }
+        return;
+      }
+      throw const FormatException('Invalid internal import value');
+    }
+
+    for (final entry in fields.entries) {
+      checkValue(entry.key, 0);
+      checkValue(entry.value, 0);
     }
     return Map.unmodifiable({
-      for (final entry in fields.entries)
-        entry.key: entry.value is List
-            ? List<Object?>.unmodifiable(entry.value as List)
-            : entry.value,
+      for (final entry in fields.entries) entry.key: _freezeNested(entry.value),
     });
+  }
+
+  static Object? _freezeNested(Object? value) {
+    if (value is List) {
+      return List<Object?>.unmodifiable(value.map(_freezeNested));
+    }
+    if (value is Map) {
+      return Map<String, Object?>.unmodifiable({
+        for (final entry in value.entries)
+          entry.key as String: _freezeNested(entry.value),
+      });
+    }
+    return value;
   }
 
   final ImportKind kind;
@@ -115,12 +146,16 @@ class ImportRow {
 
 abstract final class ImportLimits {
   static const rows = 250;
+  static const v2Rows = 10000;
   static const references = 1000;
+  static const v2References = 40000;
   static const identifierLength = 64;
   static const textLength = 16000;
   static const fieldsPerRow = 32;
+  static const maxResourceLinksPerItem = 50;
   static const contentBytes = 1024 * 1024;
-  static const draftBytes = 8 * contentBytes;
+  static const v2ContentBytes = 8 * 1024 * 1024;
+  static const draftBytes = 32 * 1024 * 1024;
   static const undoEntries = 5;
   static const calendarDays = 366;
 }
@@ -135,13 +170,19 @@ class ImportDocument {
   ImportDocument({
     required this.title,
     required Iterable<ImportRow> rows,
+    this.protocolVersion = 1,
     this.description,
     this.sourceName,
     this.sourceId,
     this.sourceUrl,
     this.sourceTimeZone,
-  }) : rows = List.unmodifiable(rows.take(ImportLimits.rows + 1)) {
-    if (this.rows.length > ImportLimits.rows ||
+  }) : rows = List.unmodifiable(
+         rows.take(
+           (protocolVersion >= 2 ? ImportLimits.v2Rows : ImportLimits.rows) + 1,
+         ),
+       ) {
+    if ((protocolVersion != 1 && protocolVersion != 2) ||
+        this.rows.length > maxRows ||
         [
           title,
           description,
@@ -164,13 +205,13 @@ class ImportDocument {
         0,
         (int length, list) => length + list.length,
       );
-      if (bytes > ImportLimits.contentBytes ||
-          references > ImportLimits.references) {
+      if (bytes > maxContentBytes || references > maxReferences) {
         throw const FormatException('Import document exceeds internal limits');
       }
     }
   }
 
+  final int protocolVersion;
   final String title;
   final String? description;
   final List<ImportRow> rows;
@@ -179,9 +220,19 @@ class ImportDocument {
   final String? sourceUrl;
   final String? sourceTimeZone;
 
+  int get maxRows =>
+      protocolVersion >= 2 ? ImportLimits.v2Rows : ImportLimits.rows;
+  int get maxReferences => protocolVersion >= 2
+      ? ImportLimits.v2References
+      : ImportLimits.references;
+  int get maxContentBytes => protocolVersion >= 2
+      ? ImportLimits.v2ContentBytes
+      : ImportLimits.contentBytes;
+
   ImportDocument withRows(Iterable<ImportRow> values) => ImportDocument(
     title: title,
     rows: values,
+    protocolVersion: protocolVersion,
     description: description,
     sourceName: sourceName,
     sourceId: sourceId,
@@ -191,6 +242,7 @@ class ImportDocument {
 
   Map<String, Object?> _metadata() => {
     'title': title,
+    if (protocolVersion != 1) 'protocolVersion': protocolVersion,
     if (description != null) 'description': description,
     if (sourceName != null) 'sourceName': sourceName,
     if (sourceId != null) 'sourceId': sourceId,
@@ -206,6 +258,7 @@ class ImportDocument {
   factory ImportDocument.fromRecord(Map<String, Object?> value) =>
       ImportDocument(
         title: value['title'] as String,
+        protocolVersion: value['protocolVersion'] as int? ?? 1,
         description: value['description'] as String?,
         rows: (value['rows'] as List).map(
           (row) => ImportRow.fromRecord((row as Map).cast<String, Object?>()),
@@ -224,11 +277,11 @@ class ImportContent {
     Iterable<String> excluded = const [],
     Map<String, String> destinations = const {},
     String? sourceDigest,
-  }) : excluded = _freezeExcluded(excluded),
-       destinations = _freezeDestinations(destinations),
+  }) : excluded = _freezeExcluded(excluded, document.maxRows),
+       destinations = _freezeDestinations(destinations, document.maxRows),
        sourceDigest = sourceDigest ?? importDigest(document.toRecord()) {
-    if (this.excluded.length > ImportLimits.rows ||
-        this.destinations.length > ImportLimits.rows ||
+    if (this.excluded.length > document.maxRows ||
+        this.destinations.length > document.maxRows ||
         [
           ...this.excluded,
           ...this.destinations.keys,
@@ -244,16 +297,19 @@ class ImportContent {
   final Map<String, String> destinations;
   final String sourceDigest;
 
-  static Set<String> _freezeExcluded(Iterable<String> values) {
-    final bounded = values.take(ImportLimits.rows + 1).toList();
-    if (bounded.length > ImportLimits.rows) {
+  static Set<String> _freezeExcluded(Iterable<String> values, int maxRows) {
+    final bounded = values.take(maxRows + 1).toList();
+    if (bounded.length > maxRows) {
       throw const FormatException('Import exclusion limit exceeded');
     }
     return Set.unmodifiable(bounded);
   }
 
-  static Map<String, String> _freezeDestinations(Map<String, String> values) {
-    if (values.length > ImportLimits.rows) {
+  static Map<String, String> _freezeDestinations(
+    Map<String, String> values,
+    int maxRows,
+  ) {
+    if (values.length > maxRows) {
       throw const FormatException('Import destination limit exceeded');
     }
     return Map.unmodifiable(values);

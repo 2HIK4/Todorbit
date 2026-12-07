@@ -16,6 +16,125 @@ merged Experimental PR #46 at `d5a1916`). Repository and documentation only.
 | `verify.ps1 -Mode Governance -WorktreeReport` | **PASS** after committing closure docs; validates all developer routes, catalog, Governance unit tests, whitespace, and `## Worktree closure` blocks. |
 | Application builds, native runtime, and unfinished feature tests | **NOT RUN**, cleanup and documentation closure only. |
 
+## Smart Import 2.0 implementation verification (2026-12-07)
+
+Scope is Smart Import 2.0 implementation on `codex/smart-import-2` after
+merging Experimental `d5a1916`.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `todorbit_protocol_test.dart`) | **PASS**, `.buildlog/verify/20261207-190406-1644/result.json`. Passed `dart format`, `flutter analyze`, `5` v2 tests (>250 subtasks, resources, recurrence, allDay, history, rollback, file recovery, event series header menu), `5` protocol tests, and `git diff --check`. |
+| `verify.ps1 -Mode Quick` (`smart_import_safety_test.dart`, `smart_import_intake_test.dart`, `smart_import_preview_test.dart`, `smart_import_migration_test.dart`) | **PASS**, `.buildlog/verify/20261207-190521-9691/result.json`. Passed `10` safety, `2` intake, `2` preview, and `1` migration test, plus formatting and analysis. |
+| `verify.ps1 -Mode Quick` (`workspace_test.dart`, `mobile_workspace_test.dart`) | **PASS**, `.buildlog/verify/20261207-190727-5461/result.json`. Passed `16` desktop and `27` mobile workspace tests, plus formatting and analysis. |
+| Private Windows/Android candidate builds & hosted CI | **PENDING**, tracked for release acceptance and owner review. |
+
+## Smart Import 2.0 audit and checklist correction (2026-12-07)
+
+- **FAIL reproduced**, TDAT Quick `.buildlog/verify/20261207-180611-1507/result.json`.
+  Formatting and analysis passed. The saved checklist field lost focus on the
+  next sequential edit after Done. The draft subtask case passed.
+- **PASS**, TDAT Quick `.buildlog/verify/20261207-180922-1347/result.json`.
+  Formatting and analysis passed. Both checklist widget cases and all five
+  v1 protocol cases passed, including enforcement of the current row limit.
+  The regression fixture was kept intact.
+- **NOT RUN**, hot reload and native/platform acceptance. DTD discovery had
+  no running debug target. No private or release build was prepared.
+
+## Smart Import 2.0 checklist baseline before usage checkpoint (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-224730-5808/result.json`
+  reproduced focus loss after the first checklist Done action. Format,
+  scoped analysis and the draft-subtask case passed. The uncommitted
+  regression stays available for the resumed implementation.
+- Five-hour account allowance reported 32% remaining at the stop decision.
+  Mandatory outstanding release checks remain blockers. No non-TDAT
+  tests were performed.
+
+## Smart Import 2.0 past events and Android navigation (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223857-4369/result.json`
+  completed the appearance-store (6) and desktop workspace (16) cases.
+  **FAIL** in the mobile step because the IME test assumed the result was
+  already built in the lazy list. Updated the test to scroll to it.
+- **FAIL** `.buildlog/verify/20261205-224252-8080/result.json` identified
+  an unavailable token. **FAIL** `.buildlog/verify/20261205-224329-7953/result.json`
+  identified a duplicate compact menu and remaining left-drawer test calls.
+- **PASS** `.buildlog/verify/20261205-224526-3838/result.json` passed format,
+  scoped analysis, 27 mobile workspace cases, the Shared Files navigation
+  test and diff check. Reused earlier unrelated desktop/preference steps.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 scoped recurring lists (2026-12-05)
+
+- **PASS** TDAT registry refresh and validation (253 entries).
+- **PASS** format, scoped analysis and 16 desktop cases in
+  `.buildlog/verify/20261205-223316-2777/result.json`. **FAIL** mobile test
+  tapped a valid control below the viewport. **PASS** mobile-only TDAT
+  retry `.buildlog/verify/20261205-223507-6995/result.json` (27 cases)
+  after correcting the widget test interaction. Desktop checks were reused.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurring event editor (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222846-8985/result.json`
+  showed the edited generation's interval change from 3 to 1.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223002-7186/result.json`
+  passed 5 event editor widget cases, format, analysis and diff check after
+  preserving the interval and guarding unsaved scope changes.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 scoped recurring task Trash (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222541-3470/result.json`
+  ran `test/series_edit_repository_test.dart` (12),
+  `test/workspace_test.dart` (16), `test/mobile_workspace_test.dart` (27),
+  format, scoped analysis and diff check. Changed repository and action
+  routing invalidated the earlier results. The fixture verified rollback
+  with an active timer, preserved history and checked restoration.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurrence edit data guard (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222044-0399/result.json`
+  reproduced the preview's incorrect exclusion of records with checklists,
+  links, time entries, Archive and Trash state.
+- **FAIL** `.buildlog/verify/20261205-222152-8345/result.json` identified a
+  Dart string escaping error before tests. Corrected and reran the affected
+  check.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222205-6782/result.json`
+  passed format, analysis, all 11 cases in
+  `test/series_edit_repository_test.dart`, and diff check. The fix changed a
+  destructive repository boundary, so the previous receipt was ineligible
+  for reuse. No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurring task group routes (2026-12-05)
+
+- **FAIL** TDAT Quick before the fix
+  (`.buildlog/verify/20261205-221542-2299/result.json`). The new desktop
+  assertion found no series menu. The first attempt reached the analyzer
+  idle threshold (`.buildlog/verify/20261205-221312-6078/result.json`).
+- **PASS** TDAT Quick after production changes
+  (`.buildlog/verify/20261205-221805-7316/result.json`). Scoped format
+  and analysis, `test/workspace_test.dart` (16),
+  `test/mobile_workspace_test.dart` (27), and diff check passed. New
+  source invalidated the baseline widget check. Native evidence remains
+  outstanding. No non-TDAT tests were used.
+
+## Smart Import 2.0 baseline and test policy (2026-12-05)
+
+- **PASS** TDAT context for `smart-import`, `calendar`, `task-lists` and
+  `tasks` at base `051b490`. **FAIL** `./dev context recurrence` because
+  there is no separate alias. The existing packs cover those boundaries.
+- **FAIL** Initial `./dev doctor` reported missing package configuration
+  and warned of 556 MB free RAM. Lockfile-enforced dependency preparation
+  completed. This is workspace setup evidence. No app tests ran.
+- The owner clarified that TDAT is primary. Reuse valid evidence and use
+  focused checks. For every mandatory non-TDAT check, record the missing TDAT
+  capability, why the release requires the check, and its actual result.
+  No non-TDAT tests were performed at this checkpoint. Outstanding mandatory
+  checks stay release blockers, including when the account usage threshold
+  requires deferral. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
+
 ## Hosted governance reconciliation (2026-12-07)
 
 [Experimental PR #46](https://github.com/2HIK4/Todorbit/pull/46) initially

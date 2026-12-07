@@ -7,6 +7,7 @@ import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/recurrence.dart';
 import 'package:life_manager/domain/series_edit.dart';
+import 'package:life_manager/domain/task_resources.dart';
 import 'package:life_manager/domain/scheduling_models.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -416,6 +417,140 @@ void main() {
         '2026-10-21': SeriesCollisionChoice.combine,
       }),
       throwsStateError,
+    );
+  });
+
+  test(
+    'series edits preserve occurrence-owned composition and history',
+    () async {
+      final before = await dailyWeek();
+      final selected = on(before, '2026-10-19');
+      final checklisted = on(before, '2026-10-20');
+      final linked = on(before, '2026-10-21');
+      final timed = on(before, '2026-10-22');
+      final archived = on(before, '2026-10-23');
+      final trashed = on(before, '2026-10-24');
+      final pristine = on(before, '2026-10-25');
+
+      await repository.addChecklistItem(checklisted.id, 'Keep this step');
+      await repository.addExternalResource(
+        linked.id,
+        TaskResourceKind.url,
+        'https://example.com/reference',
+      );
+      await repository.addManualTime(
+        timed.id,
+        DateTime.utc(2026, 10, 22, 8),
+        DateTime.utc(2026, 10, 22, 9),
+        'Recorded work',
+      );
+      await repository.archiveTask(archived);
+      await repository.deleteTask(trashed.id);
+
+      final preview = await repository.previewSeriesEdit(
+        selected: selected,
+        scope: SeriesEditScope.thisAndFuture,
+        draft: const TaskDraft(
+          title: 'Shorter plan',
+          scheduledDate: '2026-10-19',
+        ),
+        rule: RecurrenceRule(
+          kind: RecurrenceKind.daily,
+          startDate: '2026-10-19',
+          maxOccurrences: 1,
+        ),
+      );
+      expect(
+        preview.impacts
+            .where((impact) => impact.kind == SeriesImpactKind.exclude)
+            .map((impact) => impact.taskId),
+        [pristine.id],
+      );
+      await repository.applySeriesEdit(preview, {
+        '2026-10-19': SeriesCollisionChoice.combine,
+      });
+
+      final occurrenceIds =
+          (await database
+                  .customSelect(
+                    'SELECT task_id FROM recurrence_occurrences WHERE task_id IS NOT NULL',
+                  )
+                  .get())
+              .map((row) => row.read<String>('task_id'));
+      expect(
+        occurrenceIds,
+        unorderedEquals([
+          selected.id,
+          checklisted.id,
+          linked.id,
+          timed.id,
+          archived.id,
+          trashed.id,
+        ]),
+      );
+      final work = await database
+          .customSelect('SELECT task_id FROM time_entries')
+          .getSingle();
+      expect(work.read<String>('task_id'), timed.id);
+      expect(await repository.taskResources(linked.id), hasLength(1));
+    },
+  );
+
+  test('ending task recurrence trashes pending dates atomically and preserves history', () async {
+    await repository.addRecurringTask(
+      const TaskDraft(title: 'Routine', scheduledDate: '2026-10-19'),
+      RecurrenceRule(kind: RecurrenceKind.daily, startDate: '2026-10-19'),
+    );
+    await repository.ensureRecurringTasks('2026-10-19', '2026-10-25');
+    final before = await repository.tasks();
+    final boundary = on(before, '2026-10-21');
+    final moved = on(before, '2026-10-23');
+    final completed = on(before, '2026-10-24');
+    final timed = on(before, '2026-10-25');
+    final unrelated = await repository.addTask(
+      const TaskDraft(title: 'Unrelated'),
+    );
+    await repository.updateTask(
+      moved,
+      const TaskDraft(title: 'Moved earlier', scheduledDate: '2026-10-20'),
+    );
+    await repository.setComplete(completed, true);
+    await repository.addChecklistItem(boundary.id, 'Reusable checklist');
+    final timer = await repository.startTimer(timed.id);
+
+    await expectLater(repository.endTaskSeries(boundary), throwsStateError);
+    expect(await repository.trash(), isEmpty);
+    expect(
+      (await repository.tasks()).map((task) => task.id),
+      contains(boundary.id),
+    );
+
+    await repository.stopTimer(timer);
+    await repository.endTaskSeries(boundary);
+    await repository.ensureRecurringTasks('2026-10-19', '2026-11-15');
+    expect(
+      (await repository.tasks()).map((task) => task.id),
+      unorderedEquals([
+        on(before, '2026-10-19').id,
+        on(before, '2026-10-20').id,
+        moved.id,
+        completed.id,
+        unrelated.id,
+      ]),
+    );
+    final trash = await repository.trash();
+    expect(
+      trash.map((item) => item.id),
+      unorderedEquals([boundary.id, on(before, '2026-10-22').id, timed.id]),
+    );
+    await repository.restoreTrashItem(
+      trash.singleWhere((item) => item.id == boundary.id),
+    );
+    expect(
+      (await repository.checklistItems())
+          .singleWhere((item) => item.taskId == boundary.id)
+          .title,
+      'Reusable checklist',
     );
   });
 

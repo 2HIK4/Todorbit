@@ -22,6 +22,80 @@ Completed final worktree closure following PR #46 (`d5a1916`):
   `9` unpushed commits), Linux support, TDAT Showcase Studio, TVPT (`8` unstaged
   + `1` untracked), Sync Button Preview, `6` recovery branches, and `15` archive refs.
 
+## Smart Import 2.0 implementation and verification (2026-12-07)
+
+Completed the Smart Import 2.0 implementation on `codex/smart-import-2`
+(reconciled with Experimental `d5a1916` at `3e0518d`):
+
+- **Protocol v2 & scalability**: Added dual v1/v2 reader in `todorbit_v1.dart`
+  and `import_document.dart` (`version: 2` admits up to `10,000` items,
+  `40,000` references, `8 MiB` UTF-8 JSON inside `Isolate.run`), while preserving
+  strict v1 backward compatibility (`250` items, `1 MiB`). Batched SQLite
+  duplicate lookups in chunks of `250` in `smart_import_repository.dart`.
+- **Property parity & recurring series**: Added task/subtask multiple titled
+  HTTP(S) `resources`, task/event `recurrence`, `allDay` civil dates, `icon`,
+  `color`, `sequence`, and `reminderMinutes` in `import_plan.dart` and
+  `smart_import_repository.dart`. Added `Edit series` and
+  `Move entire series to Trash` on recurring `EventListGroupView` headers in
+  desktop and mobile workspaces, plus collapsed `Past Events` in desktop Today.
+- **Import History & selective rollback**: Added `listImportHistory`,
+  `previewImportRollback`, `previewRemoveImportByFile`, and transactional
+  `commitImportRollback` protecting modified, completed, ambiguous, and
+  active-timer records by default; wired UI modals in `smart_import_host.dart`.
+- **v2 docs, schema & tests**: Added `todorbit-import-v2.schema.json`,
+  `v2-features.todorbit`, updated `AI-INSTRUCTIONS.txt`, `AI-GUIDE.md`,
+  `SPECIFICATION.md`, `README.md`, and `pubspec.yaml` assets, and passed
+  `smart_import_v2_test.dart`, `todorbit_protocol_test.dart`,
+  `smart_import_safety_test.dart`, `smart_import_intake_test.dart`,
+  `smart_import_preview_test.dart`, `smart_import_migration_test.dart`,
+  `workspace_test.dart`, and `mobile_workspace_test.dart`.
+- **Remaining**: Private Windows/Android acceptance builds, hosted CI/PR
+  integration into Experimental, and owner manual acceptance before public release.
+
+## Smart Import 2.0 completion audit and checklist checkpoint (2026-12-07)
+
+The [completion matrix](SMART_IMPORT_2_CHECKPOINT.md#completion-audit-2026-12-07)
+shows the shipped v1 path is still the only parser/Apply protocol. The v2
+scope is incomplete. Retain `codex/smart-import-2` for follow-up.
+The saved-checklist fixture reproduced focus loss after Done. The shared
+draft/saved entry now preserves focus, respects active composition, guards
+overlapping submits, and scrolls a still-focused entry into view after rows
+move. Saved text clears only after a successful write when the text still
+matches the submitted draft. See the [test ledger](TEST_RUN_LEDGER.md).
+
+## Smart Import 2.0 usage checkpoint (2026-12-05)
+
+Work paused after reproducing checklist focus loss and reaching 32%
+remaining in the five-hour account window. Read the
+[resume checkpoint](SMART_IMPORT_2_CHECKPOINT.md#usage-checkpoint--phase-4-reproduction-2026-12-05)
+for the isolated branch, the pending test and exact next TDAT check.
+Private acceptance and public release gates remain open.
+
+## Smart Import 2.0 scoped lists and Android navigation (2026-12-05)
+
+Scoped task and event lists group matching series. Past Events is collapsed
+by default and persists its state in the active profile. On Android, the
+top-right menu remains the route to the full drawer and the bottom bar
+contains pinned destinations only. See the
+[checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-2b--past-events-in-scoped-lists)
+for TDAT evidence, remaining work and the resume step.
+
+## Smart Import 2.0 recurring task actions (2026-12-05)
+
+Task series can be edited or moved to Trash directly from expandable group
+headers in the desktop and Android task workspaces. The existing series
+editor and family Trash path remain the owners. TDAT passed 43 widget
+cases. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-1a--recurring-task-group-actions)
+for the verification receipt and outstanding scope work.
+
+## Smart Import 2.0 Phase 0 and verification policy (2026-12-05)
+
+Development is isolated on `codex/smart-import-2` from published 1.0.19 at
+`051b490`. See the [checkpoint and feature coverage matrix](SMART_IMPORT_2_CHECKPOINT.md)
+for prior work, confirmed baseline, remaining requirements and the next step.
+The owner clarified TDAT-first verification, permitted a documented fallback for
+mandatory release blockers and retained manual acceptance and the usage reserve.
+
 ## Mandatory worktree lifecycle (2026-12-07)
 
 The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)

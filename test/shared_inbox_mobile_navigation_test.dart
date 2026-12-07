@@ -33,55 +33,51 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('MobileWorkspace drawer contains Shared Files navigation tile and opens screen', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'MobileWorkspace drawer contains Shared Files navigation tile and opens screen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final prefStore = MobilePreferenceStore(
-      File('${tempDir.path}/mobile-pref.json'),
-    );
+      final prefStore = MobilePreferenceStore(
+        File('${tempDir.path}/mobile-pref.json'),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appControllerProvider.overrideWith((ref) => controller),
-        ],
-        child: MaterialApp(
-          home: MobileWorkspace(
-            preferenceStore: prefStore,
-          ),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appControllerProvider.overrideWith((ref) => controller)],
+          child: MaterialApp(home: MobileWorkspace(preferenceStore: prefStore)),
         ),
-      ),
-    );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
 
-    // Open drawer
-    final scaffoldState = tester.state<ScaffoldState>(find.byType(Scaffold).first);
-    scaffoldState.openDrawer();
-    await tester.pumpAndSettle();
+      // Open drawer
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
 
-    final sharedFilesItem = find.text('Shared Files');
-    await tester.scrollUntilVisible(
-      sharedFilesItem,
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(Drawer),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(sharedFilesItem, findsOneWidget);
+      final sharedFilesItem = find.text('Shared Files');
+      await tester.scrollUntilVisible(
+        sharedFilesItem,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(Drawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(sharedFilesItem, findsOneWidget);
 
-    await tester.tap(sharedFilesItem);
-    await tester.pumpAndSettle();
+      await tester.tap(sharedFilesItem);
+      await tester.pumpAndSettle();
 
-    // Verify SharedInboxScreen is pushed
-    expect(find.byType(SharedInboxScreen), findsOneWidget);
-    expect(find.text('Shared Files'), findsOneWidget);
-    expect(find.text('No shared files yet'), findsOneWidget);
-  });
+      // Verify SharedInboxScreen is pushed
+      expect(find.byType(SharedInboxScreen), findsOneWidget);
+      expect(find.text('Shared Files'), findsOneWidget);
+      expect(find.text('No shared files yet'), findsOneWidget);
+    },
+  );
 }

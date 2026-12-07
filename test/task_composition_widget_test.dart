@@ -91,12 +91,28 @@ void main() {
           )
           .first;
       await tester.scrollUntilVisible(checklist, 180, scrollable: editorScroll);
-      await tester.enterText(checklist, 'Watch lesson 1');
+      await tester.tap(checklist);
+      await tester.pumpAndSettle();
+      final editable = find.descendant(
+        of: checklist,
+        matching: find.byType(EditableText),
+      );
+      const titles = ['Watch lesson 1', 'Take notes', 'Review examples'];
+      for (final title in titles) {
+        expect(
+          tester.widget<EditableText>(editable).focusNode.hasFocus,
+          isTrue,
+        );
+        tester.testTextInput.enterText(title);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(
-        (await repository.checklistItems()).single.title,
-        'Watch lesson 1',
+        (await repository.checklistItems()).map((item) => item.title),
+        titles,
       );
       final addSubtask = find.text('Add subtask');
       await tester.scrollUntilVisible(

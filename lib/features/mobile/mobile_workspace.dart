@@ -18,6 +18,7 @@ import '../settings/sync_conflicts_dialog.dart';
 import '../settings/sync_settings_page.dart';
 import '../../domain/task_list_projection.dart';
 import '../shared/task_list_group.dart';
+import '../shared/event_list_group.dart';
 import '../shared/task_list_presentation.dart';
 import '../shared/scroll_edge_fade.dart';
 import '../shared/status_snackbar.dart';
@@ -55,6 +56,7 @@ import '../shared/icon_picker.dart';
 import '../shared/event_color_picker.dart';
 import '../templates/templates_dialog.dart';
 import '../workspace/sequence_dialog.dart';
+import '../workspace/series_editor.dart';
 import '../workspace/task_editor.dart';
 import '../workspace/trash_dialog.dart';
 import '../workspace/task_details_view.dart';
@@ -426,7 +428,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
     final compactChrome =
         !tablet &&
         MediaQuery.sizeOf(context).width <
-            (preferences.destinations.length + 1) *
+            preferences.destinations.length *
                 (AppLayout.minTapTarget + AppSpacing.gap) *
                 MediaQuery.textScalerOf(context).scale(1);
     final addTaskInMenu =
@@ -697,7 +699,11 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
                 ),
               )
             : Text(title(c)),
-        actions: !compactChrome || searching ? toolbarActions : null,
+        automaticallyImplyActions: false,
+        actions: [
+          if (!compactChrome || searching) ...toolbarActions,
+          if (!searching) const EndDrawerButton(),
+        ],
         bottom: compactChrome && !searching
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(AppLayout.minTapTarget),
@@ -711,7 +717,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               )
             : null,
       ),
-      drawer: drawer(c),
+      endDrawer: drawer(c),
       body: SafeArea(
         top: false,
         child: Column(
@@ -735,37 +741,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
       ),
       bottomNavigationBar: tablet
           ? null
-          : Builder(
-              builder: (context) => NavigationBar(
-                height: compactChrome
-                    ? AppLayout.minTapTarget + AppSpacing.content
-                    : null,
-                labelBehavior: compactChrome
-                    ? NavigationDestinationLabelBehavior.alwaysHide
-                    : null,
-                selectedIndex: selected < 0
-                    ? preferences.destinations.length
-                    : selected,
-                onDestinationSelected: (i) {
-                  if (i == preferences.destinations.length) {
-                    Scaffold.of(context).openDrawer();
-                  } else {
-                    navigate(preferences.destinations[i]);
-                  }
-                },
-                destinations: [
-                  for (final d in preferences.destinations)
-                    NavigationDestination(
-                      icon: Icon(sidebarIcon(d)),
-                      label: d == WorkspaceView.all ? 'Tasks' : sidebarName(d),
-                    ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.menu),
-                    label: 'More',
-                  ),
-                ],
-              ),
-            ),
+          : pinnedNavigation(selected: selected, compact: compactChrome),
       floatingActionButton:
           compactAdd || c.view == WorkspaceView.calendar || addTaskInMenu
           ? null
@@ -774,6 +750,97 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               onPressed: () => task(),
               child: const Icon(Icons.add),
             ),
+    );
+  }
+
+  Widget pinnedNavigation({required int selected, required bool compact}) {
+    final theme = Theme.of(context);
+    final navigation = NavigationBarTheme.of(context);
+    return Material(
+      key: const ValueKey('pinned-navigation'),
+      color: navigation.backgroundColor ?? theme.colorScheme.surface,
+      elevation: navigation.elevation ?? 0,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            for (final (index, destination) in preferences.destinations.indexed)
+              Expanded(
+                child: _pinnedDestination(
+                  destination,
+                  selected: index == selected,
+                  compact: compact,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pinnedDestination(
+    WorkspaceView destination, {
+    required bool selected,
+    required bool compact,
+  }) {
+    final theme = Theme.of(context);
+    final navigation = NavigationBarTheme.of(context);
+    final label = destination == WorkspaceView.all
+        ? 'Tasks'
+        : sidebarName(destination);
+    return Semantics(
+      key: ValueKey('pinned-${destination.name}'),
+      label: label,
+      selected: selected,
+      button: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: () => navigate(destination),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact
+                  ? AppLayout.minTapTarget + AppSpacing.content
+                  : navigation.height ?? 80,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.related,
+                    vertical: AppSpacing.small,
+                  ),
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: selected
+                        ? navigation.indicatorColor ??
+                              theme.colorScheme.secondaryContainer
+                        : Colors.transparent,
+                  ),
+                  child: Icon(
+                    sidebarIcon(destination),
+                    color: selected
+                        ? theme.colorScheme.onSecondaryContainer
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (!compact)
+                  ExcludeSemantics(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -789,17 +856,7 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               '${t.title} ${t.notes}'.toLowerCase().contains(needle),
         )
         .toList();
-    final groups = projectTaskList(
-      tasks,
-      c.taskParents,
-      groupRecurrence: c.view == WorkspaceView.all && needle.isEmpty,
-      relatedOccurrences:
-          c.view == WorkspaceView.all &&
-              needle.isEmpty &&
-              !c.activeFilter.isActive
-          ? c.tasks
-          : const [],
-    );
+    final groups = projectTaskList(tasks, c.taskParents, groupRecurrence: true);
     final groupByPlannedDay =
         c.view == WorkspaceView.upcoming &&
         c.sort == TaskSort.schedule &&
@@ -822,6 +879,13 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
               )
               .toList()
         : <FixedEvent>[];
+    final eventGroups = groupListEvents(scopedEvents);
+    final currentEventGroups = eventGroups
+        .where((group) => !group.isPastAt(now))
+        .toList();
+    final pastEventGroups = eventGroups
+        .where((group) => group.isPastAt(now))
+        .toList();
     final overdue = isToday
         ? c.filteredTasks
               .where(
@@ -849,7 +913,11 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
     final events = isToday ? c.agendaForDay(now) : const <FixedEvent>[];
     final showTaskSection =
         !isToday && (tasks.isNotEmpty || scopedEvents.isNotEmpty);
-    final eventEnd = scopedEvents.length + 1;
+    final currentEventEnd = currentEventGroups.length + 1;
+    final eventEnd =
+        currentEventEnd +
+        (pastEventGroups.isEmpty ? 0 : 1) +
+        (c.pastEventsExpanded ? pastEventGroups.length : 0);
     final taskStart = eventEnd + (showTaskSection ? 1 : 0);
     return RefreshIndicator(
       onRefresh: () => run(c.refresh),
@@ -990,7 +1058,8 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
                           '$done of ${todayTasks.length} planned tasks complete',
                     ),
                   ),
-                if (scopedEvents.isNotEmpty) const AppSectionHeading('Events'),
+                if (currentEventGroups.isNotEmpty)
+                  const AppSectionHeading('Current and Upcoming Events'),
                 if (tasks.isEmpty && scopedEvents.isEmpty)
                   TaskListEmptyState(
                     view: c.view,
@@ -1002,13 +1071,51 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
             );
           }
           if (index < eventEnd) {
-            final event = scopedEvents[index - 1];
-            return TodayEventRow(
-              event: event,
-              showDate: true,
-              hasAlarm:
-                  eventAlarmRule(event, c.alarmRules)?.config.enabled == true,
-              onOpen: () => openEvent(event),
+            if (index == currentEventEnd) {
+              return PastEventsHeading(
+                expanded: c.pastEventsExpanded,
+                onToggle: () =>
+                    run(() => c.setPastEventsExpanded(!c.pastEventsExpanded)),
+              );
+            }
+            final group = index < currentEventEnd
+                ? currentEventGroups[index - 1]
+                : pastEventGroups[index - currentEventEnd - 1];
+            return EventListGroupView(
+              key: ValueKey(group.key),
+              group: group,
+              onEditSeries: openEvent,
+              onTrashSeries: (event) async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Move entire series to Trash?'),
+                    content: Text(
+                      'Move all occurrences of "${event.title}" to Trash?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Move to Trash'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await run(() => c.deleteEventFamily(event));
+                }
+              },
+              row: (event) => TodayEventRow(
+                event: event,
+                showDate: true,
+                hasAlarm:
+                    eventAlarmRule(event, c.alarmRules)?.config.enabled == true,
+                onOpen: () => openEvent(event),
+              ),
             );
           }
           if (showTaskSection && index == eventEnd) {
@@ -1051,6 +1158,10 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
                 group: group,
                 items: tasks,
                 parents: c.taskParents,
+                seriesActions: (task) => TaskSeriesActions(
+                  task: task,
+                  onEdit: () => dialog(SeriesEditorDialog(selected: task)),
+                ),
                 row: (t) => mobileTaskRow(
                   t,
                   c,
@@ -1263,7 +1374,13 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
       case 'archive':
         await run(() => c.archiveTask(t));
       case 'delete':
-        await run(() => c.deleteTask(t.id));
+        await run(() async {
+          if (t.recurrenceSeriesId == null) {
+            await c.deleteTask(t.id);
+          } else {
+            await moveRecurringTaskToTrash(context, c, t);
+          }
+        });
       case 'duplicate':
         await run(
           () => c.addTask(

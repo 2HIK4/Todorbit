@@ -1,5 +1,15 @@
 # Deferred Verification Backlog
 
+## Smart Import 2.0
+
+**NOT RUN** for private acceptance and new release gates. Completed
+targeted verification and the reproduced checklist failure are recorded
+in the [development checkpoint](SMART_IMPORT_2_CHECKPOINT.md#usage-checkpoint--phase-4-reproduction-2026-12-05).
+Work paused at the account usage threshold. The pending TDAT and exact
+candidate gates for data integrity, migration/compatibility, Sync,
+scalability and platform/native delivery remain release blockers. Required
+independent review and owner manual acceptance are also open. Stable
+v1 evidence retains its original scope.
 ## Phase 2 cleanup follow-up (2026-12-07)
 
 - **NOT RUN** Desktop OpenCode skill selector, interactive approval/rejection

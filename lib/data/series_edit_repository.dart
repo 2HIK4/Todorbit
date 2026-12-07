@@ -162,10 +162,23 @@ extension SeriesEditRepository on LifeRepository {
         .get();
     final rows = await db
         .customSelect(
-          '''SELECT o.*,t.status AS task_status,
+          r'''SELECT o.*,t.status AS task_status,
           t.scheduled_date AS task_scheduled_date,
           t.updated_at AS task_updated_at,
-          (EXISTS(SELECT 1 FROM work_sessions w WHERE w.task_id=t.id) OR
+          (t.deleted_at IS NOT NULL OR t.archived_at IS NOT NULL OR
+           COALESCE(json_extract(t.notification_json,'$.mode'),'off') != 'off' OR
+           EXISTS(SELECT 1 FROM work_sessions w WHERE w.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_checklist c WHERE c.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_checklist_groups g WHERE g.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_parent_links p
+             WHERE p.parent_id=t.id OR p.child_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_resources r WHERE r.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_resource_subtasks r WHERE r.subtask_id=t.id) OR
+           EXISTS(SELECT 1 FROM time_entries e WHERE e.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM timer_runs r WHERE r.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM alarm_rules a WHERE a.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM task_reminder_deliveries r WHERE r.task_id=t.id) OR
+           EXISTS(SELECT 1 FROM goal_task_links g WHERE g.task_id=t.id) OR
            EXISTS(SELECT 1 FROM task_dependencies d
              WHERE d.task_id=t.id OR d.prerequisite_id=t.id) OR
            EXISTS(SELECT 1 FROM sequence_tasks q WHERE q.task_id=t.id) OR
@@ -293,7 +306,7 @@ extension SeriesEditRepository on LifeRepository {
               ? SeriesImpactKind.collision
               : SeriesImpactKind.exclude,
           reason: item.protected
-              ? 'Completed, changed, skipped, or linked work is preserved'
+              ? 'Completed, changed, archived, trashed, or linked work is preserved'
               : desired.containsKey(item.date)
               ? 'This day also occurs under the new rule'
               : 'Unmodified generated occurrence is outside the new rule',

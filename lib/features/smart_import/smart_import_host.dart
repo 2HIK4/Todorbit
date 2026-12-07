@@ -8,6 +8,8 @@ import 'package:path/path.dart' as path;
 
 import '../../app/app_controller.dart';
 import '../../app/privacy_manager.dart';
+import '../../app/smart_import/smart_import_controller.dart';
+import '../../data/life_repository.dart';
 import '../../domain/smart_import/import_document.dart';
 import '../../domain/smart_import/todorbit_v1.dart';
 import '../../platform/smart_import_files.dart';
@@ -16,11 +18,13 @@ import '../shared/app_spacing.dart';
 import '../shared/status_snackbar.dart';
 import 'smart_import_workspace.dart';
 
-enum SmartImportAction { open, resume, guidance }
+enum SmartImportAction { open, resume, history, removeByFile, guidance }
 
 String smartImportActionLabel(SmartImportAction action) => switch (action) {
   SmartImportAction.open => 'Open .todorbit file',
   SmartImportAction.resume => 'Resume import draft',
+  SmartImportAction.history => 'Import history & rollback',
+  SmartImportAction.removeByFile => 'Remove previous import',
   SmartImportAction.guidance => 'Smart Import instructions',
 };
 
@@ -221,6 +225,26 @@ class _SmartImportHostState extends State<SmartImportHost>
               app: widget.app,
               privacy: widget.privacy,
             );
+          case SmartImportAction.history:
+            await _openHistory();
+          case SmartImportAction.removeByFile:
+            final file = await widget.files.pick();
+            if (file != null) {
+              await WidgetsBinding.instance.endOfFrame;
+              final document = await widget.files.read(file);
+              if (!mounted || !_available || stamp != _access) {
+                throw const TodorbitFileException(
+                  TodorbitFileProblem.interrupted,
+                );
+              }
+              final controller = widget.app.smartImport;
+              if (controller != null) {
+                final preview = await controller.previewRemoveByFile(document);
+                if (mounted && _available) {
+                  await _openRollbackPreview(preview);
+                }
+              }
+            }
           case SmartImportAction.guidance:
             await _guidance();
         }
@@ -303,11 +327,10 @@ class _SmartImportHostState extends State<SmartImportHost>
       TodorbitFileProblem.limit => 'The file exceeds the Smart Import limits. Split it into smaller imports.',
       TodorbitFileProblem.format =>
         'This file is missing the Todorbit import identifier.',
-      TodorbitFileProblem.version => 'This version needs a compatible Todorbit build. This build reads version 1.',
+      TodorbitFileProblem.version => 'This version needs a compatible Todorbit build. This build reads versions 1 and 2.',
       TodorbitFileProblem.structure =>
-        'The file has an invalid structure. Check the version 1 schema.',
-      TodorbitFileProblem.unsupportedField =>
-        'The file contains a property that version 1 does not support.',
+        'The file has an invalid structure. Check the Todorbit import schema.',
+      TodorbitFileProblem.unsupportedField => 'The file contains a property that this protocol version does not support.',
       TodorbitFileProblem.empty =>
         'Include at least one task or event in the file.',
       TodorbitFileProblem.unavailable =>
@@ -318,15 +341,39 @@ class _SmartImportHostState extends State<SmartImportHost>
     showTransientStatus(context, row == null ? message : 'Item $row. $message');
   }
 
-  Future<void> _guidance() async {
+  Future<void> _openHistory() async {
+    final controller = widget.app.smartImport;
+    if (controller == null) return;
+    await _pushModal(
+      _SmartImportHistoryModal(
+        controller: controller,
+        onSelectEntry: (draftId) async {
+          final preview = await controller.previewRollback(draftId);
+          if (mounted && _available) {
+            await _openRollbackPreview(preview);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _openRollbackPreview(ImportRollbackPreview preview) async {
+    final controller = widget.app.smartImport;
+    if (controller == null) return;
+    await _pushModal(
+      _RollbackReviewModal(controller: controller, preview: preview),
+    );
+  }
+
+  Future<void> _guidance() => _pushModal(const _SmartImportGuidance());
+
+  Future<void> _pushModal(Widget child) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final privacy = widget.privacy;
     final route = DialogRoute<void>(
       context: context,
-      builder: (context) => const AppModalShell(
-        maxWidth: AppLayout.dialogWideWidth,
-        child: _SmartImportGuidance(),
-      ),
+      builder: (context) =>
+          AppModalShell(maxWidth: AppLayout.dialogWideWidth, child: child),
     );
     void closeOnLock() {
       if (privacy.locked) {
@@ -348,6 +395,239 @@ class _SmartImportHostState extends State<SmartImportHost>
   Widget build(BuildContext context) => widget.child;
 }
 
+class _SmartImportHistoryModal extends StatefulWidget {
+  const _SmartImportHistoryModal({
+    required this.controller,
+    required this.onSelectEntry,
+  });
+
+  final SmartImportController controller;
+  final Future<void> Function(String draftId) onSelectEntry;
+
+  @override
+  State<_SmartImportHistoryModal> createState() =>
+      _SmartImportHistoryModalState();
+}
+
+class _SmartImportHistoryModalState extends State<_SmartImportHistoryModal> {
+  late final Future<List<ImportHistoryEntry>> _history = widget.controller
+      .listHistory();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Import history')),
+      body: FutureBuilder<List<ImportHistoryEntry>>(
+        future: _history,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load import history.'));
+          }
+          final entries = snapshot.data ?? const [];
+          if (entries.isEmpty) {
+            return const Center(child: Text('No previous imports recorded.'));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.related),
+            itemCount: entries.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              final date = MaterialLocalizations.of(context)
+                  .formatShortDate(entry.committedAt.toLocal());
+              return ListTile(
+                title: Text(entry.title),
+                subtitle: Text(
+                  'v${entry.protocolVersion} · $date · '
+                  '${entry.activeItems}/${entry.totalItems} active'
+                  '${entry.rolledBackAt != null ? ' · Rolled back' : ''}',
+                ),
+                trailing: OutlinedButton(
+                  onPressed: () async {
+                    Navigator.of(context).pop();
+                    await widget.onSelectEntry(entry.draftId);
+                  },
+                  child: const Text('Review'),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RollbackReviewModal extends StatefulWidget {
+  const _RollbackReviewModal({required this.controller, required this.preview});
+
+  final SmartImportController controller;
+  final ImportRollbackPreview preview;
+
+  @override
+  State<_RollbackReviewModal> createState() => _RollbackReviewModalState();
+}
+
+class _RollbackReviewModalState extends State<_RollbackReviewModal> {
+  late final Set<String> _selected = {
+    for (final item in widget.preview.items)
+      if (item.state == ImportRollbackState.exactMatch) item.localId,
+  };
+  final Set<String> _confirmedProtected = {};
+  bool _submitting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = widget.preview;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          preview.fromReceipt ? 'Rollback import' : 'Remove previous import',
+        ),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.related),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  preview.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.gap),
+                Text(
+                  '${preview.exactCount} exact · '
+                  '${preview.modifiedCount} modified · '
+                  '${preview.completedCount} completed · '
+                  '${preview.ambiguousCount} ambiguous · '
+                  '${preview.conflictCount} conflict'
+                  '${preview.unmatchedCount > 0 ? ' · ${preview.unmatchedCount} unmatched' : ''}',
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: preview.items.isEmpty
+                ? const Center(
+                    child: Text('No matching items available to remove.'),
+                  )
+                : ListView.builder(
+                    itemCount: preview.items.length,
+                    itemBuilder: (context, index) {
+                      final item = preview.items[index];
+                      final canToggle =
+                          item.state != ImportRollbackState.alreadyRemoved &&
+                          item.state != ImportRollbackState.ambiguous &&
+                          item.state != ImportRollbackState.conflict;
+                      final checked =
+                          _selected.contains(item.localId) &&
+                          (!item.protected ||
+                              _confirmedProtected.contains(item.localId));
+                      return CheckboxListTile(
+                        value: checked,
+                        onChanged: !canToggle || _submitting
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  if (value == true) {
+                                    _selected.add(item.localId);
+                                    if (item.protected) {
+                                      _confirmedProtected.add(item.localId);
+                                    }
+                                  } else {
+                                    _selected.remove(item.localId);
+                                    _confirmedProtected.remove(item.localId);
+                                  }
+                                });
+                              },
+                        title: Text(item.title),
+                        subtitle: Text(
+                          '${item.kind.name} · ${item.state.name}'
+                          '${item.reason != null ? ' — ${item.reason}' : ''}',
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.related),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: _submitting
+                        ? null
+                        : () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: AppSpacing.gap),
+                  FilledButton(
+                    onPressed: _submitting || _selected.isEmpty
+                        ? null
+                        : () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Confirm removal?'),
+                                content: Text(
+                                  'Move ${_selected.length} selected imported '
+                                  '${_selected.length == 1 ? 'item' : 'items'} to Trash?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, true),
+                                    child: const Text('Remove selected'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok != true || !mounted) return;
+                            setState(() => _submitting = true);
+                            try {
+                              final res = await widget.controller
+                                  .commitRollback(
+                                    preview,
+                                    selectedLocalIds: _selected,
+                                    confirmedProtectedLocalIds:
+                                        _confirmedProtected,
+                                  );
+                              if (!context.mounted) return;
+                              Navigator.pop(context);
+                              showTransientStatus(
+                                context,
+                                'Removed ${res.removedCount} items'
+                                '${res.protectedSkippedCount > 0 ? ' (${res.protectedSkippedCount} protected skipped)' : ''}.',
+                              );
+                            } finally {
+                              if (mounted) setState(() => _submitting = false);
+                            }
+                          },
+                    child: const Text('Remove selected'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SmartImportGuidance extends StatefulWidget {
   const _SmartImportGuidance();
 
@@ -359,8 +639,10 @@ class _SmartImportGuidanceState extends State<_SmartImportGuidance> {
   static const _resources = {
     'AI instructions': 'AI-INSTRUCTIONS.txt',
     'Protocol': 'SPECIFICATION.md',
-    'Schema': 'schemas/todorbit-import-v1.schema.json',
-    'Example': 'examples/minimal.todorbit',
+    'v2 Schema': 'schemas/todorbit-import-v2.schema.json',
+    'v1 Schema': 'schemas/todorbit-import-v1.schema.json',
+    'v2 Example': 'examples/v2-features.todorbit',
+    'v1 Example': 'examples/minimal.todorbit',
   };
   String _selected = _resources.keys.first;
   late Future<String> _body = _load(_selected);

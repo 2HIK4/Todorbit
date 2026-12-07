@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:todorbit:import:v2",
+  "title": "Todorbit Smart Import v2",
+  "description": "One inert, create-only draft supporting scalable plans (>250 items), recurrence, titled resource links, all-day events, icons, colors, and reminders. Apply requires validation and explicit confirmation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "todorbit-import" },
+    "version": { "type": "integer", "const": 2 },
+    "title": { "$ref": "#/$defs/title" },
+    "description": { "$ref": "#/$defs/text" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "id": { "$ref": "#/$defs/text" },
+        "url": {
+          "allOf": [
+            { "$ref": "#/$defs/text" },
+            { "format": "uri", "pattern": "^https://" }
+          ]
+        },
+        "timeZone": { "$ref": "#/$defs/text" }
+      }
+    },
+    "categories": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/category" } },
+    "projects": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/project" } },
+    "tasks": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/task" } },
+    "checklists": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/checklist" } },
+    "checklistItems": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/checklistItem" } },
+    "events": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/event" } },
+    "sessions": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/session" } }
+  },
+  "required": ["format", "version", "title"],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 16000, "pattern": "\\S" },
+    "text": { "type": "string", "maxLength": 16000 },
+    "day": { "type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$"
+    },
+    "icon": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" },
+    "color": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" }
+      ]
+    },
+    "resourceLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+        "url": { "type": "string", "format": "uri", "maxLength": 2000, "pattern": "^https?://" }
+      },
+      "required": ["title", "url"]
+    },
+    "recurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "enum": ["daily", "weekly", "weekdays", "monthly", "yearly", "afterCompletion"] },
+        "interval": { "type": "integer", "minimum": 1, "maximum": 366 },
+        "weekdays": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1, "maximum": 7 }
+        },
+        "endDate": { "$ref": "#/$defs/day" },
+        "maxOccurrences": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      },
+      "required": ["kind"]
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "icon": { "$ref": "#/$defs/icon" }
+      },
+      "required": ["id", "title"]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "categoryId": { "$ref": "#/$defs/id" },
+        "icon": { "$ref": "#/$defs/icon" },
+        "color": { "$ref": "#/$defs/color" }
+      },
+      "required": ["id", "title", "categoryId"]
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "notes": { "$ref": "#/$defs/text" },
+        "status": { "type": "string", "enum": ["notStarted", "inProgress", "waiting", "onHold", "completed", "cancelled"] },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "scheduledDay": { "$ref": "#/$defs/day" },
+        "deadline": { "$ref": "#/$defs/day" },
+        "estimateMinutes": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "remainingMinutes": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "schedulingLocked": { "type": "boolean" },
+        "parentId": { "$ref": "#/$defs/id" },
+        "categoryId": { "$ref": "#/$defs/id" },
+        "projectId": { "$ref": "#/$defs/id" },
+        "dependsOn": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "sourceId": { "$ref": "#/$defs/text" },
+        "resources": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/resourceLink" } },
+        "recurrence": { "$ref": "#/$defs/recurrence" },
+        "icon": { "$ref": "#/$defs/icon" },
+        "sequence": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "reminderMinutes": { "type": "integer", "minimum": 0, "maximum": 40320 }
+      },
+      "required": ["id", "title"]
+    },
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "taskId": { "$ref": "#/$defs/id" }
+      },
+      "required": ["id", "title", "taskId"]
+    },
+    "checklistItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "taskId": { "$ref": "#/$defs/id" },
+        "groupId": { "$ref": "#/$defs/id" },
+        "done": { "type": "boolean" }
+      },
+      "required": ["id", "title", "taskId"]
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/title" },
+        "notes": { "$ref": "#/$defs/text" },
+        "location": { "$ref": "#/$defs/text" },
+        "startsAt": { "oneOf": [{ "$ref": "#/$defs/instant" }, { "$ref": "#/$defs/day" }] },
+        "endsAt": { "oneOf": [{ "$ref": "#/$defs/instant" }, { "$ref": "#/$defs/day" }] },
+        "allDay": { "type": "boolean" },
+        "recurrence": { "$ref": "#/$defs/recurrence" },
+        "icon": { "$ref": "#/$defs/icon" },
+        "color": { "$ref": "#/$defs/color" },
+        "reminderMinutes": { "type": "integer", "minimum": 0, "maximum": 40320 },
+        "categoryId": { "$ref": "#/$defs/id" },
+        "projectId": { "$ref": "#/$defs/id" },
+        "sourceId": { "$ref": "#/$defs/text" }
+      },
+      "required": ["id", "title", "startsAt", "endsAt"]
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "taskId": { "$ref": "#/$defs/id" },
+        "startsAt": { "$ref": "#/$defs/instant" },
+        "endsAt": { "$ref": "#/$defs/instant" },
+        "sourceId": { "$ref": "#/$defs/text" }
+      },
+      "required": ["id", "taskId", "startsAt", "endsAt"]
+    }
+  }
+}

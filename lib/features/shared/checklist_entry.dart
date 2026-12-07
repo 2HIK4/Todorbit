@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 // Draft and saved checklists use the same label clearance and action spacing.
-class ChecklistEntry extends StatelessWidget {
+class ChecklistEntry extends StatefulWidget {
   const ChecklistEntry({
     super.key,
     required this.fieldKey,
@@ -12,8 +14,47 @@ class ChecklistEntry extends StatelessWidget {
 
   final Key fieldKey;
   final TextEditingController controller;
-  final VoidCallback onAdd;
+  final FutureOr<void> Function() onAdd;
   final String tooltip;
+
+  @override
+  State<ChecklistEntry> createState() => _ChecklistEntryState();
+}
+
+class _ChecklistEntryState extends State<ChecklistEntry> {
+  final _focus = FocusNode();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final value = widget.controller.value;
+    if (_submitting ||
+        value.text.trim().isEmpty ||
+        (value.isComposingRangeValid && !value.composing.isCollapsed)) {
+      return;
+    }
+    _submitting = true;
+    try {
+      await widget.onAdd();
+      if (!mounted || !_focus.hasFocus) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_focus.hasFocus) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      });
+    } finally {
+      _submitting = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -22,16 +63,19 @@ class ChecklistEntry extends StatelessWidget {
       children: [
         Expanded(
           child: TextField(
-            key: fieldKey,
-            controller: controller,
+            key: widget.fieldKey,
+            controller: widget.controller,
+            focusNode: _focus,
             decoration: const InputDecoration(labelText: 'New checklist item'),
-            onSubmitted: (_) => onAdd(),
+            // Done submits the row and leaves the keyboard ready for the next.
+            onEditingComplete: () {},
+            onSubmitted: (_) => _submit(),
           ),
         ),
         const SizedBox(width: 8),
         IconButton(
-          tooltip: tooltip,
-          onPressed: onAdd,
+          tooltip: widget.tooltip,
+          onPressed: _submit,
           icon: const Icon(Icons.add),
         ),
       ],
