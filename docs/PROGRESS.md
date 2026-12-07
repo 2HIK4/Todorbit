@@ -1,5 +1,23 @@
 # Progress
 
+## Repository cleanup and Experimental checkout (2026-12-07)
+
+Gemini retired four historical environments and 74 local branch names.
+Codex verified those removals, the retained packages and recovery tips, and
+cleared 736,785 bytes of stranded compiler output plus four orphan plug-in
+junctions. Phase 2 reclaimed about 17.949 GB (16.716 GiB) net logical
+storage, about 47.892 GB (44.603 GiB) across both phases.
+
+Use `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` on
+`codex/experimental-baseline` at `051b49058a` for new development. A live
+OpenCode child and Dart tools were using `D:/AI_Projects/life_manager`,
+which remains on `codex/todorbit-engineering-protocol` at `9517ce6` with
+19 original pending paths. The two working snapshots are recoverable as
+`ccf71c8` and `179418b`. Reconciled OpenCode governance is `1478d67` on
+`maintenance/opencode-governance-and-cleanup`. See the
+[cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md) for worktree paths, feature
+resume points, recovery refs and package evidence.
+
 ## Local OpenCode optimization (2026-12-06)
 
 Local inference tooling and receipts are under `D:\LocalLLM\Optimization`.

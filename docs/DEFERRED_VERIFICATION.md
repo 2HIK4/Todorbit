@@ -1,5 +1,19 @@
 # Deferred Verification Backlog
 
+## Phase 2 cleanup follow-up (2026-12-07)
+
+- **NOT RUN** Desktop OpenCode skill selector, interactive approval/rejection
+  and fresh interactive Gemini/Codex native discovery. The live OpenCode
+  discovery CLI and static adapter checks passed. Recheck interactive flows
+  when their client or integration changes.
+- The primary checkout is still in active agent use. The baseline checkout is
+  ready. Revisit switching the primary folder after its clients close if the
+  owner wants that path to become the default again.
+- Follow the specific checkpoints in the
+  [feature reconciliation matrix](WORKTREE_CLEANUP_2026_12_07.md#feature-reconciliation)
+  for Smart Import 2, Linux, Showcase and TVPT. Their native and release gates
+  remain open and independent of the repository cleanup.
+
 ## OpenCode integration (2026-12-05)
 
 - **Verified locally.** Static loader/permission governance, the 27-test

@@ -151,7 +151,7 @@ opencode api skill.list --param 'location[directory]=D:\AI_Projects\life_manager
 ## Permission verification
 
 The live check evaluates ordered rules from the effective `build`, `plan` and
-`reviewer` agents for 43 safe cases. These cover normal repository reads and
+`reviewer` agents for 47 representative permission cases. These cover normal repository reads and
 edits, `.env`, signing-material and agent-credential reads, production-profile
 reads and edits, external-directory, temporary-path and worktree access, `git
 status`, bare and normal pushes, force pushes, release creation, recursive

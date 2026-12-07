@@ -1,5 +1,15 @@
 # Decisions
 
+## 2026-12-07 Keep development separate from live agent and maintenance work
+
+Use a clean checkout directly at the fetched Experimental baseline while the
+original checkout has active agent/tool processes. Preserve dirty work with
+verified local recovery commits before replacing a checkout. Port relevant
+governance changes onto Experimental's TDAT and catalog checks. Keep the
+original engineering and release-candidate branches as historical evidence.
+The [cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md) records paths and recovery
+refs for maintainers using Codex, Gemini or OpenCode.
+
 ## 2026-12-06 Local OpenCode profiles
 
 Keep hardware-specific inference settings, selectable local profiles and

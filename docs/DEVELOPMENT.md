@@ -33,6 +33,8 @@ For Inbox, scoped lists, grouping, and row presentation, see the
 Use [TDAT storage cleanup](DEVELOPER_AUTOMATION_TOOLKIT.md) for artifact retention and safe
 manual cleanup (`.\dev cleanup --dry-run`). Ignored build/log directories can contain profiles and release
 evidence; inspect their contents before removing generated outputs.
+See [storage retention](STORAGE_MAINTENANCE.md) and the latest
+[worktree and recovery inventory](WORKTREE_CLEANUP_2026_12_07.md).
 
 If this machine cannot create Flutter plugin symlinks, the optional local
 `./tools/dev/prepare-windows-plugins.ps1` creates missing directory junctions in

@@ -1,5 +1,22 @@
 # Persistent test run ledger
 
+## Phase 2 repository cleanup (2026-12-07)
+
+Windows 11, Git linked worktrees, PowerShell 7 and Python 3.14. Source for
+Governance `1478d67` on `maintenance/opencode-governance-and-cleanup`,
+based on Experimental `051b49058a`. Repository and documentation only.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs validator, governance unit tests and `git diff --check HEAD`. |
+| Interrupted working tree, `verify.ps1 -Mode Governance` | **FAIL**, seven valid Python test registrations rejected. Receipt `.buildlog/verify/20261207-173137-2304/result.json`. The first fixture correction exposed another setup mismatch in `20261207-173538-8454/result.json`. Both are superseded by the following result. |
+| `verify.ps1 -Mode Governance` after restoring Experimental checks | **PASS**, 0 route/catalog errors, 30 tests, and Git diff check passed. Receipt `.buildlog/verify/20261207-174422-4635/result.json` in the maintenance checkout. |
+| `python tools/dev/check-docs.py` for the maintenance, storage, progress and audit documents | **PASS**, 0 errors. |
+| `python tools/dev/check-opencode.py --require-cli` with OpenCode 2.4.5 | **PASS**, four repository skills, build/plan, 102 project rules, the read-only reviewer, and 47 permission cases. |
+| `git fetch --no-tags origin`, `git ls-remote`, ancestry, stable patch IDs and both `git merge-tree --write-tree` simulations | **PASS**, upstream refs matched, all 74 reported removed branches and 16 standalone clone heads accounted for, 18 retained branches inventoried. |
+| Recovery, worktree and archive receipts | **PASS**, source snapshots verified against 19 files in each original checkout, six accessible recovery branches, 15 formerly unreferenced commits anchored, 18 manifest entries, 10 ZIP/APK CRCs and 307 readable archived evidence files. See [cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md). |
+| App builds, native device tests, release runs and interactive client acceptance | **NOT RUN**, repository-only task. [Deferred verification](DEFERRED_VERIFICATION.md). |
+
 ## Local OpenCode optimization (2026-12-06)
 
 OpenCode Desktop and CLI 2.4.5 on branch `codex/todorbit-engineering-protocol`
