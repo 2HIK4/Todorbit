@@ -11,9 +11,22 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SHELL = shutil.which('pwsh') or shutil.which('powershell')
+
+
+def read_log(path):
+    """Read PowerShell 5.1 UTF-16 or PowerShell 7 UTF-8 redirected logs."""
+    raw = Path(path).read_bytes()
+    return raw.decode('utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig')
+
+
 SPEC = importlib.util.spec_from_file_location('check_docs', ROOT / 'tools/dev/check-docs.py')
 CHECK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECK)
+
+OPENCODE_SPEC = importlib.util.spec_from_file_location(
+    'check_opencode', ROOT / 'tools/dev/check-opencode.py')
+OPENCODE = importlib.util.module_from_spec(OPENCODE_SPEC)
+OPENCODE_SPEC.loader.exec_module(OPENCODE)
 
 
 class RepositoryFixture(unittest.TestCase):
@@ -33,6 +46,11 @@ class RepositoryFixture(unittest.TestCase):
             target = CHECK.repo_path(self.root, self.root / 'docs', link)
             if target and not target.exists():
                 self.write(target.relative_to(self.root), '')
+        self.write(CHECK.PROTOCOL, '# Fixture protocol\n\n'
+                                   '## Agent task contract\n\n'
+                                   'Report **PASS**, **FAIL**, **BLOCKED** or **NOT RUN**.\n\n'
+                                   f'{CHECK.LIFECYCLE_HEADING}\n\n'
+                                   '## Definition of Done\n')
         self.write('AGENTS.md', '\n'.join(f'[Route]({route})'
                                          for route in sorted(CHECK.ROOT_ROUTES)))
         for filename in CHECK.ROOT_ROUTES:
@@ -41,6 +59,29 @@ class RepositoryFixture(unittest.TestCase):
                 self.write(filename, f'---\nname: {name}\ndescription: Fixture skill\n---\n')
         for filename in CHECK.ADAPTERS:
             self.write(filename, '@./AGENTS.md\n')
+        self.write(CHECK.OPENCODE, json.dumps({
+            '$schema': CHECK.OPENCODE_SCHEMA,
+            'instructions': [CHECK.PROTOCOL],
+            'permissions': [
+                {'action': action, 'resource': resource, 'effect': effect}
+                for action, resource, effect in CHECK.OPENCODE_REQUIRED_RULES
+            ],
+            'agents': {
+                CHECK.OPENCODE_REVIEWER: {
+                    'description': 'Read-only fixture reviewer',
+                    'mode': 'subagent',
+                    'system': 'Review only.',
+                    'permissions': [
+                        {'action': action, 'resource': resource, 'effect': effect}
+                        for action, resource, effect in (
+                            CHECK.OPENCODE_REVIEWER_DENIES[0],
+                            *CHECK.OPENCODE_REVIEWER_ALLOWS,
+                            *CHECK.OPENCODE_REVIEWER_DENIES[1:],
+                        )
+                    ],
+                },
+            },
+        }, indent=2))
         self.write('tools/dev/features.json', json.dumps({
             'demo': {'paths': ['lib/example.dart'], 'tests': ['test/example_test.dart']},
         }))
@@ -68,7 +109,11 @@ class RoutingTests(RepositoryFixture):
         self.write('lib/example file.md', '')
         self.write(CHECK.PROTOCOL, '```md\n[Sample](missing.md)\n```\n'
                                    'Write `[Inline example](missing.md)`.\n'
-                                   '[External](https://example.com/path)\n')
+                                   '[External](https://example.com/path)\n\n'
+                                   '## Agent task contract\n\n'
+                                   '**PASS** **FAIL** **BLOCKED** **NOT RUN**\n\n'
+                                   f'{CHECK.LIFECYCLE_HEADING}\n\n'
+                                   '## Definition of Done\n')
         self.assertEqual(self.validate(), [])
 
     def test_valid_route_survives_literal_backticks_in_separate_paragraphs(self):
@@ -152,6 +197,231 @@ class RoutingTests(RepositoryFixture):
         self.assertTrue(all('expected a focused Flutter test path' in error for error in errors))
 
 
+class OpenCodeTests(RepositoryFixture):
+    def config(self):
+        return json.loads((self.root / CHECK.OPENCODE).read_text(encoding='utf-8'))
+
+    def write_config(self, config):
+        self.write(CHECK.OPENCODE, json.dumps(config, indent=2))
+
+    def test_accepts_the_shared_loader_and_canonical_skill_routes(self):
+        self.assertEqual(self.validate(), [])
+
+    def test_requires_the_agent_task_contract_and_status_vocabulary(self):
+        self.write(CHECK.PROTOCOL, '# Fixture protocol\n\n## Definition of Done\n')
+        errors = self.validate()
+        self.assertIn(f'{CHECK.PROTOCOL}: missing ## Agent task contract', errors)
+        self.assertIn(f'{CHECK.PROTOCOL}: missing {CHECK.LIFECYCLE_HEADING}', errors)
+        for term in ('PASS', 'FAIL', 'BLOCKED', 'NOT RUN'):
+            self.assertIn(f'{CHECK.PROTOCOL}: missing task status {term}', errors)
+
+    def test_requires_external_worktree_allows_to_follow_the_broad_ask(self):
+        config = self.config()
+        rules = config['permissions']
+        broad = next(rule for rule in rules
+                     if (rule['action'], rule['resource'], rule['effect'])
+                     == ('external_directory', '*', 'ask'))
+        rules.remove(broad)
+        rules.append(broad)
+        self.write_config(config)
+        self.assertTrue(any('must follow' in error and 'worktrees/*' in error
+                            for error in self.validate()))
+
+    def test_requires_the_read_only_reviewer_subagent(self):
+        config = self.config()
+        del config['agents'][CHECK.OPENCODE_REVIEWER]
+        self.write_config(config)
+        self.assertIn(f'{CHECK.OPENCODE}: missing read-only {CHECK.OPENCODE_REVIEWER} subagent',
+                      self.validate())
+
+    def test_reviewer_must_be_a_subagent(self):
+        config = self.config()
+        config['agents'][CHECK.OPENCODE_REVIEWER]['mode'] = 'primary'
+        self.write_config(config)
+        self.assertIn(f'{CHECK.OPENCODE}: {CHECK.OPENCODE_REVIEWER} mode must be subagent',
+                      self.validate())
+
+    def test_reviewer_rejects_allow_rules_and_requires_safety_denials(self):
+        config = self.config()
+        reviewer = config['agents'][CHECK.OPENCODE_REVIEWER]['permissions']
+        reviewer.append({'action': 'edit', 'resource': 'docs/*', 'effect': 'allow'})
+        reviewer[:] = [rule for rule in reviewer
+                       if (rule['action'], rule['resource'], rule['effect'])
+                       != ('shell', '*', 'deny')]
+        self.write_config(config)
+        errors = self.validate()
+        self.assertTrue(any('must be deny, not allow' in error for error in errors))
+        self.assertTrue(any('reviewer missing permission rule shell * deny' in error
+                            for error in errors))
+
+    def test_requires_the_protocol_instruction(self):
+        config = self.config()
+        config['instructions'] = ['AGENTS.md']
+        self.write_config(config)
+        self.assertIn(f'{CHECK.OPENCODE}: instructions must load {CHECK.PROTOCOL}', self.validate())
+
+    def test_requires_release_credential_and_external_directory_rules(self):
+        for required in (
+            ('shell', 'gh release create*', 'deny'),
+            ('read', '*.jks', 'ask'),
+            ('read', '*key.properties', 'ask'),
+            ('read', '*client_secret*.json', 'ask'),
+            ('external_directory', '*', 'ask'),
+        ):
+            with self.subTest(rule=required):
+                config = self.config()
+                config['permissions'] = [
+                    rule for rule in config['permissions']
+                    if (rule['action'], rule['resource'], rule['effect']) != required
+                ]
+                self.write_config(config)
+                self.assertTrue(any('missing permission rule' in error and required[1] in error
+                                    for error in self.validate()))
+
+    def test_reviewer_read_allow_cannot_override_credential_denials(self):
+        config = self.config()
+        reviewer = config['agents'][CHECK.OPENCODE_REVIEWER]['permissions']
+        reviewer.append({'action': 'read', 'resource': '*', 'effect': 'allow'})
+        self.write_config(config)
+        self.assertTrue(any('reviewer read allow must precede specific denials' in error
+                            for error in self.validate()))
+
+    def test_reviewer_requires_credential_denials_and_read_only_tools(self):
+        config = self.config()
+        reviewer = config['agents'][CHECK.OPENCODE_REVIEWER]['permissions']
+        self.assertEqual([], self.validate())
+        reviewer[:] = [rule for rule in reviewer
+                       if (rule['action'], rule['resource']) not in (
+                           ('read', '~/.codex/auth.json'), ('skill', '*'))]
+        self.write_config(config)
+        errors = self.validate()
+        self.assertIn('opencode.json: reviewer missing permission rule read ~/.codex/auth.json deny',
+                      errors)
+        self.assertIn('opencode.json: reviewer missing permission rule skill * allow', errors)
+
+    def test_requires_service_denial_to_follow_the_global_config_ask(self):
+        config = self.config()
+        rules = config['permissions']
+        ask = next(index for index, rule in enumerate(rules)
+                     if (rule['action'], rule['resource'], rule['effect'])
+                     == ('read', '~/.config/opencode/*', 'ask'))
+        deny = next(index for index, rule in enumerate(rules)
+                    if (rule['action'], rule['resource'], rule['effect'])
+                    == ('read', '~/.config/opencode/service.json', 'deny'))
+        rules[ask], rules[deny] = rules[deny], rules[ask]
+        self.write_config(config)
+        self.assertTrue(any('service.json must follow' in error
+                            for error in self.validate()))
+
+    def test_requires_specific_denials_to_follow_broad_asks(self):
+        config = self.config()
+        rules = config['permissions']
+        ask = next(index for index, rule in enumerate(rules)
+                   if (rule['action'], rule['resource'], rule['effect'])
+                   == ('shell', 'git push *', 'ask'))
+        deny = next(index for index, rule in enumerate(rules)
+                    if (rule['action'], rule['resource'], rule['effect'])
+                    == ('shell', 'git push --force*', 'deny'))
+        rules[ask], rules[deny] = rules[deny], rules[ask]
+        self.write_config(config)
+        self.assertTrue(any('must follow git push *' in error for error in self.validate()))
+
+    def test_rejects_legacy_fields_and_late_wildcard_allows(self):
+        config = self.config()
+        config['permission'] = {}
+        config['permissions'].append({'action': '*', 'resource': '*', 'effect': 'allow'})
+        self.write_config(config)
+        errors = self.validate()
+        self.assertTrue(any('legacy V1 field' in error for error in errors))
+        self.assertTrue(any('broad allow rule must not follow safety rules' in error
+                            for error in errors))
+
+    def test_rejects_duplicate_agent_specific_skills_and_loaders(self):
+        self.write('.opencode/skills/ultimate-ui-ux/SKILL.md',
+                   '---\nname: ultimate-ui-ux\ndescription: Duplicate\n---\n')
+        self.write('.opencode/opencode.json', '{}')
+        self.write('opencode.jsonc', '{}')
+        errors = self.validate()
+        self.assertTrue(any('duplicate skill' in error for error in errors))
+        self.assertTrue(any('conflicting .opencode/opencode.json' in error for error in errors))
+        self.assertTrue(any('conflicting opencode.jsonc' in error for error in errors))
+
+
+class WorktreeReportTests(unittest.TestCase):
+    REPORT = """## Worktree closure
+
+- Final branch: codex/fixture
+- Final commit: 0123abc
+- Remaining uncommitted changes: none
+- Unpushed commits: one relative to origin/main
+- Worktree disposition: RETAINED
+- Reason: pending native verification
+- Storage recovered: N/A
+"""
+
+    def test_accepts_multiple_checkout_reports(self):
+        removed = self.REPORT.replace('RETAINED', 'REMOVED').replace(
+            'pending native verification', 'none')
+        self.assertEqual(CHECK.validate_worktree_report(self.REPORT + removed), [])
+        self.assertEqual(CHECK.validate_worktree_report(
+            self.REPORT.replace('RETAINED', 'BLOCKED')), [])
+
+    def test_rejects_missing_block_or_incomplete_checkout(self):
+        self.assertIn('missing ## Worktree closure', CHECK.validate_worktree_report('Summary'))
+        example = f'~~~markdown\n{self.REPORT}~~~\n'
+        self.assertIn('missing ## Worktree closure', CHECK.validate_worktree_report(example))
+        missing = self.REPORT.replace('- Unpushed commits: one relative to origin/main\n', '')
+        self.assertIn('Worktree closure 2: missing Unpushed commits',
+                      CHECK.validate_worktree_report(self.REPORT + missing))
+
+    def test_rejects_invalid_disposition_sha_or_reason(self):
+        invalid = self.REPORT.replace('0123abc', 'latest').replace('RETAINED', 'ACTIVE')
+        self.assertEqual(len(CHECK.validate_worktree_report(invalid)), 2)
+        no_reason = self.REPORT.replace('pending native verification', 'none')
+        self.assertIn('Worktree closure 1: RETAINED requires a reason',
+                      CHECK.validate_worktree_report(no_reason))
+
+    def test_rejects_duplicate_field(self):
+        report = self.REPORT + '- Worktree disposition: REMOVED\n'
+        self.assertIn('Worktree closure 1: duplicate Worktree disposition',
+                      CHECK.validate_worktree_report(report))
+
+
+class OpenCodeRuleTests(unittest.TestCase):
+    def test_last_matching_rule_wins_with_whole_value_wildcards(self):
+        agent = {'permissions': [
+            {'action': '*', 'resource': '*', 'effect': 'allow'},
+            {'action': 'shell', 'resource': 'git push *', 'effect': 'ask'},
+            {'action': 'shell', 'resource': 'git push *--force*', 'effect': 'deny'},
+        ]}
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git push origin main'), 'ask')
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git push --force origin main'),
+                         'deny')
+        self.assertEqual(OPENCODE.evaluate(agent, 'read', 'docs/TESTING.md'), 'allow')
+        self.assertEqual(OPENCODE.evaluate(agent, 'read', '.env'), 'allow')
+
+    def test_trailing_space_wildcard_matches_the_bare_shell_command(self):
+        agent = {'permissions': [
+            {'action': 'shell', 'resource': '*', 'effect': 'allow'},
+            {'action': 'shell', 'resource': 'git push *', 'effect': 'ask'},
+        ]}
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git push'), 'ask')
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git push origin main'), 'ask')
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git status'), 'allow')
+        self.assertEqual(OPENCODE.evaluate(agent, 'shell', 'git push --force origin main'), 'ask')
+
+    def test_wildcards_match_paths_and_home_expansion(self):
+        agent = {'permissions': [
+            {'action': '*', 'resource': '*', 'effect': 'allow'},
+            {'action': 'read', 'resource': '*.env', 'effect': 'ask'},
+            {'action': 'read', 'resource': '~/private/*', 'effect': 'deny'},
+        ]}
+        self.assertEqual(OPENCODE.evaluate(agent, 'read', 'nested/.env'), 'ask')
+        self.assertEqual(OPENCODE.evaluate(
+            agent, 'read', str(Path.home() / 'private' / 'notes.txt')), 'deny')
+        self.assertEqual(OPENCODE.evaluate(agent, 'read', 'docs/notes.md'), 'allow')
+
+
 @unittest.skipUnless(SHELL, 'PowerShell is required to execute the verification helper')
 class ReceiptTests(RepositoryFixture):
     def setUp(self):
@@ -201,8 +471,7 @@ class ReceiptTests(RepositoryFixture):
         self.assertEqual(receipt['plannedStepCount'], 3)
         self.assertEqual(len(receipt['steps']), 1)
         self.assertNotEqual(receipt['steps'][0]['exitCode'], 0)
-        self.assertIn('tools/dev/features.json', Path(receipt['steps'][0]['log']).read_text(
-            encoding='utf-8-sig'))
+        self.assertIn('tools/dev/features.json', read_log(receipt['steps'][0]['log']))
 
 
 if __name__ == '__main__':

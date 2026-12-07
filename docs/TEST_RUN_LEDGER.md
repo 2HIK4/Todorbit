@@ -106,6 +106,85 @@
   No non-TDAT tests were performed at this checkpoint. Outstanding mandatory
   checks stay release blockers, including when the account usage threshold
   requires deferral. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
+## Hosted governance reconciliation (2026-12-07)
+
+[Experimental PR #46](https://github.com/2HIK4/Todorbit/pull/46) initially
+failed workspace path hygiene in [Lightweight CI](https://github.com/2HIK4/Todorbit/actions/runs/47849773319).
+The shared OpenCode settings and validators carried a host-only external
+worktree path. Removed those allowances from project config so other
+external checkouts use the existing approval rules. Extended the existing
+path-hygiene scan to the root loader. Local path-hygiene/OpenCode tests
+passed (16 cases), and live discovery passed for four project skills,
+99 project rules and 46 cases. Hosted checks run again on the corrected SHA.
+
+## Mandatory worktree lifecycle (2026-12-07)
+
+Scope is repository policy and TDAT Governance on
+`maintenance/opencode-governance-and-cleanup`, based on fetched Experimental
+`051b49058a`. The [Progress checkpoint](PROGRESS.md#mandatory-worktree-lifecycle-2026-12-07)
+records the preserved dirty work and disposition.
+
+| Check | Result |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs, Governance tests and whitespace check. |
+| `verify.ps1 -Mode Governance` | **PASS**, zero docs/catalog errors, 34 tests and whitespace check. Receipt `.buildlog/verify/20261207-175429-4352/result.json` in the maintenance checkout. |
+| `python -m unittest tools.test_dev_governance.WorktreeReportTests` | **PASS**, four focused cases. Covers all three dispositions and rejects incomplete, example-only or invalid reports. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**, four project skills and 47 live permission cases. The native Gemini and Claude imports are covered by Governance. |
+| Inventory and prune dry-run | **PASS**, original 19 files match saved hashes. Smart Import 2 and TVPT still match their recorded Git path status at the same heads. No staged changes in the three checkouts. No stale registrations found. |
+| Application or release verification | **NOT RUN**, no application or release code changed. |
+
+## Phase 2 repository cleanup (2026-12-07)
+
+Windows 11, Git linked worktrees, PowerShell 7 and Python 3.14. Source for
+Governance `1478d67` on `maintenance/opencode-governance-and-cleanup`,
+based on Experimental `051b49058a`. Repository and documentation only.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs validator, governance unit tests and `git diff --check HEAD`. |
+| Interrupted working tree, `verify.ps1 -Mode Governance` | **FAIL**, seven valid Python test registrations rejected. Receipt `.buildlog/verify/20261207-173137-2304/result.json`. The first fixture correction exposed another setup mismatch in `20261207-173538-8454/result.json`. Both are superseded by the following result. |
+| `verify.ps1 -Mode Governance` after restoring Experimental checks | **PASS**, 0 route/catalog errors, 30 tests, and Git diff check passed. Receipt `.buildlog/verify/20261207-174422-4635/result.json` in the maintenance checkout. |
+| `python tools/dev/check-docs.py` for the maintenance, storage, progress and audit documents | **PASS**, 0 errors. |
+| `python tools/dev/check-opencode.py --require-cli` with OpenCode 2.4.5 | **PASS**, four repository skills, build/plan, 102 project rules, the read-only reviewer, and 47 permission cases. |
+| `git fetch --no-tags origin`, `git ls-remote`, ancestry, stable patch IDs and both `git merge-tree --write-tree` simulations | **PASS**, upstream refs matched, all 74 reported removed branches and 16 standalone clone heads accounted for, 18 retained branches inventoried. |
+| Recovery, worktree and archive receipts | **PASS**, source snapshots verified against 19 files in each original checkout, six accessible recovery branches, 15 formerly unreferenced commits anchored, 18 manifest entries, 10 ZIP/APK CRCs and 307 readable archived evidence files. See [cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md). |
+| App builds, native device tests, release runs and interactive client acceptance | **NOT RUN**, repository-only task. [Deferred verification](DEFERRED_VERIFICATION.md). |
+
+## Local OpenCode optimization (2026-12-06)
+
+OpenCode Desktop and CLI 2.4.5 on branch `codex/todorbit-engineering-protocol`
+at `9517ce6` with existing uncommitted integration work. The project change
+is limited to Governance and its documentation. Local model and environment
+experiments have separate receipts under `D:\LocalLLM\Optimization\results`.
+
+| Check | Result |
+| --- | --- |
+| `./tools/dev/verify.ps1 -Mode Governance` | **PASS**. Static route validation, 29 tests and `git diff --check HEAD` exited 0. Receipt `.buildlog/verify/20261206-160526-1017/result.json`. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**. Three canonical skills, 102 project rules and 47 effective permission cases. |
+| `permission_probe.py` | **PASS**. Six disposable OpenCode runtime cases for source read, scratch write, two protected credential reads, reviewer write and unauthorized tag. No production credential was accessed. |
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode on branch `codex/todorbit-engineering-protocol` at
+`9517ce6`. Three pre-existing untracked storage and architecture-audit documents
+were preserved. Host: Windows 11 10.0.26200, OpenCode 2.4.5, Flutter 3.47.7,
+Dart 3.13.5, Python 3.14.5, Windows PowerShell 5.1.26100. The changed
+boundaries are developer instructions, OpenCode configuration and governance
+tooling; no application source, build output, profile or device was touched.
+
+| Invocation and purpose | Result and necessity |
+| --- | --- |
+| `python tools/dev/check-docs.py` | **Passed**, 0 developer instruction, link, map, protocol-contract and catalog errors. |
+| `python -m unittest tools.test_dev_governance -v` during implementation | **27 passed**. Added loader, protocol-contract, required-rule, last-match, bare-shell, legacy-field and duplicate-skill fixtures. |
+| `python tools/dev/check-opencode.py --require-cli` | **Passed.** The active project document loaded `docs/TODORBIT_ENGINEERING_PROTOCOL.md`; all 94 project permission rules reached the built-in `build` agent; `plan` and the read-only `reviewer` subagent were registered; the three canonical skills resolved from `.agents/skills` with loadable bodies; 43 permission cases passed. |
+| `./tools/dev/verify.ps1 -Mode Governance` | **Passed.** All 3 steps exited 0: validator, 27 governance tests and `git diff --check HEAD`. Receipt at `.buildlog/verify/20261205-191555-1943/result.json`. |
+| `opencode debug config`, `opencode debug agents`, `opencode api skill.list` | **Passed.** Used as the live source for the dedicated check and to confirm global plus project configuration merge order. |
+| Harmless permission fixtures | **Passed runtime boundary.** Writes to `.buildlog/oc-permission-fixture.env` and `.buildlog/oc-permission-fixture/key.properties` were rejected with `permission.rejected`, `shutdown /?` was rejected as a denied shell command, and a `.env.example` fixture was created, read and deleted. No fixture remained; the interactive ask prompt was not exercised. |
+
+Codex CLI was not installed; Gemini CLI 0.45.0 was version-checked but no
+session was started. Desktop skill-selector interaction and native Codex/Gemini
+context loading are tracked in [Deferred verification](DEFERRED_VERIFICATION.md).
+No push, publication or release was performed.
 
 ## Beta 32 hosted timer regression and repair (2026-12-05)
 

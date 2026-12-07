@@ -64,4 +64,5 @@ scoped writer never migrates schemas. Android native surfaces never write SQLite
 - Small visual changes use the nearest shared control in `lib/features/shared/`;
   test the changed layout at compact width and larger text before broadening.
 
-Read [Codex workflow](CODEX_WORKFLOW.md) for commands and interruption recovery.
+Read the [developer workflow](CODEX_WORKFLOW.md) for commands, agent clients and
+interruption recovery.

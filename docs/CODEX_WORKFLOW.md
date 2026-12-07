@@ -106,6 +106,18 @@ assertions, dependencies/configuration and environment before reusing evidence.
 For Smart Import, use the [TDAT verification handover](SMART_IMPORT_VERIFICATION.md)
 to select host suites, capture preview evidence and stage isolated native inputs.
 
+## Agent clients
+
+Codex and Gemini keep their existing discovery paths to the root entry.
+OpenCode loads the same `AGENTS.md` and protocol, discovers the canonical
+skills in `.agents/skills`, and adds its approval boundaries through the project
+`opencode.json`. It does not require or modify Codex/Gemini authentication or
+global configuration. `python tools/dev/check-opencode.py --require-cli` verifies
+the running client's loader, skill resolution and build/plan/reviewer agents;
+Governance validates the same loader statically. See
+[OpenCode integration](OPENCODE_INTEGRATION.md) for the loader, permission
+boundaries and maintenance rules.
+
 ## Review and verification tracking
 
 The implementer records scope, tests and source evidence in the
@@ -229,7 +241,10 @@ is `$ultimate-ui-ux`. In a fresh session rooted in this repository, check the
 skill selector (`$` or `/skills` in CLI/IDE) and ask Codex to read the skill for a
 read-only review of an existing component. Confirm it loads this repository's
 path. Codex detects skill changes automatically; restart Codex if the skill does
-not appear. See [official skill discovery guidance](https://learn.chatgpt.com/docs/build-skills).
+not appear. OpenCode discovers the same `ultimate-ui-ux` skill from
+`.agents/skills`; request it by name or let the skill tool load it. See
+[official skill discovery guidance](https://learn.chatgpt.com/docs/build-skills)
+and [OpenCode integration](OPENCODE_INTEGRATION.md).
 
 ## Focused verification examples
 

@@ -43,6 +43,61 @@ Development is isolated on `codex/smart-import-2` from published 1.0.19 at
 for prior work, confirmed baseline, remaining requirements and the next step.
 The owner clarified TDAT-first verification, permitted a documented fallback for
 mandatory release blockers and retained manual acceptance and the usage reserve.
+## Mandatory worktree lifecycle (2026-12-07)
+
+The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+now requires worktree selection at startup, verified preservation and safe
+cleanup at closure, and a final disposition report. Agent instructions, the
+workflow-efficiency reference and storage guidance point to that policy.
+TDAT Governance accepts a saved Markdown closure report for validation.
+
+Reused the maintenance checkout on top of verified Experimental `051b49058a`.
+The primary engineering checkout at `9517ce6` still has 19 pending paths and
+matches the raw file hashes for recovery snapshot `ccf71c8`. Smart Import 2
+at `56132bf` still has the unstaged checklist fixture. TVPT at `5b21956`
+still has eight unstaged files and the untracked channel-covers script.
+All three indexes are clear. The maintenance checkout is retained for
+pending hosted governance verification and integration of the local commits.
+
+## Repository cleanup and Experimental checkout (2026-12-07)
+
+Gemini retired four historical environments and 74 local branch names.
+Codex verified those removals, the retained packages and recovery tips, and
+cleared 736,785 bytes of stranded compiler output plus four orphan plug-in
+junctions. Phase 2 reclaimed about 17.949 GB (16.716 GiB) net logical
+storage, about 47.892 GB (44.603 GiB) across both phases.
+
+Use `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` on
+`codex/experimental-baseline` at `051b49058a` for new development. A live
+OpenCode child and Dart tools were using `D:/AI_Projects/life_manager`,
+which remains on `codex/todorbit-engineering-protocol` at `9517ce6` with
+19 original pending paths. The two working snapshots are recoverable as
+`ccf71c8` and `179418b`. Reconciled OpenCode governance is `1478d67` on
+`maintenance/opencode-governance-and-cleanup`. See the
+[cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md) for worktree paths, feature
+resume points, recovery refs and package evidence.
+
+## Local OpenCode optimization (2026-12-06)
+
+Local inference tooling and receipts are under `D:\LocalLLM\Optimization`.
+The source at this checkpoint was `9517ce6` with the OpenCode integration
+uncommitted. Governance passed
+29 tests and the Git diff check in `.buildlog/verify/20261206-160526-1017/result.json`,
+and the live OpenCode check passed 47 effective permission cases and six disposable
+runtime cases.
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode as a supported Todorbit coding agent without changing
+application behavior. Added a root `opencode.json` loader for the Permanent
+Engineering Protocol and approval boundaries, a global
+`~/.config/opencode/AGENTS.md` working-preference loader, and a shared guide at
+[OpenCode integration](OPENCODE_INTEGRATION.md). OpenCode discovers the
+canonical `.agents/skills` directly; no OpenCode-specific skill copies or
+commands were added. Extended `tools/dev/check-docs.py`, its governance
+self-tests and `tools/dev/check-opencode.py` for static and live discovery
+checks, including a read-only `reviewer` subagent with independent deny rules.
+The protocol now owns a concise agent task contract and status vocabulary.
 
 ## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
 
