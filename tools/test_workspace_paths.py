@@ -20,6 +20,7 @@ ACTIVE_FILES = [
     "CONTRIBUTING.md",
     "SECURITY.md",
     ".vscode/settings.json",
+    "opencode.json",
     "docs/ARCHITECTURE.md",
     "docs/ARCHITECTURE_MAP.md",
     "docs/DEVELOPER_AUTOMATION_TOOLKIT.md",

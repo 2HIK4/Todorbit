@@ -62,7 +62,6 @@ OPENCODE_REQUIRED_RULES = (
     ('external_directory', '*', 'ask'),
     ('external_directory', '~/AppData/Local/Temp/*', 'allow'),
     ('external_directory', '~/.codex/worktrees/*', 'allow'),
-    ('external_directory', 'D:/AI_Projects/life_manager_worktrees/*', 'allow'),
     ('read', '*.env', 'ask'),
     ('read', '*.env.*', 'ask'),
     ('read', '*.env.example', 'allow'),
@@ -268,8 +267,6 @@ def validate_opencode(root):
              ('external_directory', '~/AppData/Local/Temp/*', 'allow')),
             (('external_directory', '*', 'ask'),
              ('external_directory', '~/.codex/worktrees/*', 'allow')),
-            (('external_directory', '*', 'ask'),
-             ('external_directory', 'D:/AI_Projects/life_manager_worktrees/*', 'allow')),
         ):
             if positions[specific] < positions[broad]:
                 errors.append(f'{filename}: {specific[1]} must follow {broad[1]} so the last match wins')

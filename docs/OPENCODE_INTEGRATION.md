@@ -93,8 +93,8 @@ deprecated V1 `permission`, `bash` and `task` fields. Rules are ordered so a
 later specific rule wins:
 
 - **External directories:** ask by default. Temporary files and the known
-  `~/.codex/worktrees` and `D:/AI_Projects/life_manager_worktrees` trees are
-  readable; edits in either worktree require approval. Do not modify another
+  `~/.codex/worktrees` tree is readable. Other external worktree locations
+  use the default approval policy, and edits require approval. Do not modify another
   active worktree without an explicit task.
 - **Production data:** reads under `%APPDATA%\TodoPilot`,
   `%APPDATA%\Life Manager` and their `%LOCALAPPDATA%` counterparts require
@@ -151,7 +151,7 @@ opencode api skill.list --param 'location[directory]=D:\AI_Projects\life_manager
 ## Permission verification
 
 The live check evaluates ordered rules from the effective `build`, `plan` and
-`reviewer` agents for 47 representative permission cases. These cover normal repository reads and
+`reviewer` agents for 46 representative permission cases. These cover normal repository reads and
 edits, `.env`, signing-material and agent-credential reads, production-profile
 reads and edits, external-directory, temporary-path and worktree access, `git
 status`, bare and normal pushes, force pushes, release creation, recursive

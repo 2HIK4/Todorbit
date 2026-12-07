@@ -1,5 +1,16 @@
 # Persistent test run ledger
 
+## Hosted governance reconciliation (2026-12-07)
+
+[Experimental PR #46](https://github.com/2HIK4/Todorbit/pull/46) initially
+failed workspace path hygiene in [Lightweight CI](https://github.com/2HIK4/Todorbit/actions/runs/47849773319).
+The shared OpenCode settings and validators carried a host-only external
+worktree path. Removed those allowances from project config so other
+external checkouts use the existing approval rules. Extended the existing
+path-hygiene scan to the root loader. Local path-hygiene/OpenCode tests
+passed (16 cases), and live discovery passed for four project skills,
+99 project rules and 46 cases. Hosted checks run again on the corrected SHA.
+
 ## Mandatory worktree lifecycle (2026-12-07)
 
 Scope is repository policy and TDAT Governance on

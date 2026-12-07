@@ -42,7 +42,6 @@ AGENT_CASES = {
         ('external_directory', '~/Documents/*', 'ask'),
         ('external_directory', '~/AppData/Local/Temp/*', 'allow'),
         ('external_directory', '~/.codex/worktrees/*', 'allow'),
-        ('external_directory', 'D:/AI_Projects/life_manager_worktrees/*', 'allow'),
         ('shell', 'git push', 'ask'),
     ),
     'plan': (
