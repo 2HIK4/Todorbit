@@ -1,5 +1,21 @@
 # Persistent test run ledger
 
+## Mandatory worktree lifecycle (2026-12-07)
+
+Scope is repository policy and TDAT Governance on
+`maintenance/opencode-governance-and-cleanup`, based on fetched Experimental
+`051b49058a`. The [Progress checkpoint](PROGRESS.md#mandatory-worktree-lifecycle-2026-12-07)
+records the preserved dirty work and disposition.
+
+| Check | Result |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs, Governance tests and whitespace check. |
+| `verify.ps1 -Mode Governance` | **PASS**, zero docs/catalog errors, 34 tests and whitespace check. Receipt `.buildlog/verify/20261207-175429-4352/result.json` in the maintenance checkout. |
+| `python -m unittest tools.test_dev_governance.WorktreeReportTests` | **PASS**, four focused cases. Covers all three dispositions and rejects incomplete, example-only or invalid reports. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**, four project skills and 47 live permission cases. The native Gemini and Claude imports are covered by Governance. |
+| Inventory and prune dry-run | **PASS**, original 19 files match saved hashes. Smart Import 2 and TVPT still match their recorded Git path status at the same heads. No staged changes in the three checkouts. No stale registrations found. |
+| Application or release verification | **NOT RUN**, no application or release code changed. |
+
 ## Phase 2 repository cleanup (2026-12-07)
 
 Windows 11, Git linked worktrees, PowerShell 7 and Python 3.14. Source for

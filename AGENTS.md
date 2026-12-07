@@ -8,6 +8,9 @@ Codex, Gemini and OpenCode share this entry point. OpenCode discovers
 `.agents/skills` and loads the protocol through `opencode.json`; see
 [OpenCode integration](docs/OPENCODE_INTEGRATION.md).
 
+Apply the [mandatory worktree lifecycle](docs/TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+at task startup and closure, including the final worktree report.
+
 ## Scope and safety
 
 - Todorbit is a local-first Flutter productivity app targeting Windows 10/11 and Android. Windows 11 remains the primary desktop test platform. Preserve the Windows release while developing Android; see [Android acceptance and parity](docs/ANDROID.md). Keep the iOS scaffold outside this task.

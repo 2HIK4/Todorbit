@@ -49,6 +49,7 @@ class RepositoryFixture(unittest.TestCase):
         self.write(CHECK.PROTOCOL, '# Fixture protocol\n\n'
                                    '## Agent task contract\n\n'
                                    'Report **PASS**, **FAIL**, **BLOCKED** or **NOT RUN**.\n\n'
+                                   f'{CHECK.LIFECYCLE_HEADING}\n\n'
                                    '## Definition of Done\n')
         self.write('AGENTS.md', '\n'.join(f'[Route]({route})'
                                          for route in sorted(CHECK.ROOT_ROUTES)))
@@ -111,6 +112,7 @@ class RoutingTests(RepositoryFixture):
                                    '[External](https://example.com/path)\n\n'
                                    '## Agent task contract\n\n'
                                    '**PASS** **FAIL** **BLOCKED** **NOT RUN**\n\n'
+                                   f'{CHECK.LIFECYCLE_HEADING}\n\n'
                                    '## Definition of Done\n')
         self.assertEqual(self.validate(), [])
 
@@ -209,6 +211,7 @@ class OpenCodeTests(RepositoryFixture):
         self.write(CHECK.PROTOCOL, '# Fixture protocol\n\n## Definition of Done\n')
         errors = self.validate()
         self.assertIn(f'{CHECK.PROTOCOL}: missing ## Agent task contract', errors)
+        self.assertIn(f'{CHECK.PROTOCOL}: missing {CHECK.LIFECYCLE_HEADING}', errors)
         for term in ('PASS', 'FAIL', 'BLOCKED', 'NOT RUN'):
             self.assertIn(f'{CHECK.PROTOCOL}: missing task status {term}', errors)
 
@@ -342,6 +345,46 @@ class OpenCodeTests(RepositoryFixture):
         self.assertTrue(any('duplicate skill' in error for error in errors))
         self.assertTrue(any('conflicting .opencode/opencode.json' in error for error in errors))
         self.assertTrue(any('conflicting opencode.jsonc' in error for error in errors))
+
+
+class WorktreeReportTests(unittest.TestCase):
+    REPORT = """## Worktree closure
+
+- Final branch: codex/fixture
+- Final commit: 0123abc
+- Remaining uncommitted changes: none
+- Unpushed commits: one relative to origin/main
+- Worktree disposition: RETAINED
+- Reason: pending native verification
+- Storage recovered: N/A
+"""
+
+    def test_accepts_multiple_checkout_reports(self):
+        removed = self.REPORT.replace('RETAINED', 'REMOVED').replace(
+            'pending native verification', 'none')
+        self.assertEqual(CHECK.validate_worktree_report(self.REPORT + removed), [])
+        self.assertEqual(CHECK.validate_worktree_report(
+            self.REPORT.replace('RETAINED', 'BLOCKED')), [])
+
+    def test_rejects_missing_block_or_incomplete_checkout(self):
+        self.assertIn('missing ## Worktree closure', CHECK.validate_worktree_report('Summary'))
+        example = f'~~~markdown\n{self.REPORT}~~~\n'
+        self.assertIn('missing ## Worktree closure', CHECK.validate_worktree_report(example))
+        missing = self.REPORT.replace('- Unpushed commits: one relative to origin/main\n', '')
+        self.assertIn('Worktree closure 2: missing Unpushed commits',
+                      CHECK.validate_worktree_report(self.REPORT + missing))
+
+    def test_rejects_invalid_disposition_sha_or_reason(self):
+        invalid = self.REPORT.replace('0123abc', 'latest').replace('RETAINED', 'ACTIVE')
+        self.assertEqual(len(CHECK.validate_worktree_report(invalid)), 2)
+        no_reason = self.REPORT.replace('pending native verification', 'none')
+        self.assertIn('Worktree closure 1: RETAINED requires a reason',
+                      CHECK.validate_worktree_report(no_reason))
+
+    def test_rejects_duplicate_field(self):
+        report = self.REPORT + '- Worktree disposition: REMOVED\n'
+        self.assertIn('Worktree closure 1: duplicate Worktree disposition',
+                      CHECK.validate_worktree_report(report))
 
 
 class OpenCodeRuleTests(unittest.TestCase):

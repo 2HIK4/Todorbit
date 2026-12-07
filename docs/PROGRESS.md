@@ -1,5 +1,21 @@
 # Progress
 
+## Mandatory worktree lifecycle (2026-12-07)
+
+The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+now requires worktree selection at startup, verified preservation and safe
+cleanup at closure, and a final disposition report. Agent instructions, the
+workflow-efficiency reference and storage guidance point to that policy.
+TDAT Governance accepts a saved Markdown closure report for validation.
+
+Reused the maintenance checkout on top of verified Experimental `051b49058a`.
+The primary engineering checkout at `9517ce6` still has 19 pending paths and
+matches the raw file hashes for recovery snapshot `ccf71c8`. Smart Import 2
+at `56132bf` still has the unstaged checklist fixture. TVPT at `5b21956`
+still has eight unstaged files and the untracked channel-covers script.
+All three indexes are clear. The maintenance checkout is retained for
+pending hosted governance verification and integration of the local commits.
+
 ## Repository cleanup and Experimental checkout (2026-12-07)
 
 Gemini retired four historical environments and 74 local branch names.

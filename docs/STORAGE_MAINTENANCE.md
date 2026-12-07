@@ -5,6 +5,10 @@ Generated directories are not all disposable. `.buildlog/`, `build/` and
 temporary source changes and diagnostic evidence. Git ignore rules establish
 tracking policy, not permission to delete their contents.
 
+Use this procedure for the storage steps in the
+[mandatory worktree lifecycle](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle).
+The protocol owns checkout disposition and final report requirements.
+
 ## Retention policy
 
 - Retain concise command/source/artifact receipts, checksums, failure diagnostics,
@@ -48,7 +52,8 @@ tracking policy, not permission to delete their contents.
    and provenance even if ignored. Preserve unknown items; document what would
    establish their ownership or reproducibility later. Save the deletion plan
    and baseline identities before deleting.
-4. Resolve each target beneath this repository. Check its ancestors and contents
+4. Resolve each target beneath its authorized repository or linked checkout root.
+   Check its ancestors and contents
    for reparse points. Use literal Windows paths and bounded batches. Never use
    `git clean -fdx`, whole-folder `.buildlog` removal, permission changes or a
    data reset as cleanup. Leave locked or changed files for investigation.

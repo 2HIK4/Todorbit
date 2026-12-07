@@ -1,4 +1,5 @@
 """Validate repository instruction routes, developer links and the feature catalog."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -11,6 +12,10 @@ from check_public_catalogue import validate_catalogue
 
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = 'docs/TODORBIT_ENGINEERING_PROTOCOL.md'
+LIFECYCLE_HEADING = '## Worktree lifecycle'
+CLOSURE_FIELDS = ('Final branch', 'Final commit', 'Remaining uncommitted changes',
+                  'Unpushed commits', 'Worktree disposition', 'Reason',
+                  'Storage recovered')
 SKILLS = '.agents/skills'
 SKILL_NAMES = ('todorbit-engineering-quality', 'todorbit-regression', 'ultimate-ui-ux', 'todorbit-app-automation')
 OPENCODE_GUIDE = 'docs/OPENCODE_INTEGRATION.md'
@@ -198,6 +203,8 @@ def validate_protocol(root):
     errors = []
     if '## Agent task contract' not in content.splitlines():
         errors.append(f'{PROTOCOL}: missing ## Agent task contract')
+    if LIFECYCLE_HEADING not in content.splitlines():
+        errors.append(f'{PROTOCOL}: missing {LIFECYCLE_HEADING}')
     if '## Definition of Done' not in content.splitlines():
         errors.append(f'{PROTOCOL}: missing ## Definition of Done')
     errors.extend(f'{PROTOCOL}: missing task status {term}'
@@ -403,8 +410,54 @@ def validate(files=None, *, root=ROOT):
     return errors
 
 
+def validate_worktree_report(content):
+    """Check the required closure fields in each checkout's report block."""
+    visible = NON_LINK_TEXT.sub(
+        lambda match: match[0] if match['ticks'] else '\n' * (match[0].count('\n') + 1),
+        content,
+    )
+    sections = re.split(r'(?m)(?=^#{1,6} )', visible)
+    blocks = [section for section in sections
+              if section.splitlines()[:1] == ['## Worktree closure']]
+    if not blocks:
+        return ['missing ## Worktree closure']
+
+    errors = []
+    for index, block in enumerate(blocks, 1):
+        prefix = f'Worktree closure {index}'
+        fields = {}
+        for name, value in re.findall(r'(?m)^- ([^:\n]+):([^\n]*)$', block):
+            if name in fields:
+                errors.append(f'{prefix}: duplicate {name}')
+            fields[name] = value.strip().strip('`').strip()
+        errors.extend(f'{prefix}: missing {name}' for name in CLOSURE_FIELDS
+                      if not fields.get(name))
+        commit = fields.get('Final commit')
+        if commit and not re.fullmatch(r'[0-9a-fA-F]{7,64}', commit):
+            errors.append(f'{prefix}: Final commit must be a Git SHA')
+        disposition = fields.get('Worktree disposition')
+        if disposition and disposition not in ('REMOVED', 'RETAINED', 'BLOCKED'):
+            errors.append(f'{prefix}: expected REMOVED, RETAINED or BLOCKED')
+        reason = fields.get('Reason', '').casefold()
+        if disposition in ('RETAINED', 'BLOCKED') and reason in ('none', 'n/a', 'not applicable', '-'):
+            errors.append(f'{prefix}: {disposition} requires a reason')
+    return errors
+
+
 if __name__ == '__main__':
-    problems = validate(sys.argv[1:] or None)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('files', nargs='*')
+    parser.add_argument('--worktree-report', type=Path, metavar='FILE')
+    args = parser.parse_args()
+    problems = validate(args.files or None)
+    if args.worktree_report:
+        try:
+            report = args.worktree_report.read_text(encoding='utf-8-sig')
+        except (OSError, UnicodeError) as error:
+            problems.append(f'{args.worktree_report}: {error}')
+        else:
+            problems.extend(f'{args.worktree_report}: {error}'
+                            for error in validate_worktree_report(report))
     for problem in problems:
         print(problem)
     print(f'Developer instructions, links, map and feature catalog: {len(problems)} errors')

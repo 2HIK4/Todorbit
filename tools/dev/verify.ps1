@@ -13,7 +13,8 @@ param(
   [switch]$Resume,
   [int]$TimeoutSeconds = 180,
   [int]$InactivityTimeoutSeconds = 120,
-  [int]$MaxRetries = 1
+  [int]$MaxRetries = 1,
+  [string]$WorktreeReport
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -41,8 +42,15 @@ if ($Mode -eq 'Quick' -and (!$ChangedPaths.Count -or !$Tests.Count)) {
 if ($Mode -eq 'Governance' -and ($Feature -or $ChangedPaths.Count -or $Tests.Count -or $Platform -ne 'None' -or $Resume)) {
   throw 'Governance runs a fresh repository check. Select app or platform checks separately.'
 }
+if ($WorktreeReport -and $Mode -ne 'Governance') {
+  throw 'WorktreeReport requires Governance mode.'
+}
 if ($Mode -in @('Full','Governance')) {
-  Add-Step 'python' @('tools/dev/check-docs.py')
+  $docArguments = @('tools/dev/check-docs.py')
+  if ($WorktreeReport) {
+    $docArguments += @('--worktree-report', $WorktreeReport)
+  }
+  Add-Step 'python' $docArguments
   Add-Step 'python' @('-m','unittest','tools.test_dev_governance')
 }
 if ($Mode -ne 'Governance') {

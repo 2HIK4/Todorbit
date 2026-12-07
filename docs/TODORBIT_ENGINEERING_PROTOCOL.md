@@ -46,8 +46,7 @@ Then:
 
 1. Base material decisions on source, configuration or runtime evidence. Mark
    assumptions and unknowns instead of filling gaps with guesses.
-2. Inspect Git and worktrees before editing. Preserve unrelated changes and never
-   use reset, clean, restore or overwrite as a recovery shortcut.
+2. Follow the [worktree lifecycle](#worktree-lifecycle) at startup and closure.
 3. Run the smallest risk-based verification, then widen only for shared,
    data-safety, integration or release boundaries. Reuse valid receipts instead
    of repeating unchanged checks.
@@ -170,6 +169,71 @@ the [verification backlog](DEFERRED_VERIFICATION.md) when relevant. Record the
 exact blocker, branch, commit and dirty state, PR or run links where applicable,
 verification state, precise owner action and the command or action to resume.
 
+## Worktree lifecycle
+
+This policy applies to every development task, including documentation and
+tooling, on every supported agent.
+
+### Startup
+
+Run `git status --short --branch` and `git worktree list --porcelain` before
+editing. Check the relevant branches, pending changes, task checkpoints and
+active ownership. Reuse an appropriate checkout and any existing implementation.
+Create an isolated worktree only when the task needs a different baseline,
+concurrency isolation or another documented separation. Preserve unrelated index
+and working changes while choosing the checkout.
+
+### Closure
+
+1. Inspect the staged diff, unstaged diff, untracked paths and relevant ignored
+   artifacts in the task checkout. Commit the completed, verified task changes
+   according to the integration policy. Leave unrelated or unverified changes
+   intact. Record the final branch and commit, remaining dirty paths and commits
+   absent from the configured upstream or other relevant fetched remote refs.
+2. Before removal, verify that every unique commit is integrated or reachable
+   through a durable ref, and that any pending source and unrecoverable evidence
+   have a verified recovery location. Preserve important receipts and release
+   artifacts outside the checkout and verify they are readable and match their
+   recorded identities. Never discard uncommitted work, unique commits,
+   offline dependency caches, credentials, user data or unrecoverable evidence.
+3. Retain a task worktree only for unfinished work, pending verification, an
+   active process or necessary release evidence. Record the reason and what
+   must happen before removal. Treat a required primary repository directory
+   or an unresolved safety or authorization check as a removal blocker when
+   it prevents closure. Never interrupt another process to release a path.
+4. Remove an eligible linked checkout using `git worktree remove` from an
+   unaffected directory, without force. Inspect `git worktree prune --dry-run
+   --verbose --expire now` and prune only after confirming all candidates are
+   stale. Follow [storage maintenance](STORAGE_MAINTENANCE.md) to remove scoped,
+   verified reproducible build caches that are no longer required. Keep an
+   uncertain, locked or potentially recoverable path for investigation.
+5. Verify the resulting registrations, refs and recovery locations, remaining
+   staged, unstaged and untracked changes, and protected artifacts. Review the
+   committed diff and run `git diff --check`. Take measurements for storage
+   recovery when relevant.
+
+### Final worktree report
+
+Include one `## Worktree closure` block for the task checkout. Add the same
+information for other checkouts affected by the task. Use these field names:
+
+~~~markdown
+## Worktree closure
+
+- Final branch: <branch, or detached>
+- Final commit: <commit SHA>
+- Remaining uncommitted changes: <paths and state, or none>
+- Unpushed commits: <commit IDs or count and comparison ref, or none>
+- Worktree disposition: <REMOVED, RETAINED or BLOCKED>
+- Reason: <retention need or blocker and next action, or none if removed>
+- Storage recovered: <measured amount and basis, or N/A>
+~~~
+
+Use `REMOVED` after confirming checkout removal, `RETAINED` for a documented
+ongoing need, or `BLOCKED` when a prerequisite prevents a disposition or safe
+removal. For a saved Markdown report, validate its closure block using the
+[Governance report check](TESTING.md#governance-checks).
+
 ## Definition of Done
 
 - The requested outcome works through its normal entry points. Existing behavior,
@@ -180,6 +244,9 @@ verification state, precise owner action and the command or action to resume.
   called complete.
 - Affected documentation is synchronized. Reusable lessons and worthwhile
   automation improvements are integrated with their existing owners.
+- The [worktree lifecycle](#worktree-lifecycle) is closed out, with verified
+  preservation, cleanup or a documented retention/blocker and the final
+  worktree report.
 - Evidence, review ownership, repository state, remaining limitations and any
   deferred or blocked work are recorded. Release readiness requires its own gates.
 

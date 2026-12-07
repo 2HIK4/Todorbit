@@ -160,6 +160,13 @@ schema, backup, data-preservation or release-integrity gates to save resources.
 
 ## Governance checks
 
+To check a saved Markdown task report, run
+`./tools/dev/verify.ps1 -Mode Governance -WorktreeReport <path>`.
+The existing docs step checks the closure block for each reported checkout,
+including required fields, commit format and disposition. Verify commit
+reachability, preservation and checkout status during task closure.
+See the [canonical worktree policy](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle).
+
 Run these commands from the repository root with Git, Python and PowerShell.
 
 ```powershell
