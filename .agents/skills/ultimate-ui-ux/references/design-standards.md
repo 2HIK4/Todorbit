@@ -125,3 +125,18 @@ responsive controls, or keyboard operability.
   depends on evolving APIs. Automated semantics/contrast checks, visual inspection
   and real assistive technology establish different evidence. No full compliance
   claim without sufficient coverage.
+
+## 5. UX acceptance & interaction quality standards
+
+Apply these mandatory checks before declaring any user-facing feature ready for owner acceptance:
+
+1. **Interaction feedback and responsiveness**: Every user-initiated action (including OS drag-and-drop and async file/network operations) must have immediate visible recognition, acceptance/rejection feedback, a processing indicator for noticeable work, and automatic completion/opening without requiring an unrelated click, focus change, or screen switch. On desktop, unfocused (`AppLifecycleState.inactive`) windows must still process dropped files immediately.
+2. **Predictable layout stability**: Switching tabs, selection states, filters, documents, or content must never shift, wrap, or resize unrelated controls. Reserve space for selected-state indicators (e.g., disable dynamic checkmarks on selector chips or keep fixed button labels) and constrain dynamic content consistently across window sizes and text scales.
+3. **Semantic visual differentiation**: Distinct entities and states (existing vs proposed, selected vs unselected, valid vs invalid, warning vs blocking error, active vs completed, imported vs skipped) must be distinguishable at a glance via surface, border, icon, badge, and accessible non-color indicators—not by repetitive title prefixes that truncate meaningful names.
+4. **Confirmation discipline**: Do not show a confirmation dialog simply because an action closes a form or navigates back. Editors must implement dirty-state detection: close immediately when clean/unchanged, and prompt only when unsaved user edits or destructive/irreversible actions are at risk.
+5. **Actionable errors and warnings**: Separate blocking errors, decision-optional warnings, and informational notices. Every actionable issue must state the affected item, cause, consequence, and direct inline resolution controls rather than hiding fixes behind menus.
+6. **Context-preserving navigation**: Never silently filter down to a single item or hide surrounding context without explaining why, showing the active issue/action, and providing an obvious return path (e.g., "Back to issues" / "Show all items") while preserving prior filters and scroll position.
+7. **Workflow friction review**: Walk through the primary user journey end-to-end and eliminate redundant clicks, empty full-screen completion pages, and repeated confirmations; prefer returning to the originating screen with an accurate singular/plural summary notice.
+8. **Documentation and code viewer quality**: Instructions, schemas, and examples must use stable left-aligned layouts, monospace code containers with preserved indentation and horizontal/vertical scrolling, and reliable full-document copy actions.
+9. **Functional tests versus UX acceptance**: Automated unit/widget passes do not prove UX acceptance. Pair functional checks with a proportional UX review of discoverability, responsiveness, navigation, visual clarity, error recovery, layout stability, and workflow friction—and verify desktop OS interactions (such as drag-and-drop) natively.
+10. **Cross-platform consistency**: Verify shared interaction semantics across Windows and Android while respecting platform differences (never imposing desktop-only drag-and-drop on Android).

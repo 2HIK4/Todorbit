@@ -1,5 +1,13 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 UX refinement verification (2026-12-07)
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `smart_import_preview_test.dart`) | **PASS**, `.buildlog/verify/20261207-233047-0887/result.json`. Passed `dart format`, `flutter analyze`, `6` v2 tests (including reimport add-new-only), `5` preview/UX tests (clean vs dirty editor close, `CalendarItem.semanticSummary`, global drop overlay, inactive-window drop open, stable guidance selector/copy), and `git diff --check`. |
+| `verify.ps1 -Mode Quick` (`task_resources_widget_test.dart`, `uiux03_resources_widget_test.dart`) | **PASS**, `.buildlog/verify/20261207-233231-4411/result.json`. Passed `3` + `4` resource drop tests. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261207-233242-7298/result.json` (0 doc errors, 34 governance tests, 254 registered tests). |
+
 ## Final repository cleanup and closure (2026-12-07)
 
 Scope is final worktree cleanup and primary checkout reconciliation on

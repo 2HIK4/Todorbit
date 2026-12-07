@@ -416,10 +416,17 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
         : (item.colorValue != null ? Color(item.colorValue!) : scheme.primary);
 
     final isCancelled = item.isCancelled;
-    final cardBg = Color.alphaBlend(
-      Color.lerp(scheme.surface, accent, isCancelled ? 0.08 : 0.17)!,
-      scheme.surface,
-    );
+    final cardBg = item.readOnly
+        ? scheme.surfaceContainerHighest
+        : item.hasDraftIssue
+        ? Color.alphaBlend(
+            Color.lerp(scheme.surface, scheme.error, 0.14)!,
+            scheme.surface,
+          )
+        : Color.alphaBlend(
+            Color.lerp(scheme.surface, accent, isCancelled ? 0.08 : 0.17)!,
+            scheme.surface,
+          );
     final hasAlarm =
         item.event != null &&
         !isCancelled &&
@@ -444,8 +451,14 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
               border: Border.all(
                 color: _keyboardFocusedItemId == item.id
                     ? scheme.primary
+                    : item.hasDraftIssue
+                    ? scheme.error
+                    : item.readOnly
+                    ? scheme.outlineVariant
                     : accent.withValues(alpha: isCancelled ? 0.35 : 0.55),
-                width: _keyboardFocusedItemId == item.id ? 2 : 1,
+                width: _keyboardFocusedItemId == item.id || item.hasDraftIssue
+                    ? 2
+                    : 1,
               ),
             ),
             child: ClipRRect(
@@ -492,7 +505,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                       child: Tooltip(
                         excludeFromSemantics: true,
                         message:
-                            '${item.displayTitle}\n${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}',
+                            '${item.semanticSummary}\n${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}',
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: item.readOnly
@@ -561,7 +574,7 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
                                 },
                           child: Semantics(
                             label:
-                                '${item.kind == CalendarItemKind.event ? 'Event' : 'Work session'}, ${item.displayTitle}, ${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}'
+                                '${item.kind == CalendarItemKind.event ? 'Event' : 'Work session'}, ${item.semanticSummary}, ${_formatTime(item.startsAt!)} – ${_formatTime(item.endsAt!)}'
                                 '${isCancelled ? ', Cancelled' : ''}'
                                 '${hasAlarm ? ', Alarm set' : ''}'
                                 '${placement.hasConflict ? ', Overlaps ${placement.conflictCount} items' : ''}',
@@ -939,11 +952,19 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
               children: [
                 if (showLeadingIcon) ...[
                   Icon(
-                    item.kind == CalendarItemKind.event
+                    item.readOnly
+                        ? Icons.lock_outline
+                        : item.hasDraftIssue
+                        ? Icons.warning_amber_rounded
+                        : item.kind == CalendarItemKind.event
                         ? iconForKey(item.iconName, Icons.event_outlined)
                         : Icons.schedule,
                     size: 12,
-                    color: accent,
+                    color: item.hasDraftIssue
+                        ? scheme.error
+                        : item.readOnly
+                        ? scheme.onSurfaceVariant
+                        : accent,
                   ),
                   const SizedBox(width: 4),
                 ],

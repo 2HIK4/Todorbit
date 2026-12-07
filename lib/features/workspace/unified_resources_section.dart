@@ -8,6 +8,7 @@ import '../../data/shared_inbox_store.dart';
 import '../../domain/shared_inbox_entry.dart';
 import '../../platform/android/android_platform.dart';
 import '../shared_inbox/shared_inbox_picker_dialog.dart';
+import '../../platform/desktop_file_drop.dart';
 import '../../platform/platform_resource_dialog.dart';
 
 import 'dart:io';
@@ -85,11 +86,7 @@ class _UnifiedResourcesSectionState extends State<UnifiedResourcesSection> {
     }
     if (Platform.isWindows) {
       _dropTargets.add(this);
-      _dropChannel.setMethodCallHandler((call) async {
-        if (_dropTargets.isNotEmpty) {
-          await _dropTargets.last._handleDropEvent(call);
-        }
-      });
+      DesktopFileDropCoordinator.instance.addListener(_dispatchToTopTarget);
       _dropChannel
           .invokeMethod<bool>('available')
           .then((available) {
@@ -107,11 +104,20 @@ class _UnifiedResourcesSectionState extends State<UnifiedResourcesSection> {
     }
   }
 
+  static Future<void> _dispatchToTopTarget(MethodCall call) async {
+    if (_dropTargets.isNotEmpty) {
+      await _dropTargets.last._handleDropEvent(call);
+    }
+  }
+
   @override
   void dispose() {
     if (Platform.isWindows) {
       _dropTargets.remove(this);
-      if (_dropTargets.isEmpty) _dropChannel.setMethodCallHandler(null);
+      DesktopFileDropCoordinator.instance.removeListener(
+        _dispatchToTopTarget,
+        this,
+      );
     }
     super.dispose();
   }
@@ -132,14 +138,17 @@ class _UnifiedResourcesSectionState extends State<UnifiedResourcesSection> {
   Future<void> _handleDropEvent(MethodCall call) async {
     if (!mounted) return;
     if (call.method == 'leave') {
+      DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, false);
       if (dropHover) setState(() => dropHover = false);
       return;
     }
     final inside = _insideDropArea(call.arguments);
     if (call.method == 'hover') {
+      DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, inside);
       if (inside != dropHover) setState(() => dropHover = inside);
       return;
     }
+    DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, false);
     if (dropHover) setState(() => dropHover = false);
     if (!const {'drop', 'urlDrop'}.contains(call.method) || !inside || busy) {
       return;

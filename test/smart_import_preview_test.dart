@@ -14,11 +14,16 @@ import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/data/privacy_store.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/smart_import/import_document.dart';
+import 'package:life_manager/domain/smart_import/import_plan.dart';
+import 'package:life_manager/features/calendar/calendar_models.dart';
 import 'package:life_manager/features/shared/app_theme.dart';
 import 'package:life_manager/features/calendar/calendar_week_view.dart';
 import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/features/shared/editor_title_field.dart';
+import 'package:life_manager/features/smart_import/import_row_editor.dart';
+import 'package:life_manager/features/smart_import/smart_import_host.dart';
 import 'package:life_manager/features/smart_import/smart_import_workspace.dart';
+import 'package:life_manager/platform/smart_import_files.dart';
 
 import 'support/uiux_review_capture.dart';
 
@@ -267,4 +272,244 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'clean editor closes without confirmation; dirty editor prompts',
+    (tester) async {
+      final row = ImportRow(ImportKind.session, 'sess-1', const {});
+      final plan = ImportPlan(
+        ImportContent(ImportDocument(title: 'Draft', rows: [row])),
+        [ImportReviewRow(0, row, true, row.fields)],
+        const [],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showImportRowEditor(
+                  context,
+                  plan: plan,
+                  row: row,
+                  heading: 'Schedule work',
+                  anchor: DateTime(2099, 3, 16, 10),
+                  estimate: 30,
+                ),
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 1. Clean close -> no confirmation dialog.
+      await tester.tap(find.text('Open editor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Schedule work'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved edits?'), findsNothing);
+      expect(find.text('Schedule work'), findsNothing);
+
+      // 2. Dirty close -> confirmation dialog appears.
+      await tester.tap(find.text('Open editor'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'edited-source-id');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close editor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved edits?'), findsOneWidget);
+      await tester.tap(find.text('Discard edits'));
+      await tester.pumpAndSettle();
+      expect(find.text('Schedule work'), findsNothing);
+    },
+  );
+
+  test('CalendarItem keeps title clean while preserving semanticSummary', () {
+    final existing = CalendarItem(
+      id: 'e1',
+      title: 'Team Sync',
+      kind: CalendarItemKind.event,
+      origin: CalendarItemOrigin.existing,
+    );
+    final proposed = CalendarItem(
+      id: 'p1',
+      title: 'New Lecture',
+      kind: CalendarItemKind.event,
+      origin: CalendarItemOrigin.proposed,
+      hasDraftIssue: true,
+    );
+    expect(existing.displayTitle, 'Team Sync');
+    expect(existing.semanticSummary, 'Existing (read-only): Team Sync');
+    expect(proposed.displayTitle, 'New Lecture');
+    expect(proposed.semanticSummary, 'Proposed (needs review): New Lecture');
+  });
+
+  testWidgets(
+    'SmartImportHost shows global drop overlay, opens while inactive, and stabilizes guidance dialog',
+    (tester) async {
+      final dir = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('si_host_ux_'),
+      ))!;
+      final db = AppDatabase(NativeDatabase.memory());
+      final app = AppController(
+        LifeRepository(db),
+        backupService: BackupService(File('${dir.path}/life.sqlite')),
+      );
+      final privacy = (await tester.runAsync(
+        () async => PrivacyManager(
+          PrivacyStore(File('${dir.path}/privacy.json')),
+          const PrivacySettings(enabled: false, lockOnLaunch: false),
+        ),
+      ))!;
+      addTearDown(() async {
+        await privacy.shutdown();
+        privacy.dispose();
+        app.dispose();
+        await db.close();
+        try {
+          await dir.delete(recursive: true);
+        } on FileSystemException {
+          // Windows may briefly hold temp directory handles during async teardown.
+        }
+      });
+      final routes = RouteObserver<ModalRoute<dynamic>>();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+      final sampleDoc = ImportDocument(
+        title: 'Dropped Plan',
+        rows: [
+          ImportRow(ImportKind.task, 't1', const {'title': 'Dropped Task'}),
+        ],
+      );
+      final files = _FakeSmartImportFiles(sampleDoc);
+
+      String? copiedText;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [routes],
+          home: SmartImportHost(
+            app: app,
+            privacy: privacy,
+            routes: routes,
+            files: files,
+            child: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => handleSmartImportMenu(
+                    context,
+                    'smart-import:${SmartImportAction.guidance.name}',
+                  ),
+                  child: const Text('Open guidance'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Guidance dialog selector stability and Copy document.
+      await tester.tap(find.text('Open guidance'));
+      await tester.pumpAndSettle();
+      final chipFinder = find.widgetWithText(ChoiceChip, 'v2 Schema');
+      final chipRectBefore = tester.getRect(chipFinder);
+      await tester.tap(chipFinder);
+      await tester.pumpAndSettle();
+      final chipRectAfter = tester.getRect(chipFinder);
+      expect(chipRectAfter, chipRectBefore);
+      await tester.tap(find.text('Copy document'));
+      await tester.pumpAndSettle();
+      expect(copiedText, contains('urn:todorbit:import:v2'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // 2. Global drop overlay on hover and clear on leave.
+      await messenger.handlePlatformMessage(
+        'life_manager/file_drop',
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('hover', {
+            'x': 100.0,
+            'y': 100.0,
+            'files': [r'C:\tmp\weekly-plan.todorbit'],
+          }),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      expect(find.text('Drop to import'), findsOneWidget);
+      expect(find.text('weekly-plan.todorbit'), findsOneWidget);
+
+      await messenger.handlePlatformMessage(
+        'life_manager/file_drop',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('leave')),
+        (_) {},
+      );
+      await tester.pump();
+      expect(find.text('Drop to import'), findsNothing);
+
+      // 3. Inactive lifecycle (unfocused window on Explorer drop) still opens preview.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await files.triggerAvailable();
+      for (var i = 0; i < 40 && find.text('Dropped Task').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Dropped Task'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+}
+
+class _FakeSmartImportFiles extends SmartImportFiles {
+  _FakeSmartImportFiles(this.doc);
+  final ImportDocument doc;
+  Future<void> Function(MethodCall)? _handler;
+  bool _pending = false;
+
+  @override
+  Future<void> listen(
+    Object owner,
+    Future<void> Function(MethodCall) handler, {
+    String? profile,
+  }) async {
+    _handler = handler;
+  }
+
+  @override
+  void stopListening(Object owner) {
+    _handler = null;
+  }
+
+  Future<void> triggerAvailable() async {
+    _pending = true;
+    await _handler?.call(const MethodCall('available'));
+  }
+
+  @override
+  Future<Object?> take() async => _pending ? 'fake.todorbit' : null;
+
+  @override
+  Future<void> acknowledge() async {
+    _pending = false;
+  }
+
+  @override
+  Future<ImportDocument> read(Object delivery) async => doc;
 }

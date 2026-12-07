@@ -76,10 +76,16 @@ class CalendarItem {
   final bool hasDraftIssue;
 
   bool get readOnly => origin == CalendarItemOrigin.existing;
-  String get displayTitle => switch (origin) {
-    CalendarItemOrigin.existing => 'Existing · $title',
+  String get displayTitle => title;
+  String? get originLabel => switch (origin) {
+    CalendarItemOrigin.existing => 'Existing',
+    CalendarItemOrigin.proposed => hasDraftIssue ? 'Needs review' : 'Proposed',
+    CalendarItemOrigin.live => null,
+  };
+  String get semanticSummary => switch (origin) {
+    CalendarItemOrigin.existing => 'Existing (read-only): $title',
     CalendarItemOrigin.proposed =>
-      'Proposed · $title${hasDraftIssue ? ' · Review issue' : ''}',
+      'Proposed${hasDraftIssue ? ' (needs review)' : ''}: $title',
     CalendarItemOrigin.live => title,
   };
 

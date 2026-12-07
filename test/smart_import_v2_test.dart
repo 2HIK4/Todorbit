@@ -332,4 +332,89 @@ void main() {
       expect(trashed?.id, 'evt-1');
     },
   );
+
+  test('reimporting an updated plan auto-reuses destinations and adds new items only', () async {
+    final dir = await Directory.systemTemp.createTemp('si_reimport_test_');
+    final dbFile = File(path.join(dir.path, 'todorbit.db'));
+    final db = await AppDatabase.open(dbFile);
+    final repo = LifeRepository(db);
+    final backup = BackupService(dbFile);
+    final controller = SmartImportController(
+      repository: repo,
+      backup: backup,
+      refreshAfterCommit: () async {},
+    );
+    try {
+      final initialDoc = _decodeMap({
+        'format': todorbitImportFormat,
+        'version': 2,
+        'title': 'Weekly Plan v1',
+        'categories': [
+          {'id': 'cat-w', 'title': 'SI2 Weekly'},
+        ],
+        'projects': [
+          {'id': 'proj-w', 'title': 'SI2 Sprint', 'categoryId': 'cat-w'},
+        ],
+        'tasks': [
+          {'id': 't-1', 'title': 'Existing Task 1', 'projectId': 'proj-w'},
+          {'id': 't-2', 'title': 'Existing Task 2', 'projectId': 'proj-w'},
+        ],
+      });
+      final v1 = await controller.create(initialDoc);
+      final c1 = await controller.review(v1.draft!.revision);
+      await controller.confirm(c1);
+
+      // Modify t-1 and complete t-2 in live planner.
+      final liveTasks = await repo.tasks();
+      final t1 = liveTasks.firstWhere((t) => t.title == 'Existing Task 1');
+      final t2 = liveTasks.firstWhere((t) => t.title == 'Existing Task 2');
+      await repo.updateTask(
+        t1,
+        const TaskDraft(title: 'Existing Task 1 (edited)'),
+      );
+      await repo.updateTask(
+        t2,
+        TaskDraft(title: t2.title, status: TaskStatus.completed),
+      );
+
+      final updatedDoc = _decodeMap({
+        'format': todorbitImportFormat,
+        'version': 2,
+        'title': 'Weekly Plan v2',
+        'categories': [
+          {'id': 'cat-w', 'title': 'SI2 Weekly'},
+        ],
+        'projects': [
+          {'id': 'proj-w', 'title': 'SI2 Sprint', 'categoryId': 'cat-w'},
+        ],
+        'tasks': [
+          {'id': 't-1', 'title': 'Existing Task 1', 'projectId': 'proj-w'},
+          {'id': 't-2', 'title': 'Existing Task 2', 'projectId': 'proj-w'},
+          {'id': 't-3', 'title': 'Brand New Task 3', 'projectId': 'proj-w'},
+          {'id': 't-4', 'title': 'Brand New Task 4', 'projectId': 'proj-w'},
+        ],
+      });
+      final v2 = await controller.create(updatedDoc);
+      final c2 = await controller.review(v2.draft!.revision);
+      expect(c2.plan.canApply, isTrue);
+      expect(c2.plan.mappedDestinations, 2);
+      expect(c2.plan.skipped, 2);
+      final res2 = await controller.confirm(c2);
+      expect(res2.receipt.created.length, 2);
+
+      final after = await repo.tasks();
+      expect(after.length, 4);
+      expect(after.any((t) => t.title == 'Existing Task 1 (edited)'), isTrue);
+      expect(
+        after.firstWhere((t) => t.id == t2.id).status,
+        TaskStatus.completed,
+      );
+      expect(after.any((t) => t.title == 'Brand New Task 3'), isTrue);
+      expect(after.any((t) => t.title == 'Brand New Task 4'), isTrue);
+    } finally {
+      await controller.dispose();
+      await db.close();
+      await dir.delete(recursive: true);
+    }
+  });
 }

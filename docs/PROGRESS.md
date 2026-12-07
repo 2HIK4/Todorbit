@@ -1,5 +1,16 @@
 # Progress
 
+## Smart Import 2.0 Dev 6 UX refinement & skill updates (2026-12-07)
+
+Resolved all 8 owner acceptance UX findings on `feature/todorbit-beta27-refinement`:
+
+- **Global drag-and-drop & immediate receipt**: Extracted `CF_HDROP` hover paths in `windows/runner/flutter_window.cpp`, added `DesktopFileDropCoordinator`, added global drop overlay + processing pill in `SmartImportHost`, and allowed `AppLifecycleState.inactive` (unfocused desktop window during Explorer drag) to open dropped `.todorbit` files immediately without a click or view switch.
+- **Calendar preview semantics**: Removed `'Existing · '` / `'Proposed · '` title prefixes in `CalendarItem`, added neutral vs accent vs issue styling across Day/Week/Month/Agenda, and added a compact persistent legend in `ImportCalendarPreview`.
+- **Confirmation discipline**: Added snapshot dirty-state detection in `_ImportRowEditorState` so clean editors close immediately without confirmation.
+- **Issue resolution & reimport add-new-only**: Added `resolvePriorImportMatches` in `SmartImportRepository` + `SmartImportController.create` to auto-reuse verified prior categories/projects and skip prior live tasks/events; added categorized `_IssuesResolutionDialog` with inline `Use existing`, `Skip duplicate`, `Edit item`, and context-preserving `Back to issues` banner in `ImportListPreview`.
+- **Workflow & instructions dialog**: Closed preview directly on Apply with a concise summary toast, and stabilized `_SmartImportGuidance` (fixed selector chips, left-aligned monospace code containers, constant `Copy document` button).
+- **Canonical skills**: Updated `.agents/skills/ultimate-ui-ux/SKILL.md` and `references/design-standards.md` with permanent UX acceptance standards (A–J).
+
 ## Final repository cleanup and closure (2026-12-07)
 
 Completed final worktree closure following PR #46 (`d5a1916`):

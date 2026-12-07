@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -92,10 +94,34 @@ class _ImportRowEditorState extends State<_ImportRowEditor> {
       (start != null && (widget.estimate ?? 0) > 0
           ? start!.add(Duration(minutes: widget.estimate!))
           : null);
-  late String? destination = widget.plan.content.destinations[widget.row.id];
+  late final String _initialSnapshot = _snapshot();
   String? error;
   bool endEdited = false;
   bool allowExit = false;
+
+  String _snapshot() => jsonEncode({
+    'title': title.text,
+    'localId': localId.text,
+    'notes': notes.text,
+    'location': location.text,
+    'estimate': estimateText.text,
+    'remaining': remaining.text,
+    'sourceId': sourceId.text,
+    'start': start?.toUtc().toIso8601String(),
+    'end': end?.toUtc().toIso8601String(),
+    'destination': destination,
+    'values': values,
+  });
+
+  bool get _isDirty => _snapshot() != _initialSnapshot;
+
+  late String? destination = widget.plan.content.destinations[widget.row.id];
+  @override
+  void initState() {
+    super.initState();
+    // Ensure initial snapshot captures constructor-initialized defaults.
+    _initialSnapshot;
+  }
 
   ImportKind get kind => widget.row.kind;
   bool get timed => kind == ImportKind.event || kind == ImportKind.session;
@@ -121,13 +147,17 @@ class _ImportRowEditorState extends State<_ImportRowEditor> {
   }
 
   Future<void> _exit() async {
+    if (!_isDirty) {
+      _close();
+      return;
+    }
     final committed = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
       builder: (context) => AlertDialog(
-        title: const Text('Close this editor?'),
+        title: const Text('Discard unsaved edits?'),
         content: const Text(
-          'The open form will close. Saved draft changes stay available.',
+          'Your unsaved changes in this form will be lost if you close without saving.',
         ),
         actions: [
           TextButton(
@@ -136,7 +166,7 @@ class _ImportRowEditorState extends State<_ImportRowEditor> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Close editor'),
+            child: const Text('Discard edits'),
           ),
         ],
       ),
@@ -396,7 +426,7 @@ class _ImportRowEditorState extends State<_ImportRowEditor> {
       child: child,
     );
     return PopScope<ImportRowEdit>(
-      canPop: allowExit,
+      canPop: allowExit || !_isDirty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _exit();
       },

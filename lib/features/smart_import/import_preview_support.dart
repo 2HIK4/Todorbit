@@ -80,6 +80,23 @@ String importIssueText(ImportDiagnostic issue) => switch (issue.code) {
   _ => 'Review this value before applying.',
 };
 
+String importIssueDetail(ImportDiagnostic issue) => switch (issue.code) {
+  'destination.name_taken' => 'A category or project with this name already exists. Reuse the existing destination or rename this one to avoid a collision.',
+  'destination.changed' || 'destination.invalid' => 'The previously selected destination is no longer available. Pick a valid existing destination or create a new one.',
+  'destination.duplicate_name' => 'Two proposed projects in the same category share this name. Rename one of them.',
+  'duplicate.existing_title' => 'An existing live task has the same title. Skip it to keep your existing task untouched, or include it to create another copy.',
+  'duplicate.existing_interval' => 'An existing calendar item has the same name and time. Skip it to avoid a duplicate.',
+  'duplicate.exact_document' => 'This file matches an earlier import. Review before creating duplicate items.',
+  'session.elapsed' => 'This planned session is in the past. Adjust its time or exclude it if no longer needed.',
+  'calendar.overlap_existing' || 'calendar.overlap_all_day' =>
+    'This proposed time overlaps an existing live commitment on your calendar.',
+  'calendar.overlap_proposed' =>
+    'This proposed time overlaps another proposed item in this draft.',
+  'reference.unavailable' => 'It links to an item that is missing or excluded. Restore the linked item or update this link.',
+  'dependency.cycle' => 'Prerequisites form a cycle. Remove one dependency link so tasks can be ordered.',
+  _ => 'Inspect this item and edit or exclude it before applying.',
+};
+
 Iterable<String> importRowLinks(ImportRow row) sync* {
   for (final key in [
     'parentId',

@@ -370,13 +370,20 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
         vertical: 1.5,
       ),
       decoration: BoxDecoration(
-        color: Color.lerp(
-          scheme.surface,
-          accent,
-          item.isCancelled ? 0.08 : 0.13,
-        ),
+        color: item.readOnly
+            ? scheme.surfaceContainerHighest
+            : item.hasDraftIssue
+            ? Color.lerp(scheme.surface, scheme.error, 0.14)
+            : Color.lerp(
+                scheme.surface,
+                accent,
+                item.isCancelled ? 0.08 : 0.16,
+              ),
         border: Border(
-          left: BorderSide(color: accent, width: isNarrow ? 2.5 : 3.0),
+          left: BorderSide(
+            color: item.hasDraftIssue ? scheme.error : accent,
+            width: isNarrow ? 2.5 : 3.0,
+          ),
         ),
         borderRadius: BorderRadius.circular(4),
       ),
@@ -384,7 +391,11 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
         children: [
           if (!isVeryNarrow) ...[
             Icon(
-              item.kind == CalendarItemKind.event
+              item.readOnly
+                  ? Icons.lock_outline
+                  : item.hasDraftIssue
+                  ? Icons.warning_amber_rounded
+                  : item.kind == CalendarItemKind.event
                   ? iconForKey(item.iconName, Icons.event_outlined)
                   : item.kind == CalendarItemKind.session
                   ? Icons.schedule_outlined
@@ -392,7 +403,11 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
                   ? Icons.flag_outlined
                   : Icons.task_alt_outlined,
               size: isNarrow ? 10 : 12,
-              color: scheme.onSurfaceVariant,
+              color: item.hasDraftIssue
+                  ? scheme.error
+                  : item.readOnly
+                  ? scheme.onSurfaceVariant
+                  : accent,
             ),
             SizedBox(width: isNarrow ? 2 : 4),
           ],

@@ -35,6 +35,7 @@ class ImportListPreview extends StatefulWidget {
     required this.onComplete,
     this.focusIndex,
     required this.onClearFocus,
+    this.onBackToIssues,
     required this.busy,
   });
   final ImportPlan plan;
@@ -42,6 +43,7 @@ class ImportListPreview extends StatefulWidget {
   final bool busy;
   final int? focusIndex;
   final VoidCallback onClearFocus;
+  final VoidCallback? onBackToIssues;
   final ValueChanged<ImportReviewRow> onEdit;
   final void Function(ImportListAction, ImportReviewRow, int?) onAction;
   final void Function(ImportBulkAction, List<ImportReviewRow>) onBulk;
@@ -343,6 +345,43 @@ class _ImportListPreviewState extends State<ImportListPreview> {
           ),
         ),
         const Divider(height: 1),
+        if (widget.focusIndex case final int focusedIdx
+            when focusedIdx < plan.rows.length)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.content,
+              vertical: AppSpacing.gap,
+            ),
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            child: Wrap(
+              spacing: AppSpacing.gap,
+              runSpacing: AppSpacing.small,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(
+                  Icons.filter_alt_outlined,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
+                Text(
+                  'Focused on "${importRowLabel(plan.rows[focusedIdx], plan)}" — other items are hidden while resolving this issue.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                if (widget.onBackToIssues != null)
+                  FilledButton.tonal(
+                    onPressed: widget.onBackToIssues,
+                    child: const Text('Back to issues'),
+                  ),
+                OutlinedButton(
+                  onPressed: widget.onClearFocus,
+                  child: const Text('Show all items'),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: rows.isEmpty
               ? const Center(child: Text('No proposed items match.'))

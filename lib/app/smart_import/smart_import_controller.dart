@@ -81,10 +81,15 @@ class SmartImportController {
     if (previous.draft != null) {
       throw StateError('An import draft is already active');
     }
+    final resolved = await _repository.resolvePriorImportMatches(document);
     final draft = ImportDraft(
       id: const Uuid().v4(),
       generation: await _backup.importReviewGeneration(),
-      content: ImportContent(document),
+      content: ImportContent(
+        document,
+        destinations: resolved.destinations,
+        excluded: resolved.excluded,
+      ),
     );
     await storage.write(previous, draft, requireAccess: requireAccess);
     return _publishEditing(draft);

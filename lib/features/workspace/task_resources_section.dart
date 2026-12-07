@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/life_repository.dart';
 import '../../domain/task_resources.dart';
 import '../shared/text_prompt_dialog.dart';
+import '../../platform/desktop_file_drop.dart';
 import '../../platform/platform_resource_dialog.dart';
 
 class TaskResourcesSection extends StatefulWidget {
@@ -43,7 +44,7 @@ class _TaskResourcesSectionState extends State<TaskResourcesSection> {
     super.initState();
     _reload();
     if (Platform.isWindows) {
-      _dropChannel.setMethodCallHandler(_handleDropEvent);
+      DesktopFileDropCoordinator.instance.addListener(_handleDropEvent);
       _dropChannel
           .invokeMethod<bool>('available')
           .then((available) {
@@ -55,7 +56,12 @@ class _TaskResourcesSectionState extends State<TaskResourcesSection> {
 
   @override
   void dispose() {
-    if (Platform.isWindows) _dropChannel.setMethodCallHandler(null);
+    if (Platform.isWindows) {
+      DesktopFileDropCoordinator.instance.removeListener(
+        _handleDropEvent,
+        this,
+      );
+    }
     super.dispose();
   }
 
@@ -75,14 +81,17 @@ class _TaskResourcesSectionState extends State<TaskResourcesSection> {
   Future<void> _handleDropEvent(MethodCall call) async {
     if (!mounted) return;
     if (call.method == 'leave') {
+      DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, false);
       if (dropHover) setState(() => dropHover = false);
       return;
     }
     final inside = _insideDropArea(call.arguments);
     if (call.method == 'hover') {
+      DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, inside);
       if (inside != dropHover) setState(() => dropHover = inside);
       return;
     }
+    DesktopFileDropCoordinator.instance.setLocalHoverClaim(this, false);
     if (dropHover) setState(() => dropHover = false);
     if (call.method != 'drop' || !inside || busy) return;
     final arguments = call.arguments;

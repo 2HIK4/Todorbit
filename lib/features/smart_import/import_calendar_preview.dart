@@ -431,11 +431,55 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
 
   Color _color(CalendarItem item) {
     final scheme = Theme.of(context).colorScheme;
+    if (item.hasDraftIssue) return scheme.error;
     if (item.readOnly) return scheme.outline;
     if (item.colorValue case final int color) return Color(color);
     return item.kind == CalendarItemKind.session
         ? scheme.tertiary
         : scheme.primary;
+  }
+
+  Widget _legend(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    Widget item(IconData icon, Color color, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.content,
+        vertical: AppSpacing.gap,
+      ),
+      child: Wrap(
+        spacing: AppSpacing.content,
+        runSpacing: AppSpacing.gap,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (showExisting)
+            item(
+              Icons.lock_outline,
+              scheme.onSurfaceVariant,
+              'Existing (read-only)',
+            ),
+          item(Icons.add_circle_outline, scheme.primary, 'Proposed'),
+          item(Icons.warning_amber_rounded, scheme.error, 'Needs review'),
+          if (widget.plan.skipped > 0)
+            item(
+              Icons.visibility_off_outlined,
+              scheme.onSurfaceVariant,
+              '${widget.plan.skipped} excluded',
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _agenda(
@@ -487,26 +531,38 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
             ),
           ),
         for (final item in onDay)
-          ListTile(
-            leading: Icon(
-              item.readOnly
-                  ? Icons.lock_outline
-                  : switch (item.kind) {
-                      CalendarItemKind.task => Icons.task_alt_outlined,
-                      CalendarItemKind.event => Icons.event_outlined,
-                      CalendarItemKind.session => Icons.schedule,
-                    },
-              color: _color(item),
+          Semantics(
+            label: item.semanticSummary,
+            child: Card(
+              elevation: 0,
+              color: item.readOnly
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : item.hasDraftIssue
+                  ? Theme.of(context).colorScheme.errorContainer
+                        .withValues(alpha: 0.45)
+                  : Theme.of(context).colorScheme.primaryContainer
+                        .withValues(alpha: 0.32),
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              child: ListTile(
+                leading: Icon(
+                  item.readOnly
+                      ? Icons.lock_outline
+                      : item.hasDraftIssue
+                      ? Icons.warning_amber_rounded
+                      : Icons.add_circle_outline,
+                  color: _color(item),
+                ),
+                title: Text(item.displayTitle),
+                subtitle: Text(
+                  '${item.originLabel ?? ''} · ${item.allDay
+                      ? 'All day'
+                      : item.isTimed
+                      ? '${calendarTimeLabel(context, item.startsAt!)} – ${calendarTimeLabel(context, item.endsAt!)}'
+                      : item.subtitle ?? 'Planned day'}',
+                ),
+                onTap: item.readOnly || widget.busy ? null : () => _tap(item),
+              ),
             ),
-            title: Text(item.displayTitle),
-            subtitle: Text(
-              item.allDay
-                  ? 'All day'
-                  : item.isTimed
-                  ? '${calendarTimeLabel(context, item.startsAt!)} – ${calendarTimeLabel(context, item.endsAt!)}'
-                  : item.subtitle ?? 'Planned day',
-            ),
-            onTap: item.readOnly || widget.busy ? null : () => _tap(item),
           ),
       ],
     );
@@ -728,9 +784,20 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
               : snapshot.connectionState == ConnectionState.waiting
               ? const LinearProgressIndicator()
               : null;
-          if (agenda) return _agenda(items, header: toolbar, status: status);
+          if (agenda) {
+            return _agenda(
+              items,
+              header: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [toolbar, _legend(context)],
+              ),
+              status: status,
+            );
+          }
           return Column(
             children: [
+              _legend(context),
+              const Divider(height: 1),
               ?status,
               Expanded(child: _desktop(items)),
             ],

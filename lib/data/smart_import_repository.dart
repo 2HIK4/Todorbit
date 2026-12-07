@@ -1640,4 +1640,140 @@ extension SmartImportRepository on LifeRepository {
         .getSingleOrNull();
     return row != null && row.read<String>('updated_at') == expectedRevision;
   }
+
+  /// Resolves verified prior-import identities for subsequent/updated plans so
+  /// existing categories/projects are safely reused and existing tasks/events
+  /// are skipped (preserving user edits and completion) while new items apply.
+  Future<({Map<String, String> destinations, Set<String> excluded})>
+  resolvePriorImportMatches(ImportDocument document) async {
+    final receipts = await db
+        .customSelect(
+          'SELECT draft_id,plan_digest,committed_at,created_json FROM smart_import_receipts ORDER BY committed_at DESC LIMIT 20',
+        )
+        .get();
+    if (receipts.isEmpty) {
+      return (
+        destinations: const <String, String>{},
+        excluded: const <String>{},
+      );
+    }
+
+    final priorByLocalId =
+        <String, ({ImportKind kind, String dbId, String? title})>{};
+    for (final row in receipts) {
+      final receipt = _decodeReceiptRow(row.read<String>('draft_id'), row);
+      for (final entry in receipt.created.entries) {
+        priorByLocalId.putIfAbsent(
+          entry.key,
+          () => (
+            kind: entry.value.kind,
+            dbId: entry.value.id,
+            title: entry.value.title,
+          ),
+        );
+      }
+    }
+    if (priorByLocalId.isEmpty) {
+      return (
+        destinations: const <String, String>{},
+        excluded: const <String>{},
+      );
+    }
+
+    Future<bool> liveExists(String table, String id) async {
+      final hit = await db
+          .customSelect(
+            'SELECT 1 FROM $table WHERE id=? AND deleted_at IS NULL LIMIT 1',
+            variables: [Variable.withString(id)],
+          )
+          .getSingleOrNull();
+      return hit != null;
+    }
+
+    final destinations = <String, String>{};
+    final excluded = <String>{};
+
+    // 1. Reuse verified prior categories first so projects can check parent.
+    for (final row in document.rows.where(
+      (r) => r.kind == ImportKind.category,
+    )) {
+      final prior = priorByLocalId[row.id];
+      if (prior == null || prior.kind != ImportKind.category) continue;
+      final title = row.fields['title']?.toString().trim();
+      if (prior.title != null &&
+          title != null &&
+          _sqliteNoCase(prior.title!) != _sqliteNoCase(title)) {
+        continue;
+      }
+      if (await liveExists('categories', prior.dbId)) {
+        destinations[row.id] = prior.dbId;
+      }
+    }
+
+    // 2. Reuse verified prior projects whose parent category matches.
+    for (final row in document.rows.where(
+      (r) => r.kind == ImportKind.project,
+    )) {
+      final prior = priorByLocalId[row.id];
+      if (prior == null || prior.kind != ImportKind.project) continue;
+      final title = row.fields['title']?.toString().trim();
+      if (prior.title != null &&
+          title != null &&
+          _sqliteNoCase(prior.title!) != _sqliteNoCase(title)) {
+        continue;
+      }
+      final catLocalId = row.fields['categoryId']?.toString();
+      final mappedCatId = catLocalId == null ? null : destinations[catLocalId];
+      if (mappedCatId == null) continue;
+      final hit = await db
+          .customSelect(
+            'SELECT category_id FROM projects WHERE id=? AND deleted_at IS NULL LIMIT 1',
+            variables: [Variable.withString(prior.dbId)],
+          )
+          .getSingleOrNull();
+      if (hit != null && hit.read<String>('category_id') == mappedCatId) {
+        destinations[row.id] = prior.dbId;
+      }
+    }
+
+    // 3. Skip verified prior tasks, events, and sessions to preserve live state.
+    for (final row in document.rows) {
+      if (row.kind != ImportKind.task &&
+          row.kind != ImportKind.event &&
+          row.kind != ImportKind.session) {
+        continue;
+      }
+      final prior = priorByLocalId[row.id];
+      if (prior == null || prior.kind != row.kind) continue;
+      final table = switch (row.kind) {
+        ImportKind.task => 'tasks',
+        ImportKind.event => 'fixed_events',
+        ImportKind.session => 'work_sessions',
+        _ => '',
+      };
+      if (await liveExists(table, prior.dbId)) {
+        excluded.add(row.id);
+      }
+    }
+
+    // 4. Propagate exclusion to child rows of excluded tasks so no orphans remain.
+    if (excluded.isNotEmpty) {
+      var changed = true;
+      while (changed) {
+        changed = false;
+        for (final row in document.rows) {
+          if (excluded.contains(row.id)) continue;
+          final parent =
+              row.fields['parentId']?.toString() ??
+              row.fields['taskId']?.toString();
+          if (parent != null && excluded.contains(parent)) {
+            excluded.add(row.id);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    return (destinations: destinations, excluded: excluded);
+  }
 }
