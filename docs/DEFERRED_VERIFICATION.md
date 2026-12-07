@@ -6,9 +6,10 @@
   and fresh interactive Gemini/Codex native discovery. The live OpenCode
   discovery CLI and static adapter checks passed. Recheck interactive flows
   when their client or integration changes.
-- The primary checkout is still in active agent use. The baseline checkout is
-  ready. Revisit switching the primary folder after its clients close if the
-  owner wants that path to become the default again.
+- The primary checkout (`D:/AI_Projects/life_manager`) has been reconciled
+  and switched to `feature/todorbit-beta27-refinement` at `d5a1916` (with
+  closure docs committed); `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager`
+  remains available at `d5a1916`.
 - Follow the specific checkpoints in the
   [feature reconciliation matrix](WORKTREE_CLEANUP_2026_12_07.md#feature-reconciliation)
   for Smart Import 2, Linux, Showcase and TVPT. Their native and release gates
@@ -35,9 +36,10 @@
 - **Manual UI pending.** Open the OpenCode desktop skill selector and invoke
   `ultimate-ui-ux` from the UI. The API and `skill` tool loading path was
   verified; a pointer-driven selector check was not performed.
-- **Hosted verification pending.** The integration is preserved on local branch
-  `maintenance/opencode-governance-and-cleanup`, based on Experimental
-  `051b49058a`. A future push and PR require owner authorization.
+- **Hosted verification completed (PR #46).** Integrated into Experimental at
+  `d5a1916398eb55c6f0c5bcd4ae4bd61c3d868834`; Lightweight CI and CodeQL passed,
+  and `maintenance/opencode-governance-and-cleanup` + `_reconcile_opencode`
+  were removed in final closure.
 
 ## Normal release and Smart Import promotion
 

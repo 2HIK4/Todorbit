@@ -2,22 +2,30 @@
 
 ## Development checkout
 
-Use `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` on
-`codex/experimental-baseline`. It tracks `origin/feature/todorbit-beta27-refinement`
-at `051b49058a3c12d57ec7cd84616c06c484d2bfc5`. Stable is `origin/main` at
-`50a708ed233a44ea8704f44ebeadc304a068b38f`. Both matched fetch and
-`git ls-remote`. The clean checkout is attached to the Codex chat.
+Both `D:/AI_Projects/life_manager` (`feature/todorbit-beta27-refinement`) and
+`C:/Users/User/.codex/worktrees/experimental-baseline/life_manager`
+(`codex/experimental-baseline`) track `origin/feature/todorbit-beta27-refinement`
+at `d5a1916398eb55c6f0c5bcd4ae4bd61c3d868834` (PR #46 merged). Stable is
+`origin/main` at `50a708ed233a44ea8704f44ebeadc304a068b38f`. Both matched fetch
+and `git ls-remote`.
 
-The primary `D:/AI_Projects/life_manager` remains on
-`codex/todorbit-engineering-protocol` at `9517ce6cd56732dcdb3fdbda3316b300208a5e62`.
-An OpenCode Python child and Dart tools were using that working directory.
-All 12 unstaged and seven untracked paths remain in place and are backed by
-`recovery/phase2-primary-20261207` (`ccf71c8`). For reconciled OpenCode, use
-`D:/AI_Projects/life_manager_worktrees/_reconcile_opencode` on
-`maintenance/opencode-governance-and-cleanup`. It contains `1478d67` and this
-maintenance checkpoint. The exact Experimental checkout has upstream agent
-configuration. The project OpenCode loader is available in the maintenance and
-primary checkouts.
+In the final closure pass on 2026-12-07:
+
+- Stopped the authorized test OpenCode CLI (`PID 22496`), its MCP children
+  (`PIDs 3388, 25204, 30288, 22092`), and orphaned Dart MCP (`PID 22816`)
+  to release filesystem and directory locks.
+- Verified all 19 pending paths in `D:/AI_Projects/life_manager` against
+  `recovery/phase2-primary-20261207` (`ccf71c8`) and `d5a1916`
+  (`primary-reconciliation.json`), restored/cleared the reconciled paths, and
+  aligned the primary checkout to `feature/todorbit-beta27-refinement` while
+  retaining `codex/todorbit-engineering-protocol` at `9517ce6`.
+- Verified `D:/AI_Projects/life_manager_worktrees/_reconcile_opencode` was
+  clean, integrated into `d5a1916` via `ebc644c`, and archived in
+  `D:/AI_Projects/archived_buildlogs/final-reconciliation-20261207/`, then
+  removed the worktree (`13,797,140` bytes across `1,148` files) and deleted
+  merged local branch `maintenance/opencode-governance-and-cleanup`.
+
+Historical Phase 2 baseline notes below record the pre-merge state at `051b49058a`.
 
 ## Interrupted and resumed work
 
@@ -60,7 +68,8 @@ registered worktrees or branch names qualified for deletion.
 | Phase 2, Gemini, including the first partial Beta 9 attempt | about 16.715 GiB (17.948 GB) |
 | Phase 2, Codex | 736,785 bytes (0.737 MB) and four link entries |
 | Phase 2 total | about 16.716 GiB (17.949 GB) |
-| Cumulative | about 44.603 GiB (47.892 GB) |
+| Final closure (`_reconcile_opencode` worktree and caches) | 13,797,140 bytes (13.158 MiB / 13.797 MB) |
+| Cumulative | about 44.616 GiB (47.906 GB) |
 
 Phase 2 gross was about 16.922 GiB across Beta 9 (6.914 GiB), Beta 8
 (5.569 GiB), Beta 24 with AVD (4.419 GiB) and the standalone clone (0.020 GiB).
@@ -124,24 +133,25 @@ changes on Experimental. Its patch identity differs and the Experimental
 merge simulation found 18 conflicts. Retain its historical line and Beta 26
 documents. The reconciled commit applies directly to the Experimental tree.
 
-## Retained worktrees and dirty paths
+## Retained worktrees and dirty paths (final closure)
 
 | Checkout | Branch and role |
 | --- | --- |
-| `D:/AI_Projects/life_manager` | `codex/todorbit-engineering-protocol` at `9517ce6`, active original setup, 19 dirty paths snapshotted. |
-| `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` | `codex/experimental-baseline` at `051b49058a`, clean development baseline. |
-| `D:/AI_Projects/life_manager_worktrees/_reconcile_opencode` | `maintenance/opencode-governance-and-cleanup`, clean with two local commits. |
-| `C:/Users/User/.codex/worktrees/smart-import-2/life_manager` | `codex/smart-import-2` at `56132bf`, eight unpushed commits and one unstaged checklist regression fixture. |
+| `D:/AI_Projects/life_manager` | `feature/todorbit-beta27-refinement`, primary Git repository aligned with Experimental (`d5a1916` + this closure doc commit), clean. |
+| `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` | `codex/experimental-baseline` at `d5a1916`, canonical clean Experimental baseline. |
+| `C:/Users/User/.codex/worktrees/smart-import-2/life_manager` | `codex/smart-import-2` at `f705ba2`, nine unpushed commits, clean working tree (checklist-focus fix committed). |
 | `C:/Users/User/.codex/worktrees/linux-support/life_manager` | `codex/linux-support` at `a3adca3`, clean and matches the remote topic, retains preview and receipts. |
 | `C:/Users/User/.codex/worktrees/tdat-showcase-studio/life_manager` | `codex/tdat-showcase-studio` at `d2bb03f`, nine unpushed commits, clean, retains `.buildlog/showcase`. |
 | `D:/AI_Projects/life_manager_worktrees/video-production-toolkit` | `codex/video-production-toolkit` at `5b21956`, two unpushed commits, eight unstaged paths and untracked `tools/tvpt/tools/channel_covers.py`. |
 | `D:/AI_Projects/life_manager/.buildlog/sync-button-release` | `feature/sync-button-preview` at `315bdea`, clean and matches the historical remote topic, retains offline packages. |
 
-Eight worktrees and 18 local branches remain. Local `main` at `a6d36dc` and
+Seven worktrees and 18 local branches remain (`maintenance/opencode-governance-and-cleanup`
+was deleted after removing `_reconcile_opencode`, and `feature/todorbit-beta27-refinement`
+was added for the reconciled primary checkout). Local `main` at `a6d36dc` and
 `master` at `5325e21` are legacy refs reachable from both baselines.
-The two local Beta 26 documentation commits are also ancestors of the three
-unpushed engineering-protocol commits. Six recovery refs and 15 archived
-commit refs are reachable. Commit counts are relative to all fetched remotes.
+`codex/todorbit-engineering-protocol` (`9517ce6`, 3 unpushed commits including the two Beta 26
+documentation commits) remains preserved as a local branch without a separate worktree.
+Six recovery refs and 15 archived commit refs are reachable. Commit counts are relative to all fetched remotes.
 
 ## Feature reconciliation
 

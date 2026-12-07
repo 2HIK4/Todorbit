@@ -1,5 +1,21 @@
 # Persistent test run ledger
 
+## Final repository cleanup and closure (2026-12-07)
+
+Scope is final worktree cleanup and primary checkout reconciliation on
+`D:/AI_Projects/life_manager` (`feature/todorbit-beta27-refinement`, based on
+merged Experimental PR #46 at `d5a1916`). Repository and documentation only.
+
+| Check | Result and receipt |
+| --- | --- |
+| `primary-reconciliation.json` hash and blob check | **PASS**, all 19 previously pending paths in `D:/AI_Projects/life_manager` matched `raw_hash`, `ccf71c8` (`recovery/phase2-primary-20261207`), and `d5a1916`. |
+| `python tools/dev/check-opencode.py --require-cli` on reconciled primary checkout | **PASS**, `4` canonical skills, `build`/`plan` agents, `99` project permission rules, read-only `reviewer` subagent, and `46` permission cases active. |
+| `archive-integrity.json` and `preserved-receipts.json` | **PASS**, `18` offline packages, `307` archived evidence files, and `46` maintenance/Smart Import receipt files verified by size and SHA-256. |
+| `git fsck --full --no-dangling`, `git diff --check`, `git worktree prune --dry-run --verbose --expire now` | **PASS**, zero corruption, zero whitespace errors across all 7 remaining worktrees, and zero stale worktree registrations. |
+| `.\dev doctor` on `D:/AI_Projects/life_manager` | **PASS** for branch isolation (`feature/todorbit-beta27-refinement` at `d5a1916`) and portable path hygiene; reported expected missing `.dart_tool/package_config.json` / Windows plugin links in the freshly switched primary tree (not built/tested in this docs-only closure). |
+| `verify.ps1 -Mode Governance -WorktreeReport` | **PASS** after committing closure docs; validates all developer routes, catalog, Governance unit tests, whitespace, and `## Worktree closure` blocks. |
+| Application builds, native runtime, and unfinished feature tests | **NOT RUN**, cleanup and documentation closure only. |
+
 ## Hosted governance reconciliation (2026-12-07)
 
 [Experimental PR #46](https://github.com/2HIK4/Todorbit/pull/46) initially

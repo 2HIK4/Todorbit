@@ -1,5 +1,27 @@
 # Progress
 
+## Final repository cleanup and closure (2026-12-07)
+
+Completed final worktree closure following PR #46 (`d5a1916`):
+
+- Stopped the authorized test OpenCode CLI (`PID 22496`), its MCP children
+  (`PIDs 3388, 25204, 30288, 22092`), and orphaned Dart MCP (`PID 22816`)
+  after inspecting parent-child ownership; left active Codex/Antigravity,
+  local LLM files, and production Todorbit services untouched.
+- Verified all 19 pending paths in `D:/AI_Projects/life_manager` matched
+  `recovery/phase2-primary-20261207` (`ccf71c8`) and `primary-reconciliation.json`,
+  reconciled them against `d5a1916`, switched the primary checkout to clean
+  `feature/todorbit-beta27-refinement`, and verified live OpenCode discovery
+  (`4` skills, `99` rules, `46` cases).
+- Removed completed worktree `D:/AI_Projects/life_manager_worktrees/_reconcile_opencode`
+  (`ebc644c`, integrated in `d5a1916`, receipts verified under
+  `D:/AI_Projects/archived_buildlogs/final-reconciliation-20261207`) and deleted
+  local branch `maintenance/opencode-governance-and-cleanup`, recovering
+  `13,797,140` bytes (`1,148` files; cumulative `~47.906 GB` / `44.616 GiB`).
+- Preserved Smart Import 2 (`codex/smart-import-2` at `f705ba2`, clean,
+  `9` unpushed commits), Linux support, TDAT Showcase Studio, TVPT (`8` unstaged
+  + `1` untracked), Sync Button Preview, `6` recovery branches, and `15` archive refs.
+
 ## Mandatory worktree lifecycle (2026-12-07)
 
 The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
