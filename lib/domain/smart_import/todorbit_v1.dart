@@ -7,6 +7,8 @@ import 'import_plan.dart';
 
 const todorbitImportFormat = 'todorbit-import';
 const todorbitImportVersion = 1;
+const todorbitImportLatestVersion = 2;
+const todorbitImportSupportedVersions = {1, 2};
 const todorbitImportMime = 'application/vnd.todorbit.import+json';
 const todorbitImportExtension = '.todorbit';
 
@@ -51,7 +53,7 @@ class TodorbitV1Adapter implements ImportSourceAdapter<Stream<List<int>>> {
   Future<ImportDocument> read(Stream<List<int>> input) async {
     final buffer = BytesBuilder(copy: false);
     await for (final bytes in input) {
-      if (bytes.length > ImportLimits.contentBytes - buffer.length) {
+      if (bytes.length > ImportLimits.v2ContentBytes - buffer.length) {
         throw const TodorbitFileException(TodorbitFileProblem.limit);
       }
       buffer.add(bytes);
@@ -62,7 +64,7 @@ class TodorbitV1Adapter implements ImportSourceAdapter<Stream<List<int>>> {
 }
 
 ImportDocument decodeTodorbit(Uint8List bytes) {
-  if (bytes.length > ImportLimits.contentBytes) {
+  if (bytes.length > ImportLimits.v2ContentBytes) {
     throw const TodorbitFileException(TodorbitFileProblem.limit);
   }
   final String text;
@@ -85,9 +87,19 @@ ImportDocument decodeTodorbit(Uint8List bytes) {
     throw const TodorbitFileException(TodorbitFileProblem.format);
   }
   final version = envelope['version'];
-  if (version is! int || version != todorbitImportVersion) {
+  if (version is! int || !todorbitImportSupportedVersions.contains(version)) {
     throw const TodorbitFileException(TodorbitFileProblem.version);
   }
+  final maxBytes = version >= 2
+      ? ImportLimits.v2ContentBytes
+      : ImportLimits.contentBytes;
+  if (bytes.length > maxBytes) {
+    throw const TodorbitFileException(TodorbitFileProblem.limit);
+  }
+  final maxRows = version >= 2 ? ImportLimits.v2Rows : ImportLimits.rows;
+  final maxReferences = version >= 2
+      ? ImportLimits.v2References
+      : ImportLimits.references;
   _checkKeys(envelope, {
     'format',
     'version',
@@ -110,14 +122,14 @@ ImportDocument decodeTodorbit(Uint8List bytes) {
     if (group is! List) {
       throw const TodorbitFileException(TodorbitFileProblem.structure);
     }
-    if (group.length > ImportLimits.rows - rows.length) {
+    if (group.length > maxRows - rows.length) {
       throw const TodorbitFileException(TodorbitFileProblem.limit);
     }
     for (final value in group) {
       final index = rows.length + 1;
       final item = _object(value, row: index);
       final kind = collection.value;
-      final fields = ImportValidator.supportedFields[kind]!;
+      final fields = ImportValidator.supportedFieldsFor(kind, version: version);
       _checkKeys(item, {'id', ...fields}, row: index);
       final id = _text(item['id'], row: index);
       if (id.length > ImportLimits.identifierLength) {
@@ -125,7 +137,7 @@ ImportDocument decodeTodorbit(Uint8List bytes) {
       }
       for (final entry in item.entries) {
         if (entry.key == 'id') continue;
-        final value = entry.value;
+        final val = entry.value;
         if (const {
           'categoryId',
           'projectId',
@@ -135,15 +147,18 @@ ImportDocument decodeTodorbit(Uint8List bytes) {
         }.contains(entry.key)) {
           referenceCount++;
         }
-        if (value is List && entry.key == 'dependsOn') {
-          referenceCount += value.length;
-          for (final id in value) {
-            _checkScalar(id, row: index);
+        if (val is List && entry.key == 'dependsOn') {
+          referenceCount += val.length;
+          for (final depId in val) {
+            _checkScalar(depId, row: index);
           }
+        } else if (version >= 2 &&
+            (entry.key == 'resources' || entry.key == 'recurrence')) {
+          _checkStructured(val, row: index, depth: 0);
         } else {
-          _checkScalar(value, row: index);
+          _checkScalar(val, row: index);
         }
-        if (referenceCount > ImportLimits.references) {
+        if (referenceCount > maxReferences) {
           throw TodorbitFileException(TodorbitFileProblem.limit, row: index);
         }
       }
@@ -158,6 +173,7 @@ ImportDocument decodeTodorbit(Uint8List bytes) {
   try {
     return ImportDocument(
       title: title,
+      protocolVersion: version,
       description: _optionalText(envelope, 'description'),
       sourceName: _optionalText(source, 'name'),
       sourceId: _optionalText(source, 'id'),
@@ -210,6 +226,32 @@ void _checkScalar(Object? value, {required int row}) {
   }
 }
 
+void _checkStructured(Object? value, {required int row, required int depth}) {
+  if (depth > 4) {
+    throw TodorbitFileException(TodorbitFileProblem.limit, row: row);
+  }
+  if (value is List) {
+    if (value.length > ImportLimits.maxResourceLinksPerItem) {
+      throw TodorbitFileException(TodorbitFileProblem.limit, row: row);
+    }
+    for (final item in value) {
+      _checkStructured(item, row: row, depth: depth + 1);
+    }
+    return;
+  }
+  if (value is Map) {
+    if (value.length > ImportLimits.fieldsPerRow) {
+      throw TodorbitFileException(TodorbitFileProblem.limit, row: row);
+    }
+    for (final entry in value.entries) {
+      _text(entry.key, row: row);
+      _checkStructured(entry.value, row: row, depth: depth + 1);
+    }
+    return;
+  }
+  _checkScalar(value, row: row);
+}
+
 /// Dart's JSON decoder validates grammar but overwrites repeated object keys.
 /// Scan the bounded source before creating maps, including escaped aliases of
 /// keys. Leave number and literal grammar to the standard decoder.
@@ -218,8 +260,8 @@ class _JsonAdmission {
   final String text;
   int _offset = 0;
   int _tokens = 0;
-  static const _maximumDepth = 8;
-  static const _maximumTokens = 20000;
+  static const _maximumDepth = 10;
+  static const _maximumTokens = 300000;
 
   int get _current => _offset < text.length ? text.codeUnitAt(_offset) : -1;
 

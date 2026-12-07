@@ -63,7 +63,7 @@ void main() {
           .listSync()
           .whereType<File>()
           .toList();
-      expect(examples, hasLength(8));
+      expect(examples, hasLength(9));
       for (final example in examples) {
         final document = await const TodorbitV1Adapter().read(
           example.openRead(),
@@ -97,7 +97,7 @@ void main() {
       _problem(TodorbitFileProblem.limit),
     );
     expect(
-      () => _decode('[${'0,' * 20000}0]'),
+      () => _decode('[${'0,' * 300000}0]'),
       _problem(TodorbitFileProblem.limit),
     );
     expect(
@@ -111,7 +111,7 @@ void main() {
       _problem(TodorbitFileProblem.format),
     );
     expect(
-      () => _decode('{"format":"todorbit-import","version":2}'),
+      () => _decode('{"format":"todorbit-import","version":3}'),
       _problem(TodorbitFileProblem.version),
     );
     expect(
@@ -128,7 +128,7 @@ void main() {
       await expectLater(
         const TodorbitV1Adapter().read(
           Stream.fromIterable([
-            Uint8List(ImportLimits.contentBytes),
+            Uint8List(ImportLimits.v2ContentBytes),
             [0],
           ]),
         ),

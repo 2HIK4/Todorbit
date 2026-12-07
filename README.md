@@ -46,9 +46,8 @@ The [feature catalogue](docs/FEATURES.md) records 53 end-user capabilities acros
 
 ---
 
-The [.todorbit v1 specification and examples](docs/import-protocol/README.md)
-document Smart Import in the published Experimental Beta 31 packages
-(`1.0.19-beta.31+54`, SQLite schema `30`, Sync wire schema `29`). Start with the [Smart Import user guide](docs/import-protocol/AI-GUIDE.md).
+The [.todorbit v1 and v2 specification and examples](docs/import-protocol/README.md)
+document Smart Import (v1 in published Beta 31 Experimental packages, and v2 on `codex/smart-import-2`). Start with the [Smart Import user guide](docs/import-protocol/AI-GUIDE.md).
 
 ## Architecture & Engineering Principles
 

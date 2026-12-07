@@ -1,5 +1,35 @@
 # Progress
 
+## Smart Import 2.0 implementation and verification (2026-12-07)
+
+Completed the Smart Import 2.0 implementation on `codex/smart-import-2`
+(reconciled with Experimental `d5a1916` at `3e0518d`):
+
+- **Protocol v2 & scalability**: Added dual v1/v2 reader in `todorbit_v1.dart`
+  and `import_document.dart` (`version: 2` admits up to `10,000` items,
+  `40,000` references, `8 MiB` UTF-8 JSON inside `Isolate.run`), while preserving
+  strict v1 backward compatibility (`250` items, `1 MiB`). Batched SQLite
+  duplicate lookups in chunks of `250` in `smart_import_repository.dart`.
+- **Property parity & recurring series**: Added task/subtask multiple titled
+  HTTP(S) `resources`, task/event `recurrence`, `allDay` civil dates, `icon`,
+  `color`, `sequence`, and `reminderMinutes` in `import_plan.dart` and
+  `smart_import_repository.dart`. Added `Edit series` and
+  `Move entire series to Trash` on recurring `EventListGroupView` headers in
+  desktop and mobile workspaces, plus collapsed `Past Events` in desktop Today.
+- **Import History & selective rollback**: Added `listImportHistory`,
+  `previewImportRollback`, `previewRemoveImportByFile`, and transactional
+  `commitImportRollback` protecting modified, completed, ambiguous, and
+  active-timer records by default; wired UI modals in `smart_import_host.dart`.
+- **v2 docs, schema & tests**: Added `todorbit-import-v2.schema.json`,
+  `v2-features.todorbit`, updated `AI-INSTRUCTIONS.txt`, `AI-GUIDE.md`,
+  `SPECIFICATION.md`, `README.md`, and `pubspec.yaml` assets, and passed
+  `smart_import_v2_test.dart`, `todorbit_protocol_test.dart`,
+  `smart_import_safety_test.dart`, `smart_import_intake_test.dart`,
+  `smart_import_preview_test.dart`, `smart_import_migration_test.dart`,
+  `workspace_test.dart`, and `mobile_workspace_test.dart`.
+- **Remaining**: Private Windows/Android acceptance builds, hosted CI/PR
+  integration into Experimental, and owner manual acceptance before public release.
+
 ## Smart Import 2.0 completion audit and checklist checkpoint (2026-12-07)
 
 The [completion matrix](SMART_IMPORT_2_CHECKPOINT.md#completion-audit-2026-12-07)

@@ -81,7 +81,9 @@ flutter:
     - docs/import-protocol/AI-INSTRUCTIONS.txt
     - docs/import-protocol/SPECIFICATION.md
     - docs/import-protocol/schemas/todorbit-import-v1.schema.json
+    - docs/import-protocol/schemas/todorbit-import-v2.schema.json
     - docs/import-protocol/examples/minimal.todorbit
+    - docs/import-protocol/examples/v2-features.todorbit
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

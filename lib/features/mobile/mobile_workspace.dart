@@ -1084,6 +1084,31 @@ class _MobileWorkspaceState extends ConsumerState<MobileWorkspace> {
             return EventListGroupView(
               key: ValueKey(group.key),
               group: group,
+              onEditSeries: openEvent,
+              onTrashSeries: (event) async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Move entire series to Trash?'),
+                    content: Text(
+                      'Move all occurrences of "${event.title}" to Trash?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Move to Trash'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await run(() => c.deleteEventFamily(event));
+                }
+              },
               row: (event) => TodayEventRow(
                 event: event,
                 showDate: true,

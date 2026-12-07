@@ -59,10 +59,18 @@ class PastEventsHeading extends StatelessWidget {
 }
 
 class EventListGroupView extends StatelessWidget {
-  const EventListGroupView({super.key, required this.group, required this.row});
+  const EventListGroupView({
+    super.key,
+    required this.group,
+    required this.row,
+    this.onEditSeries,
+    this.onTrashSeries,
+  });
 
   final EventListGroup group;
   final Widget Function(FixedEvent) row;
+  final void Function(FixedEvent)? onEditSeries;
+  final void Function(FixedEvent)? onTrashSeries;
 
   @override
   Widget build(BuildContext context) {
@@ -74,17 +82,49 @@ class EventListGroupView extends StatelessWidget {
     final next = ordered
         .where((event) => event.endsAt.isAfter(now))
         .firstOrNull;
+    final representative = next ?? ordered.first;
     final date = next == null
         ? 'Recurring event'
         : MaterialLocalizations.of(context)
               .formatShortDate(next.startsAt.toLocal());
+    final hasSeriesMenu = onEditSeries != null || onTrashSeries != null;
     return ExpansionTile(
       key: PageStorageKey(group.key),
       leading: const Icon(Icons.event_repeat_outlined),
-      title: Text((next ?? ordered.first).title),
+      title: Text(representative.title),
       subtitle: Text(
         '$date · ${ordered.length} ${ordered.length == 1 ? 'occurrence' : 'occurrences'}',
       ),
+      trailing: hasSeriesMenu
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<String>(
+                  tooltip: 'Series options',
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      onEditSeries?.call(representative);
+                    } else if (value == 'trash') {
+                      onTrashSeries?.call(representative);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (onEditSeries != null)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit series'),
+                      ),
+                    if (onTrashSeries != null)
+                      const PopupMenuItem(
+                        value: 'trash',
+                        child: Text('Move entire series to Trash'),
+                      ),
+                  ],
+                ),
+                const Icon(Icons.expand_more),
+              ],
+            )
+          : null,
       tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.related),
       childrenPadding: const EdgeInsetsDirectional.only(
         start: AppSpacing.related,

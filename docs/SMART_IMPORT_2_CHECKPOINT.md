@@ -1,5 +1,16 @@
 # Smart Import 2.0 development checkpoint
 
+## Implementation update (2026-12-07)
+
+Following reconciliation with Experimental `d5a1916` (`3e0518d`), the core
+Smart Import 2.0 requirements are implemented and verified on `codex/smart-import-2`:
+- Dual v1/v2 parser and Draft 2020-12 schema (`todorbit-import-v2.schema.json`), removing the 250-item cap for v2 (`10,000` rows, `8 MiB` in `Isolate.run`) while preserving v1 (`250` rows, `1 MiB`).
+- Property parity (`resources` titled HTTP(S) URLs on tasks and subtasks, `recurrence`, `allDay`, `icon`, `color`, `sequence`, `reminderMinutes`).
+- Import History, receipt-backed selective/retroactive rollback, and file-based Remove Previous Import with conservative multi-field matching and default protection for modified/completed/conflicting items.
+- Recurring event series menu (`Edit series`, `Move entire series to Trash`) on desktop and mobile `EventListGroupView` headers, and collapsed `Past Events` in desktop Today.
+- Synchronized v2 docs, examples, `AI-INSTRUCTIONS.txt`, `README.md`, and in-app guidance resources.
+- Pending: private Windows/Android acceptance builds, hosted CI/PR merge, and owner manual acceptance.
+
 ## Completion audit (2026-12-07)
 
 Audited `56132bf` and all eight topic commits from `051b490` against the

@@ -1,11 +1,13 @@
 # Todorbit import format
 
 Use the resources bundled with the enabled app or the files from its
-release tag. Smart Import is available in [Beta 31 Experimental](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19-beta.31)
-for Windows and Android.
+release tag. Smart Import supports `.todorbit` v1 (up to 250 items) and
+v2 (up to 10,000 items, recurrence, titled resource URLs, all-day events,
+icons, colors, reminders, Import History, and selective rollback).
 
 - [Protocol specification and capability matrix](SPECIFICATION.md)
-- [JSON Schema Draft 2020-12](schemas/todorbit-import-v1.schema.json)
+- [v2 JSON Schema (Draft 2020-12)](schemas/todorbit-import-v2.schema.json)
+- [v1 JSON Schema (Draft 2020-12)](schemas/todorbit-import-v1.schema.json)
 - [AI generation guide](AI-GUIDE.md) and [copyable prompt](AI-INSTRUCTIONS.txt)
 
 ## Examples
@@ -16,7 +18,8 @@ the preview before using them for real planning.
 
 | File | Shows |
 | --- | --- |
-| [Minimal](examples/minimal.todorbit) | One task |
+| [Minimal](examples/minimal.todorbit) | One task (v1) |
+| [v2 Features](examples/v2-features.todorbit) | Recurrence, titled resource URLs, all-day event, icons, colors, reminders (v2) |
 | [Course](examples/course.todorbit) | Category, project, sections and lecture subtasks |
 | [Checklists](examples/checklists.todorbit) | Named group, manual order, completion and an ungrouped item |
 | [Dependencies](examples/dependencies.todorbit) | Local prerequisites, completed status and priority |

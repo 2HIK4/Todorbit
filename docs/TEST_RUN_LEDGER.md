@@ -1,5 +1,17 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 implementation verification (2026-12-07)
+
+Scope is Smart Import 2.0 implementation on `codex/smart-import-2` after
+merging Experimental `d5a1916`.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `todorbit_protocol_test.dart`) | **PASS**, `.buildlog/verify/20261207-190406-1644/result.json`. Passed `dart format`, `flutter analyze`, `5` v2 tests (>250 subtasks, resources, recurrence, allDay, history, rollback, file recovery, event series header menu), `5` protocol tests, and `git diff --check`. |
+| `verify.ps1 -Mode Quick` (`smart_import_safety_test.dart`, `smart_import_intake_test.dart`, `smart_import_preview_test.dart`, `smart_import_migration_test.dart`) | **PASS**, `.buildlog/verify/20261207-190521-9691/result.json`. Passed `10` safety, `2` intake, `2` preview, and `1` migration test, plus formatting and analysis. |
+| `verify.ps1 -Mode Quick` (`workspace_test.dart`, `mobile_workspace_test.dart`) | **PASS**, `.buildlog/verify/20261207-190727-5461/result.json`. Passed `16` desktop and `27` mobile workspace tests, plus formatting and analysis. |
+| Private Windows/Android candidate builds & hosted CI | **PENDING**, tracked for release acceptance and owner review. |
+
 ## Smart Import 2.0 audit and checklist correction (2026-12-07)
 
 - **FAIL reproduced**, TDAT Quick `.buildlog/verify/20261207-180611-1507/result.json`.

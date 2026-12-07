@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-05T22:33:07.7829861+03:00",
-    "TotalTests":  253,
+    "GeneratedAt":  "2026-12-07T18:58:05.3688383+03:00",
+    "TotalTests":  254,
     "Metrics":  {
-                    "TotalExecutableSuites":  249,
+                    "TotalExecutableSuites":  250,
                     "DeveloperTools":  4,
-                    "DartUnitAndWidgetSuites":  222,
+                    "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  24,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1441
+                    "EstimatedIndividualTestCases":  1468
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -2873,6 +2873,26 @@
                                     ],
                       "EvidenceReuse":  "Eligible",
                       "Description":  "Automated Flutter test suite: smart_import_safety_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
+                      "Id":  "test:smart_import_v2_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_v2_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_v2_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_v2_test",
                       "Prerequisites":  [
                                             "flutter_sdk",
                                             "pub_get"

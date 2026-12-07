@@ -1,13 +1,22 @@
-# Todorbit Smart Import protocol v1
+# Todorbit Smart Import protocol (v1 and v2)
 
-V1 is a single UTF-8 JSON object in a file ending in .todorbit. The
-required format identifier is "todorbit-import" and the version is the
-integer 1. The optional media type is application/vnd.todorbit.import+json.
-An optional leading UTF-8 BOM is accepted. Save examples without a BOM.
+V1 and V2 are single UTF-8 JSON objects in a file ending in `.todorbit`. The
+required format identifier is `"todorbit-import"` and `version` is `1` or `2`.
+The optional media type is `application/vnd.todorbit.import+json`. An optional
+leading UTF-8 BOM is accepted. Save examples without a BOM.
 
-The companion JSON Schema uses Draft 2020-12 and the identifier
-urn:todorbit:import:v1. Validate with local references and enable date and
-date-time format checks. Apply needs application validation as well.
+The companion JSON Schemas use Draft 2020-12:
+- `urn:todorbit:import:v2` ([todorbit-import-v2.schema.json](schemas/todorbit-import-v2.schema.json)) — up to `10,000` items, `40,000` references, `8 MiB` UTF-8 JSON; adds `resources` (HTTP/HTTPS titled URLs on tasks and subtasks), `recurrence`, `allDay` events, `icon`, `color`, `sequence`, and `reminderMinutes`.
+- `urn:todorbit:import:v1` ([todorbit-import-v1.schema.json](schemas/todorbit-import-v1.schema.json)) — up to `250` items, `1,000` references, `1 MiB` UTF-8 JSON; preserved unchanged for backward compatibility.
+
+Validate with local references and enable `date` and `date-time` format checks.
+Apply needs application validation as well.
+
+## Import History and Rollback
+
+- Committed imports record device-local provenance in `smart_import_receipts` (draft ID, plan digest, source digest, committed timestamp, and created record IDs + initial revisions).
+- **Import history & rollback** previews exact matches, modified items, completed tasks, and active timer conflicts before moving selected items to Trash in a single transaction. Modified and completed items are protected by default unless explicitly confirmed.
+- **Remove previous import** accepts the original `.todorbit` file when receipts are unavailable, routes to receipt-backed rollback if a matching `sourceDigest` exists, and otherwise requires conservative multi-attribute matching (never removing unrelated items solely by title).
 
 ## Document and collections
 
