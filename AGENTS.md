@@ -4,6 +4,10 @@ Read the [Todorbit Permanent Engineering Protocol](docs/TODORBIT_ENGINEERING_PRO
 and its Definition of Done before editing. Use this file to find the applicable
 repository and subsystem requirements.
 
+Codex, Gemini and OpenCode share this entry point. OpenCode discovers
+`.agents/skills` and loads the protocol through `opencode.json`; see
+[OpenCode integration](docs/OPENCODE_INTEGRATION.md).
+
 ## Scope and safety
 
 - Todorbit is a local-first Flutter productivity app targeting Windows 10/11 and Android. Windows 11 remains the primary desktop test platform. Preserve the Windows release while developing Android; see [Android acceptance and parity](docs/ANDROID.md). Keep the iOS scaffold outside this task.
@@ -55,7 +59,7 @@ repository and subsystem requirements.
 - Use connected Dart/Flutter MCP diagnostics and live inspection when relevant. Visually verify UI in an isolated profile when practical. Never test against personal data; verify child-process `APPDATA`, `LOCALAPPDATA` and resolved profile first.
 - Calendar performance fixes need comparable Profile or Release traces using the same isolated populated fixture. Report UI and raster timings separately and preserve recurrence window, gesture and write contracts.
 - Native painting, shell attachment, input, DPI or menu changes require native Release/self-test plus the relevant [manual widget checklist](docs/windows-widget.md). Automated tests do not prove physical Windows behavior; report unobserved behavior accurately.
-- Review diffs and run `git diff --check`. Do not commit builds, caches, secrets, credentials or machine-specific settings.
+- Review diffs and run `git diff --check`. Report **PASS**, **FAIL**, **BLOCKED** or **NOT RUN** with evidence, and checkpoint long tasks. Do not commit builds, caches, secrets, credentials or machine-specific settings.
 - Preserve the existing maintainer-approved Android signer (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`) for updates; never create, expose, or rotate signing keys without explicit authorization. Verify certificates against the prior published APK and keep `ANDROID-PLAY-SHA256SUMS.txt` separate from `ANDROID-SHA256SUMS.txt`.
 - Keep CI supply-chain hygiene intact: pin external GitHub Actions to 40-hex commit SHAs with `persist-credentials: false`, preserve explicit `permissions:` and aggregate `CI Gate` contracts (`tools/check_security_hygiene.py`), keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), and never claim GitHub build provenance attestations equal Windows Authenticode signing.
 - Android publication requires the normal signing candidate at a code above the published floor. Keep verification-only artifacts out of GitHub releases and Play submissions. See [Android signing](docs/ANDROID_RELEASE.md).

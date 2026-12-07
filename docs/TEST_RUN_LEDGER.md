@@ -1,5 +1,41 @@
 # Persistent test run ledger
 
+## Local OpenCode optimization (2026-12-06)
+
+OpenCode Desktop and CLI 2.4.5 on branch `codex/todorbit-engineering-protocol`
+at `9517ce6` with existing uncommitted integration work. The project change
+is limited to Governance and its documentation. Local model and environment
+experiments have separate receipts under `D:\LocalLLM\Optimization\results`.
+
+| Check | Result |
+| --- | --- |
+| `./tools/dev/verify.ps1 -Mode Governance` | **PASS**. Static route validation, 29 tests and `git diff --check HEAD` exited 0. Receipt `.buildlog/verify/20261206-160526-1017/result.json`. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**. Three canonical skills, 102 project rules and 47 effective permission cases. |
+| `permission_probe.py` | **PASS**. Six disposable OpenCode runtime cases for source read, scratch write, two protected credential reads, reviewer write and unauthorized tag. No production credential was accessed. |
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode on branch `codex/todorbit-engineering-protocol` at
+`9517ce6`. Three pre-existing untracked storage and architecture-audit documents
+were preserved. Host: Windows 11 10.0.26200, OpenCode 2.4.5, Flutter 3.47.7,
+Dart 3.13.5, Python 3.14.5, Windows PowerShell 5.1.26100. The changed
+boundaries are developer instructions, OpenCode configuration and governance
+tooling; no application source, build output, profile or device was touched.
+
+| Invocation and purpose | Result and necessity |
+| --- | --- |
+| `python tools/dev/check-docs.py` | **Passed**, 0 developer instruction, link, map, protocol-contract and catalog errors. |
+| `python -m unittest tools.test_dev_governance -v` during implementation | **27 passed**. Added loader, protocol-contract, required-rule, last-match, bare-shell, legacy-field and duplicate-skill fixtures. |
+| `python tools/dev/check-opencode.py --require-cli` | **Passed.** The active project document loaded `docs/TODORBIT_ENGINEERING_PROTOCOL.md`; all 94 project permission rules reached the built-in `build` agent; `plan` and the read-only `reviewer` subagent were registered; the three canonical skills resolved from `.agents/skills` with loadable bodies; 43 permission cases passed. |
+| `./tools/dev/verify.ps1 -Mode Governance` | **Passed.** All 3 steps exited 0: validator, 27 governance tests and `git diff --check HEAD`. Receipt at `.buildlog/verify/20261205-191555-1943/result.json`. |
+| `opencode debug config`, `opencode debug agents`, `opencode api skill.list` | **Passed.** Used as the live source for the dedicated check and to confirm global plus project configuration merge order. |
+| Harmless permission fixtures | **Passed runtime boundary.** Writes to `.buildlog/oc-permission-fixture.env` and `.buildlog/oc-permission-fixture/key.properties` were rejected with `permission.rejected`, `shutdown /?` was rejected as a denied shell command, and a `.env.example` fixture was created, read and deleted. No fixture remained; the interactive ask prompt was not exercised. |
+
+Codex CLI was not installed; Gemini CLI 0.45.0 was version-checked but no
+session was started. Desktop skill-selector interaction and native Codex/Gemini
+context loading are tracked in [Deferred verification](DEFERRED_VERIFICATION.md).
+No push, publication or release was performed.
+
 ## Beta 32 hosted timer regression and repair (2026-12-05)
 
 - **FAIL, protected workflow Windows prerequisite.**

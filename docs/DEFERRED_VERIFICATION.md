@@ -1,5 +1,30 @@
 # Deferred Verification Backlog
 
+## OpenCode integration (2026-12-05)
+
+- **Verified locally.** Static loader/permission governance, the 27-test
+  governance suite, the live OpenCode skill/agent/permission check, and the
+  repository Governance mode passed. The live check resolved the three canonical
+  skills from `.agents/skills`, found the `build`/`plan` agents with the expected
+  rules, and confirmed the read-only `reviewer` subagent across 43 permission
+  cases. A harmless runtime check rejected `*.env` and nested `*key.properties`
+  writes and `shutdown /?`, and allowed a deleted `.env.example` fixture. Codex
+  and Gemini entry files and configurations were not modified; Governance still
+  validates their imports.
+- **Interactive approval pending.** The ask prompt itself, including rejection
+  and cancellation, was not exercised because it requires owner interaction.
+- **Level 3 pending.** Start an actual Codex desktop session and a Gemini CLI
+  session in this repository to confirm their native context load and a
+  read-only response. The Codex CLI is not installed on this host; the Gemini
+  CLI is installed but was only version-checked. Do not treat this as a
+  regression.
+- **Manual UI pending.** Open the OpenCode desktop skill selector and invoke
+  `ultimate-ui-ux` from the UI. The API and `skill` tool loading path was
+  verified; a pointer-driven selector check was not performed.
+- **Hosted verification pending.** The integration is preserved on local branch
+  `maintenance/opencode-governance-and-cleanup`, based on Experimental
+  `051b49058a`. A future push and PR require owner authorization.
+
 ## Normal release and Smart Import promotion
 
 The owner authorized deferring optional live Drive backup and Sync,

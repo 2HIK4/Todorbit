@@ -1,5 +1,27 @@
 # Progress
 
+## Local OpenCode optimization (2026-12-06)
+
+Local inference tooling and receipts are under `D:\LocalLLM\Optimization`.
+The source at this checkpoint was `9517ce6` with the OpenCode integration
+uncommitted. Governance passed
+29 tests and the Git diff check in `.buildlog/verify/20261206-160526-1017/result.json`,
+and the live OpenCode check passed 47 effective permission cases and six disposable
+runtime cases.
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode as a supported Todorbit coding agent without changing
+application behavior. Added a root `opencode.json` loader for the Permanent
+Engineering Protocol and approval boundaries, a global
+`~/.config/opencode/AGENTS.md` working-preference loader, and a shared guide at
+[OpenCode integration](OPENCODE_INTEGRATION.md). OpenCode discovers the
+canonical `.agents/skills` directly; no OpenCode-specific skill copies or
+commands were added. Extended `tools/dev/check-docs.py`, its governance
+self-tests and `tools/dev/check-opencode.py` for static and live discovery
+checks, including a read-only `reviewer` subagent with independent deny rules.
+The protocol now owns a concise agent task contract and status vocabulary.
+
 ## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
 
 - Allocate 1.0.19 build 56 for a normal release visible to both old

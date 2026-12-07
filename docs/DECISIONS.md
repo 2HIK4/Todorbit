@@ -1,5 +1,29 @@
 # Decisions
 
+## 2026-12-06 Local OpenCode profiles
+
+Keep hardware-specific inference settings, selectable local profiles and
+compact skill entry points in the local OpenCode installation. The repository
+continues to load the full Permanent Engineering Protocol, the canonical skills
+and the same project permissions. The local profiles select loopback inference
+and use agent-level limits for shell, external access and publication. TDAT
+remains the source of repository verification.
+
+## 2026-12-05 OpenCode integration
+
+Share the root instructions and canonical skills with OpenCode instead of
+creating OpenCode-specific copies. Use a root `opencode.json` for the protocol
+instruction and approval boundaries, a global `~/.config/opencode/AGENTS.md` for
+cross-project working preferences, and `.agents/skills` for skill discovery.
+Keep the Codex and Gemini context files as imports and leave their
+authentication/configuration untouched. Validate loader, skill-route and
+permission-ordering contracts in Governance; use the read-only live check when
+the OpenCode CLI is available. Add one project `reviewer` subagent with its own
+deny rules for independent review; do not add a verifier agent because TDAT owns
+deterministic verification. Do not add slash commands that duplicate the
+protocol or run shell outside the agent approval flow. See
+[OpenCode integration](OPENCODE_INTEGRATION.md).
+
 ## 2026-12-05 Timer interval timestamp compatibility
 
 Keep the existing SQLite constraint and Sync wire schema. When Dart's

@@ -1,8 +1,8 @@
 # Todorbit Permanent Engineering Protocol
 
 This protocol governs work by maintainers and all coding agents, including
-Codex, Gemini, Antigravity and Claude. Apply it before changes and again when
-reviewing or handing them over.
+Codex, Gemini, OpenCode, Antigravity and Claude. Apply it before changes and
+again when reviewing or handing them over.
 
 ## Authority and discovery
 
@@ -26,12 +26,44 @@ reviewing or handing them over.
    execute those checks. Escalate inconsistencies to the owning document or
    tool, and correct them there.
 
-Gemini CLI and Claude Code import the root entry via their native context files.
-Antigravity supports the root entry directly. For another client that does not
+Codex, OpenCode and Antigravity support the root entry directly. OpenCode also
+discovers the canonical skills in `.agents/skills` and loads this protocol
+through the project `opencode.json` loader. Gemini CLI and Claude Code import
+the root entry via their native context files. For another client that does not
 discover it automatically, start the task by explicitly loading `AGENTS.md`.
+[OpenCode instructions](https://opencode.ai/docs/instructions/),
 [Gemini CLI context](https://geminicli.com/docs/cli/gemini-md/),
 [Claude Code instructions](https://code.claude.com/docs/en/memory),
-[Antigravity rules](https://antigravity.google/docs/rules/).
+[Antigravity rules](https://antigravity.google/docs/rules/). See the
+[OpenCode integration guide](OPENCODE_INTEGRATION.md) for loader, permission
+and live-discovery details.
+
+## Agent task contract
+
+Before implementation, state the objective, scope, explicit non-goals, measurable
+acceptance criteria, affected boundaries and the checks that prove completion.
+Then:
+
+1. Base material decisions on source, configuration or runtime evidence. Mark
+   assumptions and unknowns instead of filling gaps with guesses.
+2. Inspect Git and worktrees before editing. Preserve unrelated changes and never
+   use reset, clean, restore or overwrite as a recovery shortcut.
+3. Run the smallest risk-based verification, then widen only for shared,
+   data-safety, integration or release boundaries. Reuse valid receipts instead
+   of repeating unchanged checks.
+4. Obtain independent review for high-risk or safety-critical changes. Disclose
+   self-review when a separate reviewer is unavailable and leave required
+   independent sign-off outstanding.
+5. Report exactly **PASS**, **FAIL**, **BLOCKED** or **NOT RUN**, with the command,
+   receipt and limitation. Do not report unverified behavior as passed.
+6. Checkpoint long or interrupted work in [Progress](PROGRESS.md) and
+   [Deferred verification](DEFERRED_VERIFICATION.md) with branch, commit, dirty
+   state, completed work, blocker, next action and resume command.
+7. For recurring agent failures, identify the cause, add prevention to the owning
+   skill or guide, and add a durable regression check where practical.
+
+This section owns task-level status and handoff vocabulary. The permanent
+policies below own the underlying safety and verification safeguards.
 
 ## Permanent policies
 
