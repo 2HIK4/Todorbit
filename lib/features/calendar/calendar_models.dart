@@ -30,6 +30,7 @@ class CalendarItem {
     this.origin = CalendarItemOrigin.live,
     this.draftRef,
     this.hasDraftIssue = false,
+    this.hasBlockingError = false,
   });
 
   final String id;
@@ -74,18 +75,28 @@ class CalendarItem {
   final CalendarItemOrigin origin;
   final CalendarDraftRef? draftRef;
   final bool hasDraftIssue;
+  final bool hasBlockingError;
 
   bool get readOnly => origin == CalendarItemOrigin.existing;
   String get displayTitle => title;
   String? get originLabel => switch (origin) {
     CalendarItemOrigin.existing => 'Existing',
-    CalendarItemOrigin.proposed => hasDraftIssue ? 'Needs review' : 'Proposed',
+    CalendarItemOrigin.proposed =>
+      hasBlockingError
+          ? 'Blocking error'
+          : hasDraftIssue
+          ? 'Warning'
+          : 'Proposed',
     CalendarItemOrigin.live => null,
   };
   String get semanticSummary => switch (origin) {
     CalendarItemOrigin.existing => 'Existing (read-only): $title',
     CalendarItemOrigin.proposed =>
-      'Proposed${hasDraftIssue ? ' (needs review)' : ''}: $title',
+      'Proposed${hasBlockingError
+          ? ' (blocking error)'
+          : hasDraftIssue
+          ? ' (needs review)'
+          : ''}: $title',
     CalendarItemOrigin.live => title,
   };
 
@@ -119,6 +130,7 @@ class CalendarItem {
       origin: origin,
       draftRef: draftRef,
       hasDraftIssue: hasDraftIssue,
+      hasBlockingError: hasBlockingError,
     );
   }
 }

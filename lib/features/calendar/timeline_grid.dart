@@ -411,22 +411,22 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
     final itemWidth =
         (placement.widthFraction * availableWidth) - config.overlapSpacing;
 
-    final accent = widget.colorResolver != null
-        ? widget.colorResolver!(item)
-        : (item.colorValue != null ? Color(item.colorValue!) : scheme.primary);
+    final importStyle = resolveCalendarImportStyle(context, item);
+    final accent =
+        importStyle?.accent ??
+        (widget.colorResolver != null
+            ? widget.colorResolver!(item)
+            : (item.colorValue != null
+                  ? Color(item.colorValue!)
+                  : scheme.primary));
 
     final isCancelled = item.isCancelled;
-    final cardBg = item.readOnly
-        ? scheme.surfaceContainerHighest
-        : item.hasDraftIssue
-        ? Color.alphaBlend(
-            Color.lerp(scheme.surface, scheme.error, 0.14)!,
-            scheme.surface,
-          )
-        : Color.alphaBlend(
-            Color.lerp(scheme.surface, accent, isCancelled ? 0.08 : 0.17)!,
-            scheme.surface,
-          );
+    final cardBg =
+        importStyle?.fill ??
+        Color.alphaBlend(
+          Color.lerp(scheme.surface, accent, isCancelled ? 0.08 : 0.17)!,
+          scheme.surface,
+        );
     final hasAlarm =
         item.event != null &&
         !isCancelled &&
@@ -451,13 +451,13 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
               border: Border.all(
                 color: _keyboardFocusedItemId == item.id
                     ? scheme.primary
-                    : item.hasDraftIssue
-                    ? scheme.error
-                    : item.readOnly
-                    ? scheme.outlineVariant
-                    : accent.withValues(alpha: isCancelled ? 0.35 : 0.55),
-                width: _keyboardFocusedItemId == item.id || item.hasDraftIssue
-                    ? 2
+                    : importStyle?.border ??
+                          accent.withValues(alpha: isCancelled ? 0.35 : 0.55),
+                width:
+                    _keyboardFocusedItemId == item.id ||
+                        item.hasDraftIssue ||
+                        (importStyle != null && !item.readOnly)
+                    ? 1.5
                     : 1,
               ),
             ),
@@ -952,19 +952,14 @@ class _TimelineDayColumnState extends State<TimelineDayColumn> {
               children: [
                 if (showLeadingIcon) ...[
                   Icon(
-                    item.readOnly
-                        ? Icons.lock_outline
-                        : item.hasDraftIssue
-                        ? Icons.warning_amber_rounded
-                        : item.kind == CalendarItemKind.event
-                        ? iconForKey(item.iconName, Icons.event_outlined)
-                        : Icons.schedule,
+                    resolveCalendarImportStyle(context, item)?.icon ??
+                        (item.kind == CalendarItemKind.event
+                            ? iconForKey(item.iconName, Icons.event_outlined)
+                            : Icons.schedule),
                     size: 12,
-                    color: item.hasDraftIssue
-                        ? scheme.error
-                        : item.readOnly
-                        ? scheme.onSurfaceVariant
-                        : accent,
+                    color:
+                        resolveCalendarImportStyle(context, item)?.foreground ??
+                        accent,
                   ),
                   const SizedBox(width: 4),
                 ],

@@ -18,6 +18,7 @@ import '../calendar/calendar_month_view.dart';
 import '../calendar/calendar_presentation.dart';
 import '../calendar/calendar_week_view.dart';
 import '../shared/app_spacing.dart';
+import '../shared/app_theme_tokens.dart';
 import '../shared/status_notice.dart';
 import 'import_preview_support.dart';
 
@@ -298,6 +299,10 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
     }
     final result = {for (final date in days) date: <CalendarItem>[]};
     final byKey = {for (final date in days) localDate(date): date};
+    final errors = {
+      for (final item in widget.plan.diagnostics)
+        if (item.severity == ImportSeverity.error) item.row,
+    };
     final issues = {
       for (final item in widget.plan.diagnostics)
         if (item.severity != ImportSeverity.info) item.row,
@@ -351,6 +356,7 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
               origin: CalendarItemOrigin.proposed,
               draftRef: _ref(row),
               hasDraftIssue: issues.contains(row.index),
+              hasBlockingError: errors.contains(row.index),
               colorValue: color,
             ),
             row.text(field),
@@ -370,8 +376,10 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
               origin: CalendarItemOrigin.proposed,
               startsAt: start,
               endsAt: end,
+              allDay: row.fields['allDay'] == true,
               draftRef: _ref(row),
               hasDraftIssue: issues.contains(row.index),
+              hasBlockingError: errors.contains(row.index),
               colorValue: color,
             ),
           );
@@ -430,52 +438,91 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
   }
 
   Color _color(CalendarItem item) {
-    final scheme = Theme.of(context).colorScheme;
-    if (item.hasDraftIssue) return scheme.error;
-    if (item.readOnly) return scheme.outline;
-    if (item.colorValue case final int color) return Color(color);
-    return item.kind == CalendarItemKind.session
-        ? scheme.tertiary
-        : scheme.primary;
+    final tokens = TodorbitThemeTokens.of(context);
+    if (item.hasBlockingError) return tokens.importErrorAccent;
+    if (item.hasDraftIssue) return tokens.importWarningAccent;
+    if (item.readOnly) return tokens.importExistingBorder;
+    return tokens.importProposedAccent;
   }
 
   Widget _legend(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = TodorbitThemeTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
-    Widget item(IconData icon, Color color, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-      ],
+    Widget pill({
+      required IconData icon,
+      required Color fill,
+      required Color border,
+      required Color foreground,
+      required String label,
+    }) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: foreground),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: textTheme.labelSmall?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.content,
         vertical: AppSpacing.gap,
       ),
       child: Wrap(
-        spacing: AppSpacing.content,
+        spacing: AppSpacing.gap,
         runSpacing: AppSpacing.gap,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (showExisting)
-            item(
-              Icons.lock_outline,
-              scheme.onSurfaceVariant,
-              'Existing (read-only)',
+            pill(
+              icon: Icons.lock_outline,
+              fill: tokens.importExistingFill,
+              border: tokens.importExistingBorder,
+              foreground: tokens.importExistingForeground,
+              label: 'Existing (read-only)',
             ),
-          item(Icons.add_circle_outline, scheme.primary, 'Proposed'),
-          item(Icons.warning_amber_rounded, scheme.error, 'Needs review'),
+          pill(
+            icon: Icons.add_circle_outline,
+            fill: tokens.importProposedFill,
+            border: tokens.importProposedBorder,
+            foreground: tokens.importProposedForeground,
+            label: 'Proposed',
+          ),
+          pill(
+            icon: Icons.warning_amber_rounded,
+            fill: tokens.importWarningFill,
+            border: tokens.importWarningAccent,
+            foreground: onSurface,
+            label: 'Warning',
+          ),
+          pill(
+            icon: Icons.error_outline,
+            fill: tokens.importErrorFill,
+            border: tokens.importErrorAccent,
+            foreground: onSurface,
+            label: 'Blocking error',
+          ),
           if (widget.plan.skipped > 0)
-            item(
-              Icons.visibility_off_outlined,
-              scheme.onSurfaceVariant,
-              '${widget.plan.skipped} excluded',
+            pill(
+              icon: Icons.visibility_off_outlined,
+              fill: tokens.importExcludedFill,
+              border: tokens.importExcludedBorder,
+              foreground: tokens.importExistingForeground,
+              label: '${widget.plan.skipped} excluded',
             ),
         ],
       ),
@@ -531,38 +578,52 @@ class _ImportCalendarPreviewState extends State<ImportCalendarPreview> {
             ),
           ),
         for (final item in onDay)
-          Semantics(
-            label: item.semanticSummary,
-            child: Card(
-              elevation: 0,
-              color: item.readOnly
-                  ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : item.hasDraftIssue
-                  ? Theme.of(context).colorScheme.errorContainer
-                        .withValues(alpha: 0.45)
-                  : Theme.of(context).colorScheme.primaryContainer
-                        .withValues(alpha: 0.32),
-              margin: const EdgeInsets.symmetric(vertical: 2),
-              child: ListTile(
-                leading: Icon(
-                  item.readOnly
-                      ? Icons.lock_outline
-                      : item.hasDraftIssue
-                      ? Icons.warning_amber_rounded
-                      : Icons.add_circle_outline,
-                  color: _color(item),
+          Builder(
+            builder: (context) {
+              final style = resolveCalendarImportStyle(context, item);
+              return Semantics(
+                label: item.semanticSummary,
+                child: Card(
+                  elevation: 0,
+                  color: style?.fill,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color:
+                          style?.border ??
+                          Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  child: ListTile(
+                    leading: Icon(
+                      style?.icon ?? Icons.event_outlined,
+                      color: style?.foreground,
+                    ),
+                    title: Text(
+                      item.displayTitle,
+                      style: TextStyle(
+                        color: style?.foreground,
+                        fontWeight: !item.readOnly ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${item.originLabel ?? ''} · ${item.allDay
+                          ? 'All day'
+                          : item.isTimed
+                          ? '${calendarTimeLabel(context, item.startsAt!)} – ${calendarTimeLabel(context, item.endsAt!)}'
+                          : item.subtitle ?? 'Planned day'}',
+                      style: TextStyle(
+                        color: style?.foreground.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    onTap: item.readOnly || widget.busy
+                        ? null
+                        : () => _tap(item),
+                  ),
                 ),
-                title: Text(item.displayTitle),
-                subtitle: Text(
-                  '${item.originLabel ?? ''} · ${item.allDay
-                      ? 'All day'
-                      : item.isTimed
-                      ? '${calendarTimeLabel(context, item.startsAt!)} – ${calendarTimeLabel(context, item.endsAt!)}'
-                      : item.subtitle ?? 'Planned day'}',
-                ),
-                onTap: item.readOnly || widget.busy ? null : () => _tap(item),
-              ),
-            ),
+              );
+            },
           ),
       ],
     );

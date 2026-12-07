@@ -1,5 +1,13 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 final visual refinement verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| `.\dev screenshot smart-import` (Graphite Neutral Silver + Compact Dark + Wide Light) | **PASS**, `.buildlog/lab/screenshots/smart-import-0e420e4cd444449c91c8abb952024493/result.json` (`12` PNGs captured, including `1440x900` Day/Week/Month/List, `900x700` compact desktop, and `320x700` 150%-text mobile; preserved under `D:\AI_Projects\TodorbitDevVerification\dev-8-visual`). |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `smart_import_preview_test.dart`, `smart_import_performance_benchmark_test.dart`) | **PASS**, `.buildlog/verify/20261208-002747-5960/result.json`. Passed `dart format`, `flutter analyze`, `6` v2 tests, `6` preview/Graphite tests, `12` large-import benchmark tests, and `git diff --check`. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261208-002928-0856/result.json` (0 doc errors, 34 governance tests, 254 registered tests). |
+
 ## Smart Import 2.0 UX refinement verification (2026-12-07)
 
 | Check | Result and receipt |

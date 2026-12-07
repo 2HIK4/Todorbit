@@ -1,5 +1,13 @@
 # Progress
 
+## Smart Import 2.0 final visual refinement (2026-12-08)
+
+Resolved the two remaining Dev 7 visual requirements on `feature/todorbit-beta27-refinement`:
+
+- **Calendar preview color differentiation**: Added dedicated semantic import tokens in `TodorbitThemeTokens` (`importProposedFill`/`Border`/`Accent`/`Foreground`, `importExistingFill`/`Border`/`Foreground`, `importWarning*`, `importError*`, `importExcluded*`) and `resolveCalendarImportStyle` in `calendar_presentation.dart`. Proposed items render with unmistakable cobalt blue across Day, Week (including untimed/all-day pills), Month, TimelineGrid, Agenda, and List preview even under `Graphite Neutral Silver`, while existing live items stay subdued neutral gray and matching legend pills reflect exact card colors.
+- **Smart Import List workspace redesign**: Added a compact header with readiness badge and stable `List`/`Calendar` switcher, a `1040px` desktop content rail keeping search bounded (`300px`) and overflow menus close to items, hierarchical Category -> Project -> Task -> Subtask cards with `24px` indentation and vertical guide lines, attached inline metadata chips (with prerequisite title `After: <title>`), and a sticky bottom summary bar (`<counts> · <issues>` + `Review and apply`).
+- **Canonical skill & TDAT**: Strengthened `.agents/skills/ultimate-ui-ux/SKILL.md` and `references/design-standards.md` with perceptual neutral-theme differentiation, hierarchy/metadata attachment, desktop action proximity, and rendered inspection gates; updated `Lab.psm1` (`smart-import` capture count `>= 12`).
+
 ## Smart Import 2.0 Dev 6 UX refinement & skill updates (2026-12-07)
 
 Resolved all 8 owner acceptance UX findings on `feature/todorbit-beta27-refinement`:

@@ -15,8 +15,10 @@ import 'package:life_manager/data/privacy_store.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/smart_import/import_document.dart';
 import 'package:life_manager/domain/smart_import/import_plan.dart';
+import 'package:life_manager/features/calendar/calendar_contracts.dart';
 import 'package:life_manager/features/calendar/calendar_models.dart';
 import 'package:life_manager/features/shared/app_theme.dart';
+import 'package:life_manager/features/shared/app_theme_tokens.dart';
 import 'package:life_manager/features/calendar/calendar_week_view.dart';
 import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/features/shared/editor_title_field.dart';
@@ -240,7 +242,9 @@ void main() {
             start.toUtc(),
           );
         }
-        await tester.tap(find.text('List'));
+        await tester.tap(
+          find.bySemanticsIdentifier('smart_import.preview.list'),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(title));
         await tester.pumpAndSettle();
@@ -464,7 +468,11 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       await files.triggerAvailable();
-      for (var i = 0; i < 40 && find.text('Dropped Task').evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 40 && find.text('Dropped Task').evaluate().isEmpty;
+        i++
+      ) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
         );
@@ -472,6 +480,207 @@ void main() {
       }
       expect(find.text('Dropped Task'), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Graphite neutral theme preserves bright blue proposed vs gray existing distinction and desktop list hierarchy',
+    (tester) async {
+      final fixture = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('todorbit-graphite-preview-'),
+      ))!;
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final app = AppController(
+        LifeRepository(database),
+        backupService: BackupService(File('${fixture.path}/preview.sqlite')),
+      );
+      final privacy = (await tester.runAsync(
+        () async => PrivacyManager(
+          PrivacyStore(File('${fixture.path}/privacy.json')),
+          const PrivacySettings(enabled: false, lockOnLaunch: false),
+        ),
+      ))!;
+      addTearDown(() async {
+        await privacy.shutdown();
+        privacy.dispose();
+        app.dispose();
+        try {
+          await fixture.delete(recursive: true);
+        } on FileSystemException {
+          // Ignore transient Windows temp directory handle lock.
+        }
+      });
+      await tester.runAsync(loadReviewFonts);
+
+      final today = DateTime.now();
+      final dayStr =
+          '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+      final start = DateTime(today.year, today.month, today.day, 10);
+      final end = start.add(const Duration(hours: 1));
+      final pStart = DateTime(today.year, today.month, today.day, 14);
+      final pEnd = pStart.add(const Duration(hours: 1));
+
+      await tester.runAsync(() async {
+        await app.repository.addTask(
+          TaskDraft(title: 'Existing live task', scheduledDate: dayStr),
+        );
+        await app.repository.addEvent(
+          EventDraft(
+            title: 'Existing live event',
+            startsAt: start,
+            endsAt: end,
+          ),
+        );
+        await app.smartImport!.create(
+          ImportDocument(
+            protocolVersion: 2,
+            title: 'Weekly Engineering Sprint',
+            rows: [
+              ImportRow(ImportKind.category, 'cat-eng', const {
+                'title': 'Engineering',
+              }),
+              ImportRow(ImportKind.project, 'proj-core', const {
+                'title': 'Core Platform',
+                'categoryId': 'cat-eng',
+              }),
+              ImportRow(ImportKind.task, 'task-outline', {
+                'title': 'Draft architecture outline',
+                'projectId': 'proj-core',
+                'priority': 2,
+                'scheduledDay': dayStr,
+                'resources': [
+                  {'title': 'Spec', 'url': 'https://example.com/spec'},
+                ],
+              }),
+              ImportRow(ImportKind.task, 'task-sub', const {
+                'title': 'Write schema migration',
+                'parentId': 'task-outline',
+                'projectId': 'proj-core',
+              }),
+              ImportRow(ImportKind.task, 'task-ship', {
+                'title': 'Publish Dev build',
+                'projectId': 'proj-core',
+                'priority': 3,
+                'scheduledDay': dayStr,
+                'dependsOn': ['task-outline'],
+              }),
+              ImportRow(ImportKind.event, 'evt-review', {
+                'title': 'Design review',
+                'projectId': 'proj-core',
+                'startsAt': pStart.toUtc().toIso8601String(),
+                'endsAt': pEnd.toUtc().toIso8601String(),
+              }),
+            ],
+          ),
+        );
+      });
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1440, 900);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(
+            Brightness.dark,
+            ThemePalette.graphiteSilver,
+          ).copyWith(platform: TargetPlatform.windows),
+          builder: (context, child) =>
+              RepaintBoundary(key: reviewCaptureKey, child: child!),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () =>
+                    openSmartImportPreview(context, app: app, privacy: privacy),
+                child: const Text('Open graphite preview'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Open graphite preview'));
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 80));
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
+      });
+
+      // Verify semantic import tokens under Graphite Neutral Silver.
+      final tokens = TodorbitThemeTokens.of(
+        tester.element(find.text('Weekly Engineering Sprint')),
+      );
+      expect(
+        (tokens.importProposedFill.b * 255).round(),
+        greaterThan((tokens.importProposedFill.r * 255).round() + 40),
+      );
+      expect(
+        (tokens.importExistingFill.r - tokens.importExistingFill.b).abs(),
+        lessThan(0.05),
+      );
+
+      // Verify bounded search box width on 1440px desktop and prerequisite title.
+      final searchRect = tester.getRect(find.byType(TextField).first);
+      expect(searchRect.width, lessThanOrEqualTo(340));
+      expect(find.text('After: Draft architecture outline'), findsOneWidget);
+      expect(find.textContaining('No issues'), findsOneWidget);
+      await captureReview(tester, 'smart-import-graphite-desktop-list');
+
+      // Switch to Calendar (Week view) and capture Graphite Neutral Silver.
+      await tester.tap(find.text('Calendar'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
+      expect(find.text('Existing (read-only)'), findsOneWidget);
+      expect(find.text('Proposed'), findsOneWidget);
+      await captureReview(
+        tester,
+        'smart-import-graphite-desktop-calendar-week',
+      );
+
+      // Switch to Month view and capture.
+      await tester.tap(find.byTooltip('Calendar view mode'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is CheckedPopupMenuItem<CalendarMode> &&
+              w.value == CalendarMode.month,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await captureReview(
+        tester,
+        'smart-import-graphite-desktop-calendar-month',
+      );
+
+      // Switch to Day view and capture.
+      await tester.tap(find.byTooltip('Calendar view mode'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is CheckedPopupMenuItem<CalendarMode> &&
+              w.value == CalendarMode.day,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await captureReview(tester, 'smart-import-graphite-desktop-calendar-day');
+
+      // Verify smaller desktop window (900x700) in List view without overflow.
+      await tester.tap(find.bySemanticsIdentifier('smart_import.preview.list'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(900, 700);
+      await tester.pumpAndSettle();
+      await captureReview(tester, 'smart-import-graphite-compact-list');
+
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -413,22 +413,34 @@ class _CalendarDayViewState extends State<CalendarDayView> {
   }
 
   Widget _buildUntimedChip(CalendarItem item, ColorScheme scheme) {
-    final accent = widget.colorResolver != null
-        ? widget.colorResolver!(item)
-        : (item.colorValue != null ? Color(item.colorValue!) : scheme.primary);
-    final background = Color.alphaBlend(
-      Color.lerp(scheme.surface, accent, 0.15)!,
-      scheme.surface,
-    );
-    final primary = TimelineDayColumn.contrastAwareTextColor(
-      background: background,
-      scheme: scheme,
-    );
-    final secondary = TimelineDayColumn.contrastAwareTextColor(
-      background: background,
-      scheme: scheme,
-      isPrimary: false,
-    );
+    final importStyle = resolveCalendarImportStyle(context, item);
+    final accent =
+        importStyle?.accent ??
+        (widget.colorResolver != null
+            ? widget.colorResolver!(item)
+            : (item.colorValue != null
+                  ? Color(item.colorValue!)
+                  : scheme.primary));
+    final background =
+        importStyle?.fill ??
+        Color.alphaBlend(
+          Color.lerp(scheme.surface, accent, 0.15)!,
+          scheme.surface,
+        );
+    final borderColor = importStyle?.border ?? accent.withValues(alpha: 0.5);
+    final primary =
+        importStyle?.foreground ??
+        TimelineDayColumn.contrastAwareTextColor(
+          background: background,
+          scheme: scheme,
+        );
+    final secondary = importStyle != null
+        ? importStyle.foreground.withValues(alpha: 0.85)
+        : TimelineDayColumn.contrastAwareTextColor(
+            background: background,
+            scheme: scheme,
+            isPrimary: false,
+          );
 
     return InkWell(
       borderRadius: BorderRadius.circular(6),
@@ -438,19 +450,23 @@ class _CalendarDayViewState extends State<CalendarDayView> {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: accent.withValues(alpha: 0.5), width: 1),
+          border: Border.all(
+            color: borderColor,
+            width: importStyle != null && !item.readOnly ? 1.5 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              item.kind == CalendarItemKind.event
-                  ? iconForKey(item.iconName, Icons.event_outlined)
-                  : item.subtitle == 'Deadline'
-                  ? Icons.flag_outlined
-                  : Icons.task_alt_outlined,
+              importStyle?.icon ??
+                  (item.kind == CalendarItemKind.event
+                      ? iconForKey(item.iconName, Icons.event_outlined)
+                      : item.subtitle == 'Deadline'
+                      ? Icons.flag_outlined
+                      : Icons.task_alt_outlined),
               size: 14,
-              color: accent,
+              color: importStyle != null ? primary : accent,
             ),
             const SizedBox(width: 4),
             if (item.allDay) ...[

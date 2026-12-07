@@ -121,10 +121,13 @@ this review. Use a single-agent scoped check for isolated fixes.
    Inspect geometry, semantics, interaction and resulting state. Include narrow/
    short sizes, long text/larger text, applicable themes and platform inputs.
    Static checks, widget tests, goldens, runtime and physical OS checks are distinct.
-   Automated functional tests do not prove UX acceptance: verify responsiveness,
-   layout stability, semantic differentiation, dirty-state confirmation discipline,
-   actionable error recovery, context-preserving navigation, and low workflow
-   friction per [UX acceptance standards](references/design-standards.md#5-ux-acceptance--interaction-quality-standards).
+   Automated functional tests and geometry assertions do not prove visual or UX
+   acceptance: inspect actual rendered output (including under neutral/monochrome
+   themes like Graphite Neutral Silver and actual wide desktop dimensions) and
+   verify perceptual color differentiation, hierarchy/metadata attachment, action
+   proximity, responsiveness, layout stability, dirty-state confirmation discipline,
+   actionable error recovery, and low workflow friction per
+   [UX acceptance standards](references/design-standards.md#5-ux-acceptance--interaction-quality-standards).
 3. Record every executed validation: exact command/action, source/build,
    environment/scope, expected/actual outcome, evidence and new/rerun reason.
    Diagnose failures before retrying; never report a planned test as a pass.
