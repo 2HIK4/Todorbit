@@ -1,5 +1,17 @@
 # Persistent test run ledger
 
+## Smart Import 2.0 audit and checklist correction (2026-12-07)
+
+- **FAIL reproduced**, TDAT Quick `.buildlog/verify/20261207-180611-1507/result.json`.
+  Formatting and analysis passed. The saved checklist field lost focus on the
+  next sequential edit after Done. The draft subtask case passed.
+- **PASS**, TDAT Quick `.buildlog/verify/20261207-180922-1347/result.json`.
+  Formatting and analysis passed. Both checklist widget cases and all five
+  v1 protocol cases passed, including enforcement of the current row limit.
+  The regression fixture was kept intact.
+- **NOT RUN**, hot reload and native/platform acceptance. DTD discovery had
+  no running debug target. No private or release build was prepared.
+
 ## Smart Import 2.0 checklist baseline before usage checkpoint (2026-12-05)
 
 - **FAIL** TDAT Quick `.buildlog/verify/20261205-224730-5808/result.json`

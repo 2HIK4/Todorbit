@@ -286,14 +286,15 @@ class _TaskCompositionSectionState
   }
 
   Future<void> _add() async {
-    final title = entry.text.trim();
+    final submitted = entry.text;
+    final title = submitted.trim();
     if (title.isEmpty) return;
-    await _run(
-      () => ref
+    await _run(() async {
+      await ref
           .read(appControllerProvider)
-          .addChecklistItem(widget.task.id, title),
-    );
-    if (error == null) entry.clear();
+          .addChecklistItem(widget.task.id, title);
+      if (mounted && entry.text == submitted) entry.clear();
+    });
   }
 }
 

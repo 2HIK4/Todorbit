@@ -1,5 +1,49 @@
 # Smart Import 2.0 development checkpoint
 
+## Completion audit (2026-12-07)
+
+Audited `56132bf` and all eight topic commits from `051b490` against the
+approved phases and property matrix below. The application branch has
+recurring-series and planner changes. Its import domain, intake, Apply and
+protocol assets still use the released v1 implementation. Existing v1 evidence
+is in [Smart Import verification](SMART_IMPORT_VERIFICATION.md). Host
+verification does not cover exact-candidate native or release acceptance.
+
+| Requirement | Status | Source and evidence |
+| --- | --- | --- |
+| Remove fixed 250-item limit | NOT IMPLEMENTED | `ImportLimits.rows` is 250 in `lib/domain/smart_import/import_document.dart`. The v1 parser and schema still enforce bounded input. |
+| Reliable imports above 250, including more than 250 subtasks | NOT IMPLEMENTED | `test/smart_import_performance_benchmark_test.dart` accepts cases through 250 and expects rejection above it. |
+| Global file drag-and-drop | NOT IMPLEMENTED | File intake covers picker and native file association/share. `import_calendar_preview.dart` uses drag/drop for rows already in preview. |
+| Import History and Rollback | NOT IMPLEMENTED | `smart_import_repository.dart` writes a local receipt at Apply. `smart_import_workspace.dart` exposes the completed result and draft undo/redo. |
+| Selective removal of prior imports | NOT IMPLEMENTED | No receipt-backed removal action or transactional delete plan in the importer. |
+| Retroactive rollback using provenance | NOT IMPLEMENTED | Receipts store source/plan digests and created IDs. No safe revision comparison and rollback path consumes them. |
+| Remove Previous Import without a historical receipt | NOT IMPLEMENTED | No legacy recovery/matching entry point or removal transaction. |
+| Conservative matching, ambiguity and explicit deletion confirmation | NOT IMPLEMENTED | Existing preview resolves import destinations and duplicates for Apply. Removal matching, ambiguity review and destructive confirmation remain open. |
+| Preserve unrelated and edited items during rollback | NOT IMPLEMENTED | Existing create-only Apply protects unrelated data. No rollback operation exists to verify affected identity/revision and reject edits. |
+| Multiple titled task/subtask resource links | NOT IMPLEMENTED | Existing task Resources are outside the v1 import schema and Apply field set. |
+| Recurring task series edit/delete | PARTIALLY IMPLEMENTED | `cdd4adf`, `4a5079d` and `99c3559` cover series menus, linked/history protection and transactional Trash scopes. Repository and widget receipts below passed. Broader multi-generation, exception/alarm and platform acceptance remain open. |
+| Recurrence configured within import | NOT IMPLEMENTED | `todorbit_v1.dart` and its JSON schema do not admit recurrence definitions or exceptions. |
+| Overdue, completed and past-item handling | PARTIALLY IMPLEMENTED | `f653739` and `cd0a518` group scoped tasks/events and persist Past Events expansion. Today history, Overdue, Completed Tasks and desktop-search parity remain open. |
+| Android hamburger/navigation | IMPLEMENTED AND VERIFIED | `cd0a518`, mobile workspace and Shared Files widget checks passed in `20261205-224526-3838`. Physical APK rotation, Back and native deep links remain acceptance gates. |
+| Prevent unintended duplicate imports | IMPLEMENTED AND VERIFIED | v1 source-digest lookup and draft/plan replay in `smart_import_repository.dart` and `test/smart_import_safety_test.dart`. Extend these checks when v2 adds entity kinds. |
+| Correct task scheduling and Calendar placement | PARTIALLY IMPLEMENTED | v1 planned days/session intervals and Calendar preview have published verification. v2 recurring/all-day and additional planning semantics remain open. |
+| Supported property parity with manual creation | PARTIALLY IMPLEMENTED | The property matrix below shows missing sequences, metadata/icons, recurrence/alarms, resources, expanded sessions/work history, event metadata, templates and saved views. Device/local targets, credentials and active runtime state stay outside import scope. |
+| Versioned protocol and JSON schema | PARTIALLY IMPLEMENTED | `docs/import-protocol/schemas/todorbit-import-v1.schema.json` and `todorbit_v1.dart` are versioned. No v2 schema/dispatch exists. |
+| Backward compatibility | PARTIALLY IMPLEMENTED | Existing v1 documents continue to work with the unchanged v1 reader. Dual-version reader and v1-to-v2 compatibility evidence remain open. |
+| Canonical human/AI authoring guide | PARTIALLY IMPLEMENTED | `docs/import-protocol/AI-GUIDE.md` and `SPECIFICATION.md` cover v1. |
+| AI-ready instructions and validated examples | PARTIALLY IMPLEMENTED | `AI-INSTRUCTIONS.txt`, v1 examples and `test/todorbit_protocol_test.dart` exist. v2 examples and validation remain open. |
+| README and import UI links | PARTIALLY IMPLEMENTED | README and `smart_import_host.dart` expose v1 authoring resources. v2 entry points remain open. |
+| Synchronize docs, schema, examples and feature coverage | PARTIALLY IMPLEMENTED | v1 contract and validation suite are present. The approved expanded property matrix is pending implementation. |
+| Remaining phase slices and acceptance | PARTIALLY IMPLEMENTED | Event series headers, alarms, navigation physical tests, sequential entry, icons/Today layout, provenance, file delivery including Linux, TDAT/schema guidance, scoped integration and private candidate acceptance are enumerated below. |
+
+Smart Import 2.0 is incomplete. Preserve the existing branch for implementation.
+Start with a versioned parser and schema that preserve v1 replay and validate
+a synthetic plan containing more than 250 subtasks. Next, carry supported
+fields through bounded preview and transactional Apply. Design rollback
+around receipt revisions/conflicts before adding any legacy matching and
+destructive confirmation. Complete global file delivery and platform checks
+after the parser and safe preview are stable.
+
 ## Phase 0 — stable baseline and source audit
 
 - Branch `codex/smart-import-2`, worktree `C:/Users/User/.codex/worktrees/smart-import-2/life_manager`.
@@ -271,7 +315,12 @@ handling and routes remain in use.
   preference is profile-local. Today historical sections, Overdue and
   Completed Tasks sections, and desktop Quick Search grouping remain open.
 
-## Usage checkpoint — Phase 4 reproduction (2026-12-05)
+## Historical usage checkpoint — Phase 4 reproduction (2026-12-05)
+
+The checklist reproduction below was fixed on 2026-12-07. Use the
+[latest ledger](TEST_RUN_LEDGER.md#smart-import-20-audit-and-checklist-correction-2026-12-07)
+for the passing scoped checks. Remaining Phase 4 work includes platform/IME
+acceptance, icons and Today layout.
 
 - Account-level Codex usage is available through the supported desktop
   tool. The five-hour window reported 32% remaining at the work-stop
@@ -326,7 +375,7 @@ handling and routes remain in use.
 | 1 — recurring management | Event series actions directly on group headers, full multi-generation edits, exception and alarm fidelity, time-zone/DST and platform verification. Complete consistent scope access in all occurrence and event entry points. |
 | 2 — organization | Completed Tasks and Overdue sections, Today history and search grouping parity, remaining expansion and boundary verification. |
 | 3 — Android navigation | Physical APK acceptance including rotation, Android Back and supported native deep links. Host compact, tablet and Shared Files checks passed. |
-| 4 — checklist, icons, Today layout | Apply and verify the reproduced checklist focus fix. Audit adjacent sequential input, IME and failure behavior. Add purposeful icons and address the desktop Today width/alignment. The referenced screenshot was absent from the text attachment. |
+| 4 — checklist, icons, Today layout | Verify adjacent sequential input, IME and failure behavior on the supported runtime surfaces. Add purposeful icons and address the desktop Today width/alignment. The referenced screenshot was absent from the text attachment. |
 | 5–6 — import v2 and scale | Implement the feature matrix through real editors/repositories, preserve v1 and create-only behavior, add bounded scalable admission and measure large preview/Apply cases. |
 | 7–8 — provenance and delivery | Build persistent history, transaction-safe selective/full rollback and reviewed legacy recovery. Add global drop and multi-file delivery. Reconcile Linux preview and verify native shell and lifecycle boundaries. |
 | 9–10 — docs, governance and skills | Publish versioned schema and AI guides in source, validate examples, add in-app discovery and copy instructions, and update Todorbit/general skills and lasting parity governance. |

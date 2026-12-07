@@ -1,5 +1,16 @@
 # Progress
 
+## Smart Import 2.0 completion audit and checklist checkpoint (2026-12-07)
+
+The [completion matrix](SMART_IMPORT_2_CHECKPOINT.md#completion-audit-2026-12-07)
+shows the shipped v1 path is still the only parser/Apply protocol. The v2
+scope is incomplete. Retain `codex/smart-import-2` for follow-up.
+The saved-checklist fixture reproduced focus loss after Done. The shared
+draft/saved entry now preserves focus, respects active composition, guards
+overlapping submits, and scrolls a still-focused entry into view after rows
+move. Saved text clears only after a successful write when the text still
+matches the submitted draft. See the [test ledger](TEST_RUN_LEDGER.md).
+
 ## Smart Import 2.0 usage checkpoint (2026-12-05)
 
 Work paused after reproducing checklist focus loss and reaching 32%
