@@ -46,9 +46,9 @@ Before running any test or build command, follow `docs/TESTING.md` and `docs/TES
 
 ## 3. Git Discipline & Safe Checkpoints
 
-1. **Check Baseline First**:
-   - Run `git status --short`, `git branch --show-current`, and `git log -3 --oneline`.
-   - Never reset or stash unrelated uncommitted changes.
+1. **Apply the canonical lifecycle**:
+   - Use the [worktree lifecycle](../../../../docs/TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+     to choose or reuse the checkout, preserve work and close the task.
 2. **Preserve Untracked Work**:
    - Untracked files (e.g. `docs/STORAGE_*.md`) may represent ongoing operator work or diagnostic evidence. Do not delete, ignore, or commit them without explicit authorization.
 3. **Atomic, Single-Purpose Commits**:
