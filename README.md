@@ -28,7 +28,7 @@ Todorbit is a free, open-source, local-first planner for **Windows** and **Andro
 - **Make the workspace your own.** Switch dark and light themes (`Graphite Neutral Silver`, `Violet`, `Amber`, `Sage`, `Beta 27 Teal`, `Dusk`, `Ocean`, `Light`), customize colors including the **Information** token in **Customize Theme**, transfer supported preferences, and manage Windows shortcut presets and spell highlighting.
 - **Keep control of your data.** Use automatic and manual local `VACUUM INTO` backups, reviewed restores with automatic *Before Restore* snapshots, and separate Windows portable profiles. Optional Google Drive backups and Standard or Private Encrypted Sync are available in configured builds ([Privacy](docs/PRIVACY.md) · [Sync guide](docs/GOOGLE_DRIVE_SYNC.md)).
 
-The [feature catalogue](docs/FEATURES.md) documents end-user capabilities, platform differences, release status, and verification evidence.
+The [feature catalogue](docs/FEATURES.md) documents 53 end-user capabilities across 15 areas, with platform differences, release status, and verification evidence.
 
 ## Install and update
 

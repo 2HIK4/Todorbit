@@ -12,7 +12,7 @@ on configuration, account access, and the chosen mode. See the
 | --- | --- | --- |
 | Offline planner | Included. Tasks, projects, recurrence, habits, goals, templates, plans, archive/trash, search, focus timers, and reports. | Included through the touch-oriented `MobileWorkspace` shell. |
 | Calendar and Smart Reschedule | Included. Day, week, and month timeline grid with drag/resize/zoom and reviewed Smart Reschedule proposals. | Included. Touch date picker and agenda with day/week/month filtering plus Smart Reschedule review. |
-| [Smart Import](import-protocol/AI-GUIDE.md) | Included in published Installer and Portable packages. Open with Explorer or the app. | Included in published GitHub APKs. Open with a compatible file app or the in-app picker. |
+| [Smart Import](import-protocol/AI-GUIDE.md) | Open with Explorer or the app, or drop a `.todorbit` file onto Todorbit. Version 1.0.20 adds support for v2 plans alongside v1. | Open with a compatible file app or the in-app picker. Version 1.0.20 supports v1 and v2 plans. |
 | Hotkeys and keyboard navigation | Included. Embedded **Settings > Hotkeys** editor, conflict checks, and named presets. | Not applicable (touch navigation). |
 | Local snapshots and restore | Included. Reviewed SQLite export, import, restore, and selective settings transfer. | Included. Uses Android's system file picker for external backup files and selective settings transfer. |
 | Google Drive incremental Sync | Experimental. Standard or Private Encrypted Sync (`SyncEngine`, protocol 2). Windows companion provides background opportunities while running. | Experimental. Standard or Private Encrypted Sync. Android WorkManager controls background job timing. |
