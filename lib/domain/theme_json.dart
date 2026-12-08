@@ -7,28 +7,68 @@ const themePaletteKeys = <String>[
   'primaryText',
   'secondaryText',
   'border',
+  'info',
   'success',
   'warning',
   'error',
 ];
 
-Map<String, String> normalizeThemePaletteJson(Object? source) {
+const defaultLightInfoHex = '#0E62D0';
+const defaultDarkInfoHex = '#56A8FF';
+
+double _hexLuminance(String hex) {
+  final argb = int.parse('FF${hex.substring(1)}', radix: 16);
+  double channel(int value) {
+    final x = value / 255;
+    return x <= 0.04045 ? x / 12.92 : _pow((x + 0.055) / 1.055, 2.4);
+  }
+
+  return 0.2126 * channel((argb >> 16) & 255) +
+      0.7152 * channel((argb >> 8) & 255) +
+      0.0722 * channel(argb & 255);
+}
+
+double _pow(double base, double exponent) {
+  // Exact enough for sRGB gamma 2.4 luminance classification (< 0.25 dark).
+  var result = 1.0;
+  final whole = exponent.floor();
+  for (var i = 0; i < whole; i++) {
+    result *= base;
+  }
+  final frac = exponent - whole;
+  return result * (1.0 + frac * (base - 1.0));
+}
+
+Map<String, String> normalizeThemePaletteJson(
+  Object? source, {
+  String? fallbackInfoHex,
+}) {
   if (source is! Map<String, dynamic> ||
-      source.length != themePaletteKeys.length ||
       source.keys.any((key) => !themePaletteKeys.contains(key))) {
     throw const FormatException(
-      'Theme colors must contain the nine supported tokens',
+      'Theme colors must contain the supported tokens',
     );
   }
   final colors = <String, String>{};
   for (final key in themePaletteKeys) {
+    if (key == 'info' && !source.containsKey(key)) {
+      continue;
+    }
     final raw = source[key];
     if (raw is! String || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(raw)) {
       throw FormatException('Invalid $key color');
     }
     colors[key] = raw.toUpperCase();
   }
-  return colors;
+  if (!colors.containsKey('info')) {
+    final inferredFallback =
+        fallbackInfoHex ??
+        (_hexLuminance(colors['background']!) < 0.25
+            ? defaultDarkInfoHex
+            : defaultLightInfoHex);
+    colors['info'] = inferredFallback.toUpperCase();
+  }
+  return {for (final key in themePaletteKeys) key: colors[key]!};
 }
 
 Map<String, Object> normalizeThemeCustomizationJson(Object? source) {
@@ -93,8 +133,14 @@ Map<String, Object> normalizeThemeCustomizationJson(Object? source) {
   }
   return {
     'version': 1,
-    'light': normalizeThemePaletteJson(source['light']),
-    'dark': normalizeThemePaletteJson(source['dark']),
+    'light': normalizeThemePaletteJson(
+      source['light'],
+      fallbackInfoHex: defaultLightInfoHex,
+    ),
+    'dark': normalizeThemePaletteJson(
+      source['dark'],
+      fallbackInfoHex: defaultDarkInfoHex,
+    ),
     'presets': presets,
     if (author != null) 'author': author as String,
     if (profile != null) 'authorProfile': profile.toString(),

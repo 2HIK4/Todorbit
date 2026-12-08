@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/appearance.dart';
+
 /// Semantic design tokens for Todorbit UI components, extending ThemeData.
 @immutable
 class TodorbitThemeTokens extends ThemeExtension<TodorbitThemeTokens> {
@@ -62,6 +64,46 @@ class TodorbitThemeTokens extends ThemeExtension<TodorbitThemeTokens> {
   final Color importErrorFill;
   final Color importExcludedFill;
   final Color importExcludedBorder;
+
+  static TodorbitThemeTokens fromPalette(
+    Brightness brightness,
+    ThemePalette palette,
+  ) {
+    final isDark = brightness == Brightness.dark;
+    final base = isDark
+        ? TodorbitThemeTokens.dark()
+        : TodorbitThemeTokens.light();
+    final info = palette['info'];
+    final surface = palette['surface'];
+    final isDefaultInfo =
+        info.toARGB32() == base.importProposedAccent.toARGB32();
+    if (isDefaultInfo) {
+      return base;
+    }
+    final fill = Color.lerp(surface, info, isDark ? 0.28 : 0.22)!;
+    final border = Color.lerp(info, surface, isDark ? 0.10 : 0.08)!;
+    final foreground = _accessibleForegroundFor(fill, info);
+    return base.copyWith(
+      importProposedAccent: info,
+      importProposedFill: fill,
+      importProposedBorder: border,
+      importProposedForeground: foreground,
+    );
+  }
+
+  static Color _accessibleForegroundFor(Color fill, Color accent) {
+    final fillLum = fill.computeLuminance();
+    final darkCandidate = Color.lerp(accent, Colors.black, 0.78)!;
+    final lightCandidate = Color.lerp(accent, Colors.white, 0.88)!;
+    final darkRatio =
+        (fillLum + 0.05) / (darkCandidate.computeLuminance() + 0.05);
+    final lightRatio =
+        (lightCandidate.computeLuminance() + 0.05) / (fillLum + 0.05);
+    if (darkRatio >= lightRatio) {
+      return darkRatio >= 4.5 ? darkCandidate : Colors.black;
+    }
+    return lightRatio >= 4.5 ? lightCandidate : Colors.white;
+  }
 
   factory TodorbitThemeTokens.light() => const TodorbitThemeTokens(
     priorityNone: Color(0xFF757575),

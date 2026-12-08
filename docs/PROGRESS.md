@@ -1,5 +1,14 @@
 # Progress
 
+## Theme `info` token & Customize Theme dialog layout fix (2026-12-08)
+
+Completed the two theme and dialog refinements on `feature/todorbit-beta27-refinement`:
+
+- **Central `info` ("Information") theme token**: Added `'info'` (`#0E62D0` light / `#56A8FF` dark) to `themePaletteKeys` after `'border'` and before `'success'` in `lib/domain/theme_json.dart` and all preset `ThemePalette` definitions in `lib/domain/appearance.dart`. Updated `normalizeThemePaletteJson` and `normalizeThemeCustomizationJson` so legacy 9-token saved/exported/synced themes default `'info'` gracefully without breaking compatibility.
+- **Smart Import theme integration**: Added `TodorbitThemeTokens.fromPalette(brightness, palette)` in `lib/features/shared/app_theme_tokens.dart` and wired it in `buildAppTheme` (`lib/features/shared/app_theme.dart`), deriving `importProposedAccent`, `importProposedFill`, `importProposedBorder`, and accessible `importProposedForeground` from `palette['info']` across all Smart Import previews and legends.
+- **Customize Theme dialog layout & preview**: Replaced `FadingListView` and `ListTile.tileColor` in `lib/features/settings/theme_dialog.dart` with an opaque sticky header, an `Expanded(child: ClipRect(child: ListView(...)))` scrollable body, and an opaque sticky footer (`Cancel` / `Save changes`) separated by crisp 1px dividers, eliminating footer transparency, gradient shadows, and preview card overlap. Added an `Information preview` card demonstrating the live `info` token.
+- **Skill update**: Added central theme-token integration, legacy theme compatibility, opaque sticky dialog header/footer clipping, and top/middle/bottom scroll-range visual inspection rules to `.agents/skills/ultimate-ui-ux/references/design-standards.md`.
+
 ## Smart Import 2.0 final visual refinement (2026-12-08)
 
 Resolved the two remaining Dev 7 visual requirements on `feature/todorbit-beta27-refinement`:

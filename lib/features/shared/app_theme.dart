@@ -293,10 +293,6 @@ ThemeData buildAppTheme(
       ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
-    extensions: [
-      brightness == Brightness.dark
-          ? TodorbitThemeTokens.dark()
-          : TodorbitThemeTokens.light(),
-    ],
+    extensions: [TodorbitThemeTokens.fromPalette(brightness, palette)],
   );
 }

@@ -2,8 +2,8 @@ import '../shared/app_modal_shell.dart';
 import '../shared/app_motion.dart';
 import '../shared/app_section_heading.dart';
 import '../shared/app_spacing.dart';
+import '../shared/app_theme_tokens.dart';
 import '../shared/dialog_action_bar.dart';
-import '../shared/scroll_edge_fade.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -220,9 +220,13 @@ class _ThemeDialogState extends ConsumerState<ThemeDialog> {
     }
   }
 
-  static String _label(String key) => key
-      .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[0]}')
-      .replaceFirstMapped(RegExp('^.'), (match) => match[0]!.toUpperCase());
+  static String _label(String key) => switch (key) {
+    'info' => 'Information',
+    _ =>
+      key
+          .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[0]}')
+          .replaceFirstMapped(RegExp('^.'), (match) => match[0]!.toUpperCase()),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +244,17 @@ class _ThemeDialogState extends ConsumerState<ThemeDialog> {
     final mediaSize = MediaQuery.sizeOf(context);
     final compactDialogPadding =
         mediaSize.width < 420 || mediaSize.height < 560;
+    final dialogPadding = compactDialogPadding
+        ? AppSpacing.content
+        : AppSpacing.section;
+    final theme = Theme.of(context);
+    final dialogBg =
+        theme.dialogTheme.backgroundColor ??
+        theme.colorScheme.surfaceContainerHigh;
+    final previewTokens = TodorbitThemeTokens.fromPalette(
+      dark ? Brightness.dark : Brightness.light,
+      palette,
+    );
     return SettingsHistoryScope(
       undo: () => travel(false),
       redo: () => travel(true),
@@ -247,37 +262,50 @@ class _ThemeDialogState extends ConsumerState<ThemeDialog> {
         maxWidth: AppLayout.dialogWideWidth,
         maxHeight: AppLayout.dialogMaxHeight,
         minHeight: 220,
-        child: Padding(
-          padding: EdgeInsets.all(
-            compactDialogPadding ? AppSpacing.content : AppSpacing.section,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Customize Theme',
-                      style: Theme.of(context).textTheme.headlineSmall,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: dialogBg,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  dialogPadding,
+                  dialogPadding,
+                  dialogPadding,
+                  AppSpacing.gap,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Customize Theme',
+                        style: theme.textTheme.headlineSmall,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Undo setting (Ctrl+Z)',
-                    onPressed: history.canUndo ? () => travel(false) : null,
-                    icon: const Icon(Icons.undo),
-                  ),
-                  IconButton(
-                    tooltip: 'Redo setting (Ctrl+Shift+Z)',
-                    onPressed: history.canRedo ? () => travel(true) : null,
-                    icon: const Icon(Icons.redo),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Undo setting (Ctrl+Z)',
+                      onPressed: history.canUndo ? () => travel(false) : null,
+                      icon: const Icon(Icons.undo),
+                    ),
+                    IconButton(
+                      tooltip: 'Redo setting (Ctrl+Shift+Z)',
+                      onPressed: history.canRedo ? () => travel(true) : null,
+                      icon: const Icon(Icons.redo),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppSpacing.gap),
-              Expanded(
-                child: FadingListView(
-                  padding: const EdgeInsets.only(top: 4, right: 8, bottom: 16),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ClipRect(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    dialogPadding,
+                    AppSpacing.gap,
+                    dialogPadding,
+                    AppSpacing.section,
+                  ),
                   children: [
                     LayoutBuilder(
                       builder: (context, constraints) =>
@@ -393,16 +421,93 @@ class _ThemeDialogState extends ConsumerState<ThemeDialog> {
                         onTap: () => editColor(key),
                       ),
                     const Divider(),
-                    ListTile(
-                      title: const Text('Preview task'),
-                      subtitle: Text(
-                        'Planned today',
-                        style: TextStyle(color: palette['secondaryText']),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: palette['surface'],
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: palette['border']),
                       ),
-                      tileColor: palette['surface'],
-                      textColor: palette['primaryText'],
-                      iconColor: palette['accent'],
-                      leading: const Icon(Icons.check_circle_outline),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline,
+                              color: palette['accent'],
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Preview task',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: palette['primaryText'],
+                                    ),
+                                  ),
+                                  Text(
+                                    'Planned today',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: palette['secondaryText'],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.gap),
+                    DecoratedBox(
+                      key: const ValueKey('theme-info-preview-card'),
+                      decoration: BoxDecoration(
+                        color: previewTokens.importProposedFill,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: previewTokens.importProposedBorder,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: previewTokens.importProposedAccent,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Information preview',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      color: previewTokens
+                                          .importProposedForeground,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Proposed Smart Import items and informational notices',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: previewTokens
+                                          .importProposedForeground,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const AppSectionHeading('Saved palettes'),
                     TextButton(
@@ -650,42 +755,60 @@ class _ThemeDialogState extends ConsumerState<ThemeDialog> {
                   ],
                 ),
               ),
-              if (message != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.gap),
-                  child: Semantics(liveRegion: true, child: Text(message!)),
+            ),
+            const Divider(height: 1),
+            Material(
+              color: dialogBg,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  dialogPadding,
+                  AppSpacing.gap,
+                  dialogPadding,
+                  dialogPadding,
                 ),
-              const SizedBox(height: AppSpacing.gap),
-              DialogActionBar(
-                children: [
-                  TextButton(
-                    onPressed: saving ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            setState(() => saving = true);
-                            try {
-                              await ref
-                                  .read(appControllerProvider)
-                                  .saveCustomization(draft);
-                              if (context.mounted) Navigator.pop(context);
-                            } catch (error) {
-                              if (!mounted) return;
-                              setState(() {
-                                saving = false;
-                                message = 'Could not save theme: $error';
-                              });
-                            }
-                          },
-                    child: Text(saving ? 'Saving…' : 'Save changes'),
-                  ),
-                ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (message != null) ...[
+                      Semantics(liveRegion: true, child: Text(message!)),
+                      const SizedBox(height: AppSpacing.gap),
+                    ],
+                    DialogActionBar(
+                      children: [
+                        TextButton(
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.pop(context),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  setState(() => saving = true);
+                                  try {
+                                    await ref
+                                        .read(appControllerProvider)
+                                        .saveCustomization(draft);
+                                    if (context.mounted) Navigator.pop(context);
+                                  } catch (error) {
+                                    if (!mounted) return;
+                                    setState(() {
+                                      saving = false;
+                                      message = 'Could not save theme: $error';
+                                    });
+                                  }
+                                },
+                          child: Text(saving ? 'Saving…' : 'Save changes'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

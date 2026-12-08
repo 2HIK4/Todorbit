@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## Theme `info` token & Customize Theme dialog fix verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| `dart format` + `flutter analyze --no-pub` on 6 modified Dart files | **PASS** (`0` issues found). |
+| Focused Flutter suite (`theme_customization_test.dart`, `app_theme_test.dart`, `window_theme_test.dart`, `appearance_preference_store_test.dart`, `settings_transfer_test.dart`, `smart_import_preview_test.dart`) | **PASS**, `32` tests passed (including legacy 9-key theme fallback, `Information` ordering after `Border`, custom `info` token derivation, and `ClipRect` footer clearance). |
+| Rendered `ThemeDialog` captures (top, middle, bottom scroll positions) | **PASS**, visually inspected offscreen PNG captures confirming opaque sticky header/footer, clean 1px dividers, bright blue `Information preview` card, and zero footer overlap or fade shadow. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261208-094238-9540/result.json` (`0` doc errors, `34` governance tests, `254` registered tests). |
+
 ## Smart Import 2.0 final visual refinement verification (2026-12-08)
 
 | Check | Result and receipt |
