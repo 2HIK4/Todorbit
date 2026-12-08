@@ -1,5 +1,22 @@
 # Progress
 
+## Todorbit 1.0.20 Stable publication (2026-12-08)
+
+Published [Todorbit 1.0.20](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.20),
+version **1.0.20+57**, from source `2c64927639e175342077bd7ed312f5a061dd205a`.
+PR #48 integrated the candidate corrections; PR #49 merged the public
+documentation, website and signed sequence-2 update feed. The approved
+[GitHub Pages deployment](https://github.com/2HIK4/Todorbit/actions/runs/48126701458)
+and anonymous live feed/download verification passed. See the
+[publication record](TODORBIT_1_0_20_PUBLICATION.md) for exact package hashes,
+candidate and 16 KiB receipts, CI results and limitations.
+
+The owner's Dev 9 acceptance and publication authorization were recorded.
+SI-01 through SI-04 in [manual acceptance](MANUAL_ACCEPTANCE.md) and the
+Stable-promotion items in [deferred verification](DEFERRED_VERIFICATION.md)
+remain open pending their exact package/device/measurement evidence; this
+publication does not claim those gates passed.
+
 ## Beta 31 public documentation (2026-12-03)
 
 Updated the download page, public catalogue, install and platform guidance,
