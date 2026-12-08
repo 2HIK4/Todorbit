@@ -13,6 +13,12 @@ The numbered catalogue carries forward the explicitly pinned Beta 30
 source and coverage links for existing capabilities. See the Smart Import
 entry below for the Beta 31 addition.
 
+Todorbit 1.0.20 adds [Smart Import 2.0](import-protocol/AI-GUIDE.md). It
+accepts both v1 and v2 `.todorbit` plans and adds larger imports, recurrence,
+titled resource links, add-new-only reimport, and selective rollback.
+See the [1.0.20 release notes](TODORBIT_1_0_20_RELEASE_NOTES.md) for the
+changes from Beta 31.
+
 ## How to read the catalogue
 
 - The 53 end-user capabilities are grouped into 15 areas. Related controls,

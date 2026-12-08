@@ -176,7 +176,8 @@ Map<String, ImportFixture> importCorpus(int seed) {
   reject('invalid-utf8', Uint8List.fromList([0xc0, 0x80]), 'encoding');
   reject('duplicate-key', raw(r'{"id":1,"\u0069d":2}'), 'duplicateKey');
   reject('wrong-format', {..._minimal(), 'format': 'other'}, 'format');
-  reject('version-2', {..._minimal(), 'version': 2}, 'version');
+  cases['version-2'] = _fixture({..._minimal(), 'version': 2});
+  reject('version-3', {..._minimal(), 'version': 3}, 'version');
   reject('decimal-version', {..._minimal(), 'version': 1.0}, 'version');
   reject('missing-title', _minimal()..remove('title'), 'structure');
   reject('null-title', {..._minimal(), 'title': null}, 'structure');
@@ -280,19 +281,19 @@ Map<String, ImportFixture> importCorpus(int seed) {
   }
   // These documents are structurally invalid even just inside the scanner
   // caps. Different rejection codes prove which layer rejected the payload.
-  for (final depth in [7, 8, 9]) {
+  for (final depth in [9, 10, 11]) {
     cases['depth-$depth'] = _fixture(
       raw('${'[' * (depth - 1)}0${']' * (depth - 1)}'),
       outcome: 'rejected',
-      diagnostic: depth > 8 ? 'limit' : 'structure',
+      diagnostic: depth > 10 ? 'limit' : 'structure',
       measures: {'depth': depth},
     );
   }
-  for (final count in [19999, 20000, 20001]) {
+  for (final count in [299999, 300000, 300001]) {
     cases['values-$count'] = _fixture(
       raw('[${List.filled(count - 1, '0').join(',')}]'),
       outcome: 'rejected',
-      diagnostic: count > 20000 ? 'limit' : 'structure',
+      diagnostic: count > 300000 ? 'limit' : 'structure',
       measures: {'values': count},
     );
   }
