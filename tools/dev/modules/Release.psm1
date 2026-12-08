@@ -74,12 +74,26 @@ function Invoke-ReleasePreflight {
     $path = Join-Path (Get-ReleaseDirectory) "$ReleaseId.json"
     $plan = Get-ReleasePlan -ReleaseId $ReleaseId
     if (-not $plan) { throw "Release '$ReleaseId' not found." }
-    $governance = (& git diff --check HEAD 2>&1)
-    $governanceStatus = if ($LASTEXITCODE -eq 0) { 'Passed' } else { 'Failed' }
+    $policy = Get-ReleasePolicy
+    $required=@($policy.MandatoryGates)
     $gateResults = [Collections.Generic.List[object]]::new()
-    $gateResults.Add([pscustomobject]@{ Gate='Governance'; Status=$governanceStatus; Detail='git diff --check HEAD' })
-    $gateResults.Add([pscustomobject]@{ Gate='Signing prerequisites'; Status='Blocked'; Detail='Private signing keys and production approvals remain disabled.' })
-    $gateResults.Add([pscustomobject]@{ Gate='Production publication'; Status='Blocked'; Detail='No real publication or website deployment authorization.' })
+    foreach ($gate in $required) {
+        switch ($gate) {
+            'Governance' {
+                $status='Blocked'; $detail='Fresh governance receipt required; git diff validation is not governance verification.'
+                $verifyDir=Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) '.buildlog\verify'
+                if (Test-Path -LiteralPath $verifyDir) { $status='Blocked'; $detail='Fresh governance execution result must be independently bound to source commit.' }
+            }
+            'Changed verification' { $status='Blocked'; $detail='Matching current task verification receipt required.' }
+            'Package configuration' { $status='Blocked'; $detail='Package configuration result required.' }
+            'Signing prerequisites' { $status='Blocked'; $detail='Private signing keys and production approvals remain disabled.' }
+            'Owner approval' { $status='Blocked'; $detail='Owner approval is unresolved.' }
+            'Stable-promotion compatibility' { $status='Blocked'; $detail='Stable promotion compatibility is unresolved.' }
+            'Stable-promotion compatibility' { $status='Blocked'; $detail='Stable promotion compatibility is unresolved.' }
+            Default { $status='Blocked'; $detail='No deterministic status is defined for this mandatory gate.' }
+        }
+        $gateResults.Add([pscustomobject]@{Gate=$gate;Status=$status;Detail=$detail})
+    }
     $plan.GateResults = @($gateResults)
     $failed = @($gateResults | Where-Object { $_.Status -eq 'Failed' })
     $blocked = @($gateResults | Where-Object { $_.Status -eq 'Blocked' })
@@ -96,7 +110,9 @@ function Invoke-ReleaseSimulation {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][string]$ReleaseId)
     $plan = Invoke-ReleasePreflight -ReleaseId $ReleaseId
+    $readiness=$plan.Status
     $plan.Status = 'Simulation complete'
+    $plan | Add-Member -NotePropertyName ReadinessStatus -NotePropertyValue $readiness -Force
     $plan.Journal = @($plan.Journal) + [pscustomobject]@{
         Timestamp=(Get-Date -Format 'o')
         Event='isolated-simulation'

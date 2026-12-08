@@ -10,7 +10,7 @@
     "entryPoints": {
       "command": ["tools/dev/dev.ps1", "tools/dev/verify.ps1"],
       "modules": ["tools/dev/modules/Orchestration.psm1", "tools/dev/modules/Memory.psm1", "tools/dev/modules/Release.psm1", "tools/dev/modules/Worktree.psm1", "tools/dev/modules/Harness.psm1", "tools/dev/modules/Diagnostics.psm1", "tools/dev/modules/Evidence.psm1", "tools/dev/modules/Session.psm1"],
-      "tests": ["tools/dev/test_session_locking_safety.py", "tools/dev/test_evidence_cache_safety.py", "tools/dev/test_impact_behavior.py", "tools/dev/test_task_orchestration.py", "tools/dev/test_engineering_memory.py", "tools/dev/test_release_worktree.py"]
+      "tests": ["tools/dev/test_session_locking_safety.py", "tools/dev/test_evidence_cache_safety.py", "tools/dev/test_impact_behavior.py", "tools/dev/test_task_orchestration.py", "tools/dev/test_engineering_memory.py", "tools/dev/test_release_worktree.py", "tools/dev/test_public_launcher_contracts.py"]
     },
     "architectureBoundaries": [
       "All persistent orchestration state belongs under .buildlog/tdat.",

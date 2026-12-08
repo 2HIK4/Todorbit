@@ -13,15 +13,50 @@ function Get-ConservativeWorktreePlan {
             if ($current.Count -gt 0) {
                 $path = [string]$current['worktree']
                 $branch = [string]$current['branch']
-                $dirty = if (Test-Path -LiteralPath $path) { [bool]@(& git -C $path status --porcelain 2>$null) } else { $false }
+                $reasons=[Collections.Generic.List[string]]::new()
+                $inspectionFailed=$false
+                $dirty=$false
+                $unmerged=$false
+                $active=$false
+                $locked=$false
+                $head=[string]$current['HEAD']
+                if (-not (Test-Path -LiteralPath $path)) { $inspectionFailed=$true; $reasons.Add('Worktree path missing') }
+                else {
+                    $statusOutput=@(& git -C $path status --porcelain 2>&1)
+                    if ($LASTEXITCODE -ne 0) { $inspectionFailed=$true; $reasons.Add('Git inspection failed') }
+                    else { $dirty=[bool]$statusOutput }
+                    $mergedRefs=@(& git -C $repoRoot branch -r --contains $head 2>&1)
+                    if ($LASTEXITCODE -ne 0) { $inspectionFailed=$true; $reasons.Add('Integration inspection failed') }
+                    elseif ($branch -notmatch '^\(detached\)$' -and @($mergedRefs).Count -eq 0) { $unmerged=$true; $reasons.Add('Head is not contained by a remote branch') }
+                    $lockRoot=Join-Path $repoRoot '.buildlog\locks'
+                    if (Test-Path -LiteralPath $lockRoot) {
+                        foreach ($lockFile in Get-ChildItem -LiteralPath $lockRoot -Filter *.lock -File -ErrorAction SilentlyContinue) {
+                            try {
+                                $owner=Get-Content -LiteralPath $lockFile.FullName -Raw|ConvertFrom-Json
+                                if ([string]$owner.Worktree -eq $path) { $locked=$true;$active=$true;$reasons.Add('Active repository lock') }
+                            } catch { $locked=$true;$reasons.Add('Unreadable lock file') }
+                        }
+                    }
+                }
+                if ($dirty) {$reasons.Add('Dirty worktree')}
                 $protected = ($branch -match '/(main|master|stable)$|^main$|^master$')
+                if ($protected) {$reasons.Add('Protected branch')}
+                if ($unmerged) {$reasons.Add('Unmerged work')}
+                if ($active) {$reasons.Add('Active agent worktree')}
+                if ($locked) {$reasons.Add('Locked worktree')}
+                if ($inspectionFailed) {$reasons.Add('Ownership or integration unknown')}
+                $preserve=($dirty -or $protected -or $unmerged -or $active -or $locked -or $inspectionFailed -or $reasons.Count -gt 0)
                 $worktrees.Add([pscustomobject]@{
                     Path=$path
                     Branch=$branch
                     Head=$current['HEAD']
                     Dirty=$dirty
                     Protected=$protected
-                    CleanupAction=if ($dirty -or $protected) {'Preserve'} else {'Review before removal'}
+                    Unmerged=$unmerged
+                    Active=$active
+                    Locked=$locked
+                    PreservationReasons=@($reasons)
+                    CleanupAction=if ($preserve) {'Preserve'} else {'Review before removal'}
                 }) | Out-Null
                 $current = @{}
             }

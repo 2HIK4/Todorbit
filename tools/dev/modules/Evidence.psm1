@@ -320,23 +320,43 @@ function Get-TestCompositeFingerprint {
 
 function Get-EvidenceLookup {
     [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][string]$Fingerprint)
-    $record = Get-EvidenceRecord -Fingerprint $Fingerprint
-    if ($record) {
-        return [pscustomobject]@{
-            Accepted=$true
-            Fingerprint=$Fingerprint
-            Reason='Matching PASS receipt accepted'
-            Record=$record
-        }
+    param(
+        [Parameter(Mandatory=$true)][string]$Fingerprint,
+        [string]$CurrentFingerprint=''
+    )
+    if ($Fingerprint -notmatch '^[a-fA-F0-9]{64}$') {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Invalid evidence key format';Record=$null}
     }
-    $file = Join-Path (Get-EvidenceDir) "$Fingerprint.json"
-    $reason = if (Test-Path -LiteralPath $file) { 'Evidence record is mismatched, corrupt, non-PASS, or ineligible' } else { 'No matching evidence record found' }
+    $root=[IO.Path]::GetFullPath((Get-EvidenceDir)).TrimEnd('\','/')
+    $file=[IO.Path]::GetFullPath((Join-Path $root "$Fingerprint.json"))
+    if (-not $file.StartsWith($root+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence path escapes canonical cache root';Record=$null}
+    }
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='No matching evidence record found';Record=$null}
+    }
+    $fileItem = Get-Item -LiteralPath $file -Force
+    if (($fileItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence record is a filesystem link or reparse point';Record=$null}
+    }
+    try { $record=Get-Content -LiteralPath $file -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json } catch {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Corrupted evidence JSON';Record=$null}
+    }
+    if ([string]$record.Fingerprint -ne $Fingerprint -or [string]$record.Outcome -ne 'PASS' -or [int]$record.SchemaVersion -ne 2) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Historical or mismatched receipt is not current PASS evidence';Record=$null}
+    }
+    if (-not [string]::IsNullOrWhiteSpace($CurrentFingerprint)) {
+        if ($CurrentFingerprint -ne $Fingerprint) {
+            return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Current input fingerprint differs from historical receipt';Record=$null}
+        }
+    } else {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Historical receipt exists but current validity cannot be established';Record=$null}
+    }
     return [pscustomobject]@{
-        Accepted=$false
+        Accepted=$true
         Fingerprint=$Fingerprint
-        Reason=$reason
-        Record=$null
+        Reason='Matching PASS receipt accepted for current fingerprint'
+        Record=$record
     }
 }
 
@@ -445,6 +465,14 @@ function Save-EvidenceRecord {
         CacheSkippedReason = $cacheSkippedReason
         LogExcerpt = $sanitizedExcerpt
         LogPath = $LogPath
+    }
+
+    # A failed or blocked outcome invalidates any prior PASS for the same current fingerprint.
+    if ($Outcome -ne 'PASS') {
+        $existingEvidenceFile = Join-Path (Get-EvidenceDir) "$fingerprint.json"
+        if (Test-Path -LiteralPath $existingEvidenceFile) {
+            Remove-Item -LiteralPath $existingEvidenceFile -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # STRICT CACHING RULES:

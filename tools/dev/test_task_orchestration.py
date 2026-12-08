@@ -86,7 +86,7 @@ class TestTaskOrchestration(unittest.TestCase):
             if ($_.Exception.Message -notlike '*blocked by dependency*') { throw }
         }
         Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Running | Out-Null
-        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Passed | Out-Null
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Passed -Result 'ok' | Out-Null
         Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Running | Out-Null
         try {
             Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Running
@@ -98,6 +98,57 @@ class TestTaskOrchestration(unittest.TestCase):
         """)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("DEPENDENCY_RETRY_OK", proc.stdout)
+
+    def test_task_cannot_finish_without_verification_and_stale_evidence_is_rejected(self):
+        proc = self.run_ps("""
+        $task = New-DevelopmentTask -Objective 'Completion integrity' -AcceptanceCriteria @('proof') -Verification @('changed-verification')
+        try { Complete-DevelopmentTask -TaskId $task.Id; throw 'unverified task completed' } catch {
+            if ($_.Exception.Message -notlike '*Required verification*' -and $_.Exception.Message -notlike '*zero passing verification*') { throw }
+        }
+        $task = Add-DevelopmentTaskVerification -TaskId $task.Id -Outcome PASS -Gate 'changed-verification' -SourceFingerprint 'stale-commit' -ReceiptId 'receipt-one'
+        try { Complete-DevelopmentTask -TaskId $task.Id; throw 'stale task completed' } catch {
+            if ($_.Exception.Message -notlike '*stale verification*' -and $_.Exception.Message -notlike '*Required verification*') { throw }
+        }
+        Write-Output "TASK_COMPLETION_INTEGRITY_OK"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("TASK_COMPLETION_INTEGRITY_OK", proc.stdout)
+
+    def test_latest_pointer_resolves_authoritative_task_and_revision_conflicts(self):
+        proc = self.run_ps("""
+        $task = New-DevelopmentTask -Objective 'Pointer integrity'
+        $pointer = Get-Content -LiteralPath (Join-Path (Get-OrchestrationRoot) 'tasks/latest.json') -Raw | ConvertFrom-Json
+        if (-not $pointer.TaskId -or $pointer.TaskId -ne $task.Id) { throw 'latest pointer is duplicated or invalid' }
+        $loaded = Get-DevelopmentTask -TaskId latest
+        if ($loaded.Id -ne $task.Id) { throw 'latest pointer did not resolve task' }
+        Save-DevelopmentTaskCheckpoint -TaskId $task.Id -Note 'first' -ExpectedRevision 1 | Out-Null
+        try {
+            Save-DevelopmentTaskCheckpoint -TaskId $task.Id -Note 'conflict' -ExpectedRevision 1
+            throw 'revision conflict accepted'
+        } catch {
+            if ($_.Exception.Message -notlike '*Revision conflict*') { throw }
+        }
+        $loaded = Get-DevelopmentTask -TaskId latest
+        if ($loaded.Checkpoints.Count -ne 1) { throw 'lost update or inconsistent latest pointer' }
+        Write-Output "POINTER_REVISION_OK"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("POINTER_REVISION_OK", proc.stdout)
+
+    def test_step_cannot_pass_without_execution_or_failed_prerequisite(self):
+        proc = self.run_ps("""
+        $plan = New-ExecutionPlan -Objective 'Illegal transitions' -Steps @('first','second')
+        try { Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Passed -Result 'fake' ; throw 'dependent pass accepted' } catch {
+            if ($_.Exception.Message -notlike '*cannot pass*') { throw }
+        }
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Running | Out-Null
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Failed | Out-Null
+        $plan = Get-ExecutionPlan -ExecutionId $plan.Id
+        if ($plan.Status -ne 'Failed') { throw 'plan status derivation failed' }
+        Write-Output "ILLEGAL_TRANSITIONS_OK"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("ILLEGAL_TRANSITIONS_OK", proc.stdout)
 
     def test_invalid_status_is_rejected(self):
         proc = self.run_ps("""

@@ -301,7 +301,13 @@ function New-AgentHandoff {
 
     $latestTaskPath = Join-Path $repoRoot '.buildlog\tdat\tasks\latest.json'
     $activeTask = if (Test-Path -LiteralPath $latestTaskPath) {
-        try { Get-Content -LiteralPath $latestTaskPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { $null }
+        try {
+            $pointer=Get-Content -LiteralPath $latestTaskPath -Raw -Encoding utf8 | ConvertFrom-Json
+            if ($pointer.PSObject.Properties['TaskId']) {
+                $taskPath=Join-Path $repoRoot ".buildlog\tdat\tasks\$($pointer.TaskId).json"
+                if (Test-Path -LiteralPath $taskPath) { Get-Content -LiteralPath $taskPath -Raw -Encoding utf8|ConvertFrom-Json } else {$null}
+            } else {$pointer}
+        } catch { $null }
     } else { $null }
 
     $checkpoint = [pscustomobject]@{
@@ -383,6 +389,7 @@ function Resume-AgentHandoff {
         RecordedDirtyFiles = @($checkpoint.DirtyFiles)
         CurrentDirtyFiles = @(if ($statusLines) { $statusLines | ForEach-Object { if ($_.Length -ge 4) { $_.Substring(3).Trim() } } } else { @() })
         PendingImpactTests = if ($checkpoint.ImpactAnalysis) { @($checkpoint.ImpactAnalysis.SelectedTests) } else { @() }
+        ActiveTask = if ($checkpoint.PSObject.Properties['ActiveTask']) { $checkpoint.ActiveTask } else { $null }
     }
 
     if ($Json) { return ($result | ConvertTo-Json -Depth 5) }

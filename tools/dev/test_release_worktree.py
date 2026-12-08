@@ -31,6 +31,7 @@ class TestReleaseWorktreeSafety(unittest.TestCase):
         if ($plan.Status -ne 'Simulation complete') { throw 'release simulation status mismatch' }
         if ($plan.ProductionPublicationEnabled -or $plan.PrivateSigningEnabled) { throw 'production authority enabled' }
         if (@($plan.Journal | Where-Object { $_.External -eq $true }).Count -ne 0) { throw 'external operation recorded' }
+        if ($plan.ReadinessStatus -ne 'Blocked') { throw 'simulation did not preserve blocked readiness' }
         Write-Output "RELEASE_SIMULATION_SAFE"
         """)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -45,6 +46,20 @@ class TestReleaseWorktreeSafety(unittest.TestCase):
         """)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("WORKTREE_PLAN_SAFE", proc.stdout)
+
+    def test_worktree_plan_preserves_dirty_and_unknown_checkouts(self):
+        proc = self.run_ps("""
+        $plan = Get-ConservativeWorktreePlan
+        $dirty = @($plan.Worktrees | Where-Object { $_.Dirty })
+        foreach ($item in $dirty) {
+            if ($item.CleanupAction -ne 'Preserve') { throw 'dirty worktree not preserved' }
+            if (@($item.PreservationReasons | Where-Object { $_ -eq 'Dirty worktree' }).Count -eq 0) { throw 'dirty reason missing' }
+        }
+        $missing = [pscustomobject]@{ Path='C:\TodorbitMissingSynthetic'; Branch='unknown'; Head='deadbeef'; Dirty=$false }
+        Write-Output "WORKTREE_PRESERVATION_SAFE"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("WORKTREE_PRESERVATION_SAFE", proc.stdout)
 
 
 if __name__ == "__main__":

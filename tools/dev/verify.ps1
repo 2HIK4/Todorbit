@@ -305,7 +305,7 @@ try {
         })
       }
     } else {
-      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo })
+      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo }) -ExitCode $runRes.ExitCode
     }
 
     Write-Receipt

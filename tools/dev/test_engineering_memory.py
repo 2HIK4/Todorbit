@@ -25,7 +25,7 @@ class TestEngineeringMemory(unittest.TestCase):
 
     def test_verified_entry_has_provenance_and_is_searchable(self):
         proc = self.run_ps("""
-        $entry = Add-EngineeringMemory -Kind verified -Title 'TDAT memory test' -Text 'Atomic memory entries preserve provenance.' -Tags @('tdat','test') -Source 'unit-test'
+        $entry = Add-EngineeringMemory -Kind verified -Title 'TDAT memory test' -Text 'Atomic memory entries preserve provenance.' -Tags @('tdat','test') -Source 'unit-test' -ProvenanceValidated
         $found = @(Search-EngineeringMemory -Query 'provenance')
         if ($found.Count -lt 1 -or $found[0].Kind -ne 'verified') { throw 'memory entry not searchable' }
         if (-not $entry.Commit -or -not $entry.Timestamp) { throw 'memory provenance missing' }
@@ -33,6 +33,21 @@ class TestEngineeringMemory(unittest.TestCase):
         """)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("MEMORY_OK:", proc.stdout)
+
+    def test_manual_claim_defaults_to_hypothesis_and_sensitive_text_is_rejected(self):
+        proc = self.run_ps("""
+        $entry = Add-EngineeringMemory -Title 'Manual claim' -Text 'Needs review.'
+        if ($entry.Kind -ne 'hypothesis') { throw 'manual claim was promoted as verified' }
+        try {
+            Add-EngineeringMemory -Title 'Secret' -Text 'password=synthetic-secret'
+            throw 'sensitive memory was accepted'
+        } catch {
+            if ($_.Exception.Message -notlike '*Sensitive content*') { throw }
+        }
+        Write-Output "MEMORY_TRUST_OK"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("MEMORY_TRUST_OK", proc.stdout)
 
     def test_kind_filter(self):
         proc = self.run_ps("""

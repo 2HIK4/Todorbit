@@ -223,6 +223,25 @@ class TestEvidenceCacheSafety(unittest.TestCase):
         self.assertIn("TAMPER_REJECTED", proc.stdout)
         self.assertFalse(tampered_file.exists(), "Tampered file should be purged")
 
+    def test_lookup_is_read_only_and_rejects_malformed_or_historical_keys(self):
+        malformed = "..\\..\\ATTACK"
+        script = f"""
+        $lookup = Get-EvidenceLookup -Fingerprint '{malformed}'
+        if ($lookup.Accepted -or $lookup.Reason -notlike '*Invalid evidence key format*') {{ throw 'malformed lookup not rejected' }}
+        $rec = Save-EvidenceRecord -TestPath 'test/sample_test.dart' -SourcePaths @('lib/domain/models/task.dart') -Outcome 'PASS' -DurationSeconds 1
+        $fp = $rec.Fingerprint
+        $file = Join-Path (Get-EvidenceDir) "$fp.json"
+        $historical = Get-EvidenceLookup -Fingerprint $fp
+        if ($historical.Accepted -or $historical.Reason -notlike '*current validity cannot be established*') {{ throw 'historical lookup accepted incorrectly' }}
+        $current = Get-EvidenceLookup -Fingerprint $fp -CurrentFingerprint $fp
+        if (-not $current.Accepted) {{ throw 'matching current lookup rejected' }}
+        if (-not (Test-Path -LiteralPath $file)) {{ throw 'lookup deleted evidence' }}
+        Write-Output "LOOKUP_SAFE"
+        """
+        proc = self._run_ps_evidence_cmd(script)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("LOOKUP_SAFE", proc.stdout)
+
     def test_force_fresh_bypasses_cache(self):
         """ForceFresh flag bypasses cache even when valid passing evidence exists."""
         script = """
