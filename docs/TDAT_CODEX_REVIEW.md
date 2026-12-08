@@ -13,6 +13,7 @@
   - `724a0b5` evidence lookup and diagnostic signatures
   - `8507cbd` original independent-review checkpoint
   - `e24693f` P0/P1 independent-review corrections
+  - `6193ddd` independent-review correction package
 
 ## Correction disposition
 

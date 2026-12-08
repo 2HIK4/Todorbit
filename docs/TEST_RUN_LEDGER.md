@@ -7,6 +7,7 @@
 | P0/P1 correction suite | **PASS** (`57` tests): task, execution, lock, evidence, memory, release/worktree and public launcher contracts. |
 | Registry refresh and validation | **PASS**: `258` tests registered and validated. |
 | Governance and diff checks | **PASS**: `.buildlog/verify/20261208-233017-9008/result.json`; `34` governance tests, docs and `git diff --check`. |
+| Final correction package governance | **PASS**: `.buildlog/verify/20261208-233335-7912/result.json`; `34` governance tests and docs. |
 
 ## TDAT expansion continuation verification (2026-12-08)
 
