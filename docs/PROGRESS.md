@@ -1,5 +1,12 @@
 # Progress
 
+## Independent-review corrections (2026-12-08)
+
+- Applied P0/P1 corrections on `codex/tdat-expansion` after independent review.
+- Added 57-test correction suite covering task/evidence integrity, pointer locking, memory trust, release/worktree safety and public launcher contracts.
+- Committed correction set as `e24693f`.
+- Remaining limitation: release gate evidence-binding and full CI/artifact reconciliation remain incomplete and explicitly blocked.
+
 ## TDAT expansion continuation (2026-12-08)
 
 - Final evidence and failure-signature hardening passed with `46` TDAT tests and `34` governance tests.

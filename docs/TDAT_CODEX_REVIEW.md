@@ -11,6 +11,26 @@
   - `0156c14003abebe111f5f602c37d5cc4c647fb13` memory, context and execution safeguards
   - `ac7ef8c` release/worktree foundations
   - `724a0b5` evidence lookup and diagnostic signatures
+  - `8507cbd` original independent-review checkpoint
+  - `e24693f` P0/P1 independent-review corrections
+
+## Correction disposition
+
+- P0-01 Task completion and verification: **Fixed**. Completion now requires current PASS records for required gates, rejects stale/failed/blocked evidence, and requires explicit `zero-policy Accepted` for zero-check scopes. See [Orchestration.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Orchestration.psm1:391).
+- P0-02 Execution plan state: **Fixed**. Legal transitions, dependency/pass evidence, bounded attempts and derived overall status are enforced. See [Orchestration.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Orchestration.psm1:106).
+- P0-03 Task persistence and concurrency: **Fixed**. `latest.json` is now a pointer, mutations use file locks and revisions, stale locks are reclaimed, and checkpoints mutate only the authoritative task record. See [Orchestration.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Orchestration.psm1:58).
+- P0-04 Evidence lookup: **Fixed**. Lookup validates 64-hex keys, canonical containment and reparse points, performs no deletion, and refuses historical/no-current-fingerprint validation. See [Evidence.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Evidence.psm1:321).
+- P0-05 Engineering Memory: **Fixed for manual trust**. Manual entries default to hypothesis; verified promotion requires provenance; sensitive content is rejected; schema, supersession and shared common-Git-dir storage are validated. See [Memory.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Memory.psm1:18).
+- P0-06 Release policy: **Partially fixed**. Every policy mandatory gate is enumerated and simulation preserves blocked readiness instead of overwriting it. Production operations remain disabled. Full evidence-bound package/Stable/approval gates remain future work.
+- P0-07 Worktree preservation: **Fixed**. Dirty, protected, unmerged, locked, active, missing and inspection-unknown worktrees preserve with explicit reasons. Cleanup execution remains disabled. See [Worktree.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Worktree.psm1:10).
+- P1-01 CLI contracts: **Fixed**. Missing tasks emit JSON/exit 1, empty memory searches emit JSON arrays, zero-check task verification is blocked, unknown worktree subcommands exit 2, bare compact context uses TDAT, handoff resumes active task, and diagnostics preserve process exit codes.
+
+## Regression reproduction
+
+- Original reviewed defects were reproduced by the independent review before this correction commit.
+- Correction suite: `python -m unittest tools.dev.test_task_orchestration tools.dev.test_engineering_memory tools.dev.test_release_worktree tools.dev.test_public_launcher_contracts tools.dev.test_evidence_cache_safety tools.dev.test_session_locking_safety tools.dev.test_impact_behavior`
+- Public launcher tests invoke the real `tools/dev/dev.ps1` entry point.
+- 57 correction tests passed.
 
 ## Verified implementation
 
@@ -64,6 +84,19 @@
 - `tools/dev/test_task_orchestration.py`
 - `tools/dev/test_engineering_memory.py`
 - `tools/dev/test_release_worktree.py`
+
+## Independent reproduction commands
+
+~~~powershell
+Set-Location C:\Users\User\.codex\worktrees\experimental-baseline\life_manager
+python -m unittest tools.dev.test_task_orchestration tools.dev.test_engineering_memory tools.dev.test_release_worktree tools.dev.test_public_launcher_contracts tools.dev.test_evidence_cache_safety tools.dev.test_session_locking_safety tools.dev.test_impact_behavior
+.\dev.ps1 registry --validate
+.\dev.ps1 verify governance
+.\dev.ps1 task status task-does-not-exist --json
+.\dev.ps1 memory search definitely-no-such-memory --json
+.\dev.ps1 context compact --json
+.\dev.ps1 worktree unknown --json
+~~~
 
 ## Resume instruction
 

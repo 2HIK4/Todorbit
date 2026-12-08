@@ -8,6 +8,7 @@ Baseline verification: governance PASS (`34` tests).
 
 | Capability | Existing implementation | Maturity | Gap / current work | Priority | Risk | Acceptance |
 |---|---|---|---|---|---|---|
+| Independent-review correction status | P0/P1 correction implementation | Implemented with remaining release-depth limitations | P0 task, execution, concurrency, evidence, memory and worktree areas corrected; P0-06 remains partially depth-limited | High | High | Correction diff passes 57 focused tests and 34 governance tests |
 | CLI and command routing | `tools/dev/dev.ps1` | Fully implemented | Preserve backward-compatible syntax | Medium | Low | Existing commands remain operational |
 | Environment doctor | `Doctor.psm1` | Partially implemented | Add persistent baseline/repair receipts | Medium | Medium | JSON result, toolchain and lock status |
 | Session locks | `Session.psm1` | Partially implemented | Add explicit heartbeat and ownership metadata | High | High | Collision and stale-lock tests pass |
