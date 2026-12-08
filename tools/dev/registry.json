@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-08T22:09:13.3320280+03:00",
-    "TotalTests":  256,
+    "GeneratedAt":  "2026-12-08T22:16:42.3376754+03:00",
+    "TotalTests":  257,
     "Metrics":  {
-                    "TotalExecutableSuites":  252,
+                    "TotalExecutableSuites":  253,
                     "DeveloperTools":  4,
                     "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  26,
+                    "ToolTestSuites":  27,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1482
+                    "EstimatedIndividualTestCases":  1484
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -5045,6 +5045,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_impact_behavior",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_release_worktree",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_release_worktree.py",
+                      "Command":  "python -m unittest discover -s tools -p test_release_worktree.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_release_worktree",
                       "Prerequisites":  [
                                             "python"
                                         ]

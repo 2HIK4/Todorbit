@@ -20,8 +20,8 @@ Baseline verification: governance PASS (`34` tests).
 | Failure diagnostics | `Diagnostics.psm1` | Partially implemented | Exit code, primary error and operational/implementation classification added; signatures and recovery remain | High | High | Concise structured failures preserve raw logs |
 | Agent handoff | `Harness.psm1`, `dev handoff` | Partially implemented | Active task state integrated; compact/detailed modes remain | High | Medium | Resume works across sessions and worktrees |
 | Test registry | `Registry.psm1`, `registry.json` | Fully implemented | Preserve coverage for generated TDAT tests | Medium | Medium | Registry refresh and validation pass |
-| Release tooling | `Reliability.psm1`, update/package commands | Partially implemented | Production remains approval-gated and simulation-oriented | High | High | No publication or private-key operation |
+| Release tooling | `Reliability.psm1`, `Release.psm1`, update/package commands | Partially implemented | Persistent plan/preflight/simulation added; production publication/signing remain disabled | High | High | No publication or private-key operation |
 | Documentation | TDAT docs and governance checks | Partially implemented | Keep command, matrix and handoff docs synchronized | Medium | Low | Docs checks and governance pass |
-| Worktree management | Session and protocol tooling | Partially implemented | Add ownership/integration/cleanup planning | High | High | Never delete dirty, unmerged or active work |
+| Worktree management | Session, protocol and `Worktree.psm1` | Partially implemented | Ownership and cleanup planning added; destructive cleanup remains withheld | High | High | Never delete dirty, unmerged or active work |
 | Engineering memory | `Memory.psm1`, `dev memory` | Partially implemented | Search/list/add verified, hypothesis, authority and historical entries; richer indexing remains | Medium | Medium | Provenance distinguishes verified facts and hypotheses |
 | Performance manager | `Benchmarks.psm1` | Partially implemented | Persist baselines and regression thresholds | Low | Medium | Measurements are honest and repeatable |

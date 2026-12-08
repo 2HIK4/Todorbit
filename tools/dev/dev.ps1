@@ -83,6 +83,8 @@ Import-Module (Join-Path $scriptDir 'modules\Session.psm1') -Global -DisableName
 Import-Module (Join-Path $scriptDir 'modules\Registry.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Orchestration.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Memory.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Release.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Worktree.psm1') -Global -DisableNameChecking -Force
 
 # Optional lazy modules
 $impactModule = Join-Path $scriptDir 'modules\Impact.psm1'
@@ -155,6 +157,8 @@ function Show-Help {
     Write-Host "  dev task start|status|checkpoint|pause|resume|finish|report [task-id] [note]  Manage persistent engineering tasks." -ForegroundColor Gray
     Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
     Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
+    Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
+    Write-Host "  dev release plan|preflight|status|simulate|doctor [release-id]" -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
@@ -780,6 +784,57 @@ try {
                 if ($Json) { $entry | ConvertTo-Json -Depth 8 } else { Write-Host "Added memory: $($entry.Id)" -ForegroundColor Green }
             }
             Default { throw 'Use dev memory add, search, or list.' }
+        }
+    }
+    'worktree' {
+        $worktreePlan = Get-ConservativeWorktreePlan
+        if ([bool]$Json) {
+            $worktreePlan | ConvertTo-Json -Depth 8
+        } else {
+            Write-Host "Worktree cleanup plan (no mutations)" -ForegroundColor Cyan
+            foreach ($worktree in $worktreePlan.Worktrees) {
+                Write-Host "[$($worktree.CleanupAction)] $($worktree.Branch) $($worktree.Path) (Dirty: $($worktree.Dirty))"
+            }
+            Write-Host $worktreePlan.Rationale -ForegroundColor Yellow
+        }
+    }
+    'release' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        switch ($sub) {
+            'plan' {
+                $track = if ($Target) { $Target } else { 'Experimental' }
+                $version = if ($UpdateVersion) { $UpdateVersion } else { '0.0.0-simulation' }
+                $build = if ($UpdateBuild -gt 0) { $UpdateBuild } else { 0 }
+                $releasePlan = New-ReleasePlan -Track $track -Version $version -Build $build
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else {
+                    Write-Host "Created isolated release plan: $($releasePlan.Id)" -ForegroundColor Green
+                    Write-Host "Production publication: DISABLED"
+                }
+            }
+            'preflight' {
+                $id = if ($Target) { $Target } else { $null }
+                $releasePlan = Invoke-ReleasePreflight -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release status: $($releasePlan.Status)" }
+            }
+            'simulate' {
+                $id = if ($Target) { $Target } else { $null }
+                $releasePlan = Invoke-ReleaseSimulation -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release simulation complete; no external operations executed." }
+            }
+            'status' {
+                $releasePlan = Get-ReleasePlan -ReleaseId $(if ($Target) { $Target } else { $null })
+                if (-not $releasePlan) { throw 'No release plan found.' }
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release: $($releasePlan.Id) | $($releasePlan.Status) | $($releasePlan.Track) $($releasePlan.Version)" }
+            }
+            'doctor' {
+                $policy = Get-ReleasePolicy
+                if ($Json) { $policy | ConvertTo-Json -Depth 6 } else {
+                    Write-Host "Production publication: $($policy.ProductionPublicationEnabled)"
+                    Write-Host "Private signing: $($policy.PrivateSigningEnabled)"
+                    Write-Host "Stable promotion: $($policy.StablePromotionEnabled)"
+                }
+            }
+            Default { throw 'Use dev release plan, preflight, status, simulate, or doctor.' }
         }
     }
     'self-test' {
