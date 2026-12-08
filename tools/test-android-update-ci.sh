@@ -25,5 +25,4 @@ for name in candidate.apk wrong-package.apk wrong-signer.apk wrong-abi.apk newer
   test "$actual" = "$(sha256sum "$fixture" | cut -d ' ' -f 1)"
   adb -s "$device" shell rm "$staged"
 done
-# Connect directly to the emulator VM service for this non-interactive run.
-flutter test integration_test/android_drive_updates_test.dart --no-dds --flavor github -d "$device"
+flutter test integration_test/android_drive_updates_test.dart --flavor github -d "$device"
