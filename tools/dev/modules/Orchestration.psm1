@@ -38,7 +38,8 @@ function Write-AtomicJson {
     $json = $Value | ConvertTo-Json -Depth 12
     $tmp = "$Path.tmp.$([Guid]::NewGuid().ToString('N'))"
     [IO.File]::WriteAllText($tmp, $json, [Text.UTF8Encoding]::new($false))
-    Move-Item -LiteralPath $tmp -Destination $Path -Force
+    if ([IO.File]::Exists($Path)) { [IO.File]::Replace($tmp, $Path, [NullString]::Value) }
+    else { [IO.File]::Move($tmp, $Path) }
 }
 
 function Read-JsonFile {
@@ -61,71 +62,57 @@ function Write-LatestTaskPointer {
     Write-AtomicJson -Path (Join-Path (Get-TaskDirectory) 'latest.json') -Value $pointer
 }
 
-function Acquire-TaskMutationLock {
-    param([Parameter(Mandatory=$true)][string]$TaskId,[int]$TimeoutSeconds=5)
-    $dir=Join-Path (Get-OrchestrationRoot) 'locks'
-    if (-not (Test-Path -LiteralPath $dir)) { [void](New-Item -ItemType Directory -Force -Path $dir) }
-    $path=Join-Path $dir "$TaskId.lock"
-    $deadline=(Get-Date).AddSeconds($TimeoutSeconds)
-    while ((Get-Date) -lt $deadline) {
-        if (Test-Path -LiteralPath $path) {
-            try {
-                $owner=Get-Content -LiteralPath $path -Raw -ErrorAction Stop|ConvertFrom-Json
-                $ownerPid=[int]$owner.PID
-                $ownerProcess=Get-Process -Id $ownerPid -ErrorAction SilentlyContinue
-                $age=((Get-Date)-([datetime]$owner.StartedAt)).TotalSeconds
-                if (-not $ownerProcess -or $age -gt 1800) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
-            } catch { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
-        }
-        try {
-            $stream=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-            $writer=[IO.StreamWriter]::new($stream,[Text.Encoding]::UTF8)
-            $writer.Write(([pscustomobject]@{TaskId=$TaskId;PID=$PID;StartedAt=(Get-Date -Format 'o')}|ConvertTo-Json))
-            $writer.Flush(); $writer.Close(); $stream.Close()
-            return $path
-        } catch { Start-Sleep -Milliseconds 100 }
-    }
-    throw "Task '$TaskId' is locked by another owner."
+
+function Assert-StateId([string]$Id, [string]$Prefix) {
+    if ($Id -notmatch "^$Prefix-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$") { throw "Invalid $Prefix identifier." }
 }
 
-function Release-TaskMutationLock {
-    param([Parameter(Mandatory=$true)][string]$Path)
-    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue }
+function Enter-StateLock([string]$Id) {
+    $dir = Join-Path (Get-OrchestrationRoot) 'state-locks'
+    [void][IO.Directory]::CreateDirectory($dir)
+    # Keep the exclusive handle until the operation ends. The OS recovers it on process exit.
+    $path = Join-Path $dir "$Id.lock"
+    $deadline = (Get-Date).AddSeconds(5)
+    do {
+        try { return [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None') }
+        catch [IO.IOException] { Start-Sleep -Milliseconds 100 }
+    } while ((Get-Date) -lt $deadline)
+    throw "TDAT state '$Id' is locked by another process."
+}
+
+function Get-CurrentTaskOwner([string]$Worktree) {
+    $process = Get-Process -Id $PID
+    return [pscustomobject]@{ PID=$PID; StartedTicks=$process.StartTime.ToUniversalTime().Ticks.ToString(); Worktree=$Worktree }
+}
+
+function Assert-StateOwner($RecordedOwner) {
+    if ($RecordedOwner.PID -and $RecordedOwner.PID -ne $PID) {
+        $owner = Get-Process -Id $RecordedOwner.PID -ErrorAction SilentlyContinue
+        if ($owner -and (-not $RecordedOwner.StartedTicks -or
+            $owner.StartTime.ToUniversalTime().Ticks.ToString() -eq $RecordedOwner.StartedTicks)) {
+            throw 'TDAT state is owned by a live process.'
+        }
+    }
+}
+
+function Assert-TaskMutation($Task, [int]$ExpectedRevision) {
+    if (-not $Task -or $Task.Corrupted -or -not $Task.Id) { throw 'Task is missing or corrupted.' }
+    if ($ExpectedRevision -lt 1 -or $Task.Revision -ne $ExpectedRevision) { throw 'Task revision conflict. Reload task status before retrying.' }
+    Assert-StateOwner $Task.Owner
+    if ($Task.Status -eq 'Finished') { throw 'Finished task state is immutable.' }
+    $Task | Add-Member -Force -NotePropertyName Owner -NotePropertyValue (Get-CurrentTaskOwner $Task.Worktree)
+}
+
+function Save-TaskState($Task) {
+    $Task.Revision = [int]$Task.Revision + 1
+    $Task.UpdatedAt = Get-Date -Format o
+    Write-AtomicJson -Path (Join-Path (Get-TaskDirectory) "$($Task.Id).json") -Value $Task
+    return $Task
 }
 
 function New-PersistentId {
     param([string]$Prefix = 'task')
     return "$Prefix-$((Get-Date).ToString('yyyyMMdd-HHmmss'))-$([Guid]::NewGuid().ToString('N').Substring(0,8))"
-}
-
-function Test-ValidTaskStatus {
-    param([Parameter(Mandatory=$true)][string]$Status)
-    return $Status -in @('Pending','Running','Passed','Failed','Blocked','Waiting for approval','Cancelled','Skipped','Invalidated','Paused','Finished')
-}
-
-function Test-ExecutionTransition {
-    param([string]$From,[string]$To,[string]$Attempts,[string]$EvidenceState)
-    if ($To -eq 'Running') { return $From -in @('Pending','Blocked','Failed') }
-    if ($To -eq 'Passed') {
-        if ([int]$Attempts -le 0) { throw 'A step cannot pass without having started and produced execution evidence.' }
-        if ($EvidenceState -ne 'Passed') { throw 'A step cannot pass without passed execution evidence.' }
-        return $true
-    }
-    if ($To -in @('Failed','Blocked','Cancelled','Skipped')) { return $true }
-    if ($To -eq 'Pending') { return $From -eq 'Cancelled' }
-    throw "Illegal execution transition from '$From' to '$To'."
-}
-
-function Sync-ExecutionPlanStatus {
-    param([Parameter(Mandatory=$true)]$Plan)
-    $steps=@($Plan.Steps)
-    if ($steps.Count -eq 0) { $Plan.Status='Invalidated'; return $Plan }
-    if (@($steps | Where-Object { $_.Status -eq 'Failed' }).Count -gt 0) { $Plan.Status='Failed' }
-    elseif (@($steps | Where-Object { $_.Status -eq 'Blocked' }).Count -gt 0) { $Plan.Status='Blocked' }
-    elseif (@($steps | Where-Object { $_.Status -in @('Pending','Running','Waiting for approval') }).Count -gt 0) { $Plan.Status='Running' }
-    elseif (@($steps | Where-Object { $_.Status -eq 'Passed' }).Count -eq $steps.Count) { $Plan.Status='Passed' }
-    else { $Plan.Status='Invalidated' }
-    return $Plan
 }
 
 function New-ExecutionPlan {
@@ -157,7 +144,9 @@ function New-ExecutionPlan {
     $plan = [pscustomobject]@{
         SchemaVersion = 1
         Id = $id
+        Revision = 1
         TaskId = $TaskId
+        Owner = Get-CurrentTaskOwner ((Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path)
         Objective = $Objective
         Status = 'Pending'
         CreatedAt = (Get-Date -Format 'o')
@@ -175,69 +164,124 @@ function New-ExecutionPlan {
 
 function Get-ExecutionPlan {
     param([Parameter(Mandatory=$true)][string]$ExecutionId)
-    return Read-JsonFile (Join-Path (Get-ExecutionDirectory) "$ExecutionId.json")
+    Assert-StateId $ExecutionId execution
+    $plan = Read-JsonFile (Join-Path (Get-ExecutionDirectory) "$ExecutionId.json")
+    if ($plan -and -not $plan.Corrupted -and -not $plan.Revision) { $plan | Add-Member -Force -NotePropertyName Revision -NotePropertyValue 1 }
+    return $plan
 }
 
-function Set-ExecutionStepStatus {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$ExecutionId,
-        [Parameter(Mandatory=$true)][string]$StepId,
-        [Parameter(Mandatory=$true)][ValidateSet('Pending','Running','Passed','Failed','Blocked','Cancelled','Skipped')][string]$Status,
-        [object]$Result = $null,
-        [string]$Error = ''
-    )
-    $path = Join-Path (Get-ExecutionDirectory) "$ExecutionId.json"
-    $plan = Read-JsonFile $path
-    if (-not $plan -or $plan.Corrupted) { throw "Execution plan '$ExecutionId' is missing or corrupted." }
-    $found = $false
-    $allSteps = @($plan.Steps)
-    $updatedSteps = foreach ($step in @($plan.Steps)) {
-        if ($step.Id -eq $StepId) {
-            $found = $true
-            $evidenceState = if ($null -ne $Result) { 'Passed' } elseif ($Status -eq 'Passed') { 'Missing' } else { $Status }
-            Test-ExecutionTransition -From ([string]$step.Status) -To $Status -Attempts ([string]$step.Attempts) -EvidenceState $evidenceState | Out-Null
-            if ($Status -eq 'Passed') {
-                foreach ($dependencyId in @($step.Dependencies)) {
-                    $dependency = $allSteps | Where-Object { $_.Id -eq $dependencyId } | Select-Object -First 1
-                    if (-not $dependency -or $dependency.Status -ne 'Passed') {
-                        throw "Step '$StepId' cannot pass because dependency '$dependencyId' is not passed."
-                    }
-                }
-            }
-            if ($Status -eq 'Running') {
-                foreach ($dependencyId in @($step.Dependencies)) {
-                    $dependency = $allSteps | Where-Object { $_.Id -eq $dependencyId } | Select-Object -First 1
-                    if (-not $dependency -or $dependency.Status -ne 'Passed') {
-                        throw "Step '$StepId' is blocked by dependency '$dependencyId'."
-                    }
-                }
-                $attemptLimit = [int]$(if ($step.PSObject.Properties['MaxAttempts']) { $step.MaxAttempts } else { 1 })
-                if ([int]$step.Attempts -ge $attemptLimit) {
-                    throw "Step '$StepId' exceeded its retry limit ($attemptLimit)."
-                }
-                $step.Attempts = [int]$step.Attempts + 1
-                $step.StartedAt = (Get-Date -Format 'o')
-            }
-            if ($Status -in @('Passed','Failed','Blocked','Cancelled','Skipped')) { $step.FinishedAt = (Get-Date -Format 'o') }
-            $step.Status = $Status
-            if ($null -ne $Result) { $step.Result = $Result }
-            if ($Error) { $step.Error = $Error }
-        }
-        $step
+
+function Save-ExecutionState($Plan) {
+    $states = @($Plan.Steps.Status)
+    $Plan.Status = if ($states -contains 'Failed') { 'Failed' }
+    elseif ($states -contains 'Invalidated') { 'Invalidated' }
+    elseif ($states -contains 'Running') { 'Running' }
+    elseif ($states -contains 'Pending') { 'Pending' }
+    elseif ($states.Count -gt 0 -and @($states | Where-Object { $_ -ne 'Passed' }).Count -eq 0) { 'Passed' }
+    else { 'Invalidated' }
+    $Plan.Revision++
+    $Plan.UpdatedAt = Get-Date -Format o
+    Write-AtomicJson (Join-Path (Get-ExecutionDirectory) "$($Plan.Id).json") $Plan
+}
+
+function Get-MutableExecution([string]$ExecutionId, [int]$ExpectedRevision) {
+    $plan = Get-ExecutionPlan $ExecutionId
+    if (-not $plan -or $plan.Corrupted -or $plan.Revision -ne $ExpectedRevision -or $ExpectedRevision -lt 1) {
+        throw 'Execution is missing, corrupted, or has a revision conflict.'
     }
-    if (-not $found) { throw "Step '$StepId' not found in execution '$ExecutionId'." }
-    $plan.Steps = @($updatedSteps)
-    $plan = Sync-ExecutionPlanStatus -Plan $plan
-    $plan.UpdatedAt = (Get-Date -Format 'o')
-    $plan.History = @($plan.History) + [pscustomobject]@{
-        Timestamp = (Get-Date -Format 'o')
-        Status = $Status
-        StepId = $StepId
-        Message = if ($Error) { $Error } else { "Step $StepId changed to $Status" }
-    }
-    Write-AtomicJson -Path $path -Value $plan
+    Assert-StateOwner $plan.Owner
+    $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+    $plan | Add-Member -Force -NotePropertyName Owner -NotePropertyValue (Get-CurrentTaskOwner $root)
     return $plan
+}
+
+function Set-ExecutionStepDependencies {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$ExecutionId,
+          [Parameter(Mandatory=$true)][string]$StepId,
+          [string[]]$Dependencies=@(), [int]$ExpectedRevision)
+    Assert-StateId $ExecutionId execution
+    $lock = Enter-StateLock $ExecutionId
+    try {
+        $plan = Get-MutableExecution $ExecutionId $ExpectedRevision
+        if (@($plan.Steps | Where-Object { $_.Status -ne 'Pending' }).Count) { throw 'Dependencies cannot change after execution starts.' }
+        $step = $plan.Steps | Where-Object Id -eq $StepId
+        if (-not $step) { throw 'Execution step does not exist.' }
+        $queue = [Collections.Generic.Queue[string]]::new()
+        $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($id in $Dependencies) { $queue.Enqueue($id) }
+        while ($queue.Count -gt 0) {
+            $id = $queue.Dequeue()
+            if ($id -eq $StepId) { throw 'Execution dependencies would create a cycle.' }
+            if (-not $seen.Add($id)) { continue }
+            $dependency = $plan.Steps | Where-Object Id -eq $id
+            if (-not $dependency) { throw "Dependency '$id' does not exist." }
+            foreach ($parent in $dependency.Dependencies) { $queue.Enqueue($parent) }
+        }
+        $step.Dependencies = @($Dependencies | Sort-Object -Unique)
+        Save-ExecutionState $plan
+        return $plan
+    } finally { $lock.Dispose() }
+}
+
+function Invoke-ExecutionStep {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$ExecutionId,
+          [Parameter(Mandatory=$true)][string]$StepId,
+          [Parameter(Mandatory=$true)][string]$FilePath,
+          [string[]]$Arguments=@(), [int]$ExpectedRevision,
+          [ValidateRange(1,600)][int]$TimeoutSeconds=60)
+    Assert-StateId $ExecutionId execution
+    $file = Get-Item -LiteralPath $FilePath
+    if ($file.PSIsContainer -or $file.Extension -ne '.exe') { throw 'Execution requires an explicit executable file.' }
+    $lock = Enter-StateLock $ExecutionId
+    try {
+        $plan = Get-MutableExecution $ExecutionId $ExpectedRevision
+        $step = $plan.Steps | Where-Object Id -eq $StepId
+        if (-not $step) { throw 'Execution step does not exist.' }
+        if ($step.Status -eq 'Running') {
+            $owner = if ($step.AttemptOwner.PID) { Get-Process -Id $step.AttemptOwner.PID -ErrorAction SilentlyContinue }
+            if (-not $step.AttemptOwner -or ($owner -and $owner.StartTime.ToUniversalTime().Ticks.ToString() -eq $step.AttemptOwner.StartedTicks)) {
+                throw 'Execution attempt is still running or its owner cannot be established.'
+            }
+            $step.Status = 'Invalidated'
+            $step.Error = 'Previous attempt was interrupted. Reconcile its effects before starting a new plan.'
+            $step.FinishedAt = Get-Date -Format o
+            Save-ExecutionState $plan
+            return $plan
+        }
+        if ($step.Status -notin @('Pending','Failed') -or $step.Attempts -ge $step.MaxAttempts) { throw 'Illegal transition or execution retry limit reached.' }
+        foreach ($id in $step.Dependencies) {
+            if (-not ($plan.Steps | Where-Object { $_.Id -eq $id -and $_.Status -eq 'Passed' -and $_.Result.Attempt -eq $_.Attempts -and $_.Result.ExitCode -eq 0 })) {
+                throw "Execution prerequisite '$id' has no successful attempt."
+            }
+        }
+        $command = [ordered]@{ Path=$file.FullName; ExecutableHash=(Get-StateFileHash $file.FullName); Arguments=$Arguments }
+        $commandHash = Get-StateTextHash ($command | ConvertTo-Json -Compress)
+        if ($step.Attempts -gt 0 -and $step.CommandFingerprint -ne $commandHash) { throw 'Retry must use the original executable and arguments.' }
+        $step | Add-Member -Force -NotePropertyName CommandFingerprint -NotePropertyValue $commandHash
+        Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
+        $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+        $step.Status = 'Running'
+        $step.Attempts++
+        $step.StartedAt = Get-Date -Format o
+        $step.FinishedAt = $null
+        $step.Error = $null
+        $step.Result = $null
+        $step | Add-Member -Force -NotePropertyName AttemptOwner -NotePropertyValue (Get-CurrentTaskOwner $root)
+        Save-ExecutionState $plan
+        try {
+            $run = Invoke-BoundedProcess -FilePath $file.FullName -Arguments $Arguments -WorkingDirectory $root -RepoRoot $root -TimeoutSeconds $TimeoutSeconds -InactivityTimeoutSeconds $TimeoutSeconds
+            $step.Result = [pscustomobject]@{ Attempt=$step.Attempts; ExitCode=$run.ExitCode; LogFile=$run.LogFile }
+            $step.Status = if ($run.Status -eq 'PASS' -and $run.ExitCode -eq 0) { 'Passed' } else { 'Failed' }
+        } catch {
+            $step.Status = 'Failed'
+            $step.Error = $_.Exception.Message
+        }
+        $step.FinishedAt = Get-Date -Format o
+        Save-ExecutionState $plan
+        return $plan
+    } finally { $lock.Dispose() }
 }
 
 function New-DevelopmentTask {
@@ -257,7 +301,7 @@ function New-DevelopmentTask {
         SchemaVersion = 1
         Id = $id
         Revision = 1
-        Owner = [pscustomobject]@{ SessionId=$PID; PID=$PID; Worktree=$repoRoot }
+        Owner = Get-CurrentTaskOwner $repoRoot
         Objective = $Objective
         Requirements = @($Requirements)
         AcceptanceCriteria = @($AcceptanceCriteria)
@@ -270,7 +314,8 @@ function New-DevelopmentTask {
         ChangedFiles = @()
         RequiredVerification = @($Verification)
         CompletedVerification = @()
-        VerificationRecords = @()
+        VerificationStatus = 'Pending'
+        CurrentReceipt = $null
         ZeroCheckPolicyDecision = $null
         OutstandingFailures = @()
         Checkpoints = @()
@@ -282,7 +327,8 @@ function New-DevelopmentTask {
         UpdatedAt = (Get-Date -Format 'o')
     }
     Write-AtomicJson -Path (Join-Path (Get-TaskDirectory) "$id.json") -Value $task
-    Write-LatestTaskPointer -Task $task
+    try { Write-LatestTaskPointer -Task $task }
+    catch { $task | Add-Member -NotePropertyName PointerWarning -NotePropertyValue "Task committed as $id. Address it by ID until the latest pointer is repaired." }
     return $task
 }
 
@@ -296,204 +342,200 @@ function Get-DevelopmentTask {
         $pointerPath=Join-Path (Get-TaskDirectory) 'latest.json'
         $pointer=Read-JsonFile $pointerPath
         if (-not $pointer -or $pointer.Corrupted) { return $null }
-        if ($pointer.PSObject.Properties['TaskId']) { $TaskId=$pointer.TaskId } else { return $pointer }
+        if ($pointer.TaskId) { $TaskId=$pointer.TaskId } else { $TaskId=$pointer.Id }
     }
+    if ($TaskId -notmatch "^task-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$") { return $null }
     $path = Join-Path (Get-TaskDirectory) "$TaskId.json"
-    return Read-JsonFile $path
-}
-
-function Set-ExecutionStepDependencies {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$ExecutionId,
-        [Parameter(Mandatory=$true)][string]$StepId,
-        [string[]]$Dependencies = @()
-    )
-    $path = Join-Path (Get-ExecutionDirectory) "$ExecutionId.json"
-    $plan = Read-JsonFile $path
-    if (-not $plan -or $plan.Corrupted) { throw "Execution plan '$ExecutionId' is missing or corrupted." }
-    $found = $false
-    $plan.Steps = @($plan.Steps | ForEach-Object {
-        if ($_.Id -eq $StepId) {
-            $found = $true
-            $_.Dependencies = @($Dependencies)
-        }
-        $_
-    })
-    if (-not $found) { throw "Step '$StepId' not found in execution '$ExecutionId'." }
-    $plan.UpdatedAt = (Get-Date -Format 'o')
-    Write-AtomicJson -Path $path -Value $plan
-    return $plan
+    $task = Read-JsonFile $path
+    if ($task -and -not $task.Corrupted -and -not $task.Revision) { $task | Add-Member -Force -NotePropertyName Revision -NotePropertyValue 1 }
+    return $task
 }
 
 function Set-DevelopmentTaskStatus {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$TaskId,
-        [Parameter(Mandatory=$true)][string]$Status,
-        [string]$Note = '',
-        [int]$ExpectedRevision=0
-    )
-    if (-not (Test-ValidTaskStatus $Status)) { throw "Invalid task status: $Status" }
-    $path = Join-Path (Get-TaskDirectory) "$TaskId.json"
-    $lock=Acquire-TaskMutationLock -TaskId $TaskId
+    param([Parameter(Mandatory=$true)][string]$TaskId,
+          [Parameter(Mandatory=$true)][ValidateSet('Running','Paused')][string]$Status,
+          [string]$Note, [int]$ExpectedRevision)
+    Assert-StateId $TaskId task
+    $lock = Enter-StateLock $TaskId
     try {
-    $task = Read-JsonFile $path
-    if (-not $task -or $task.Corrupted) { throw "Task '$TaskId' is missing or corrupted." }
-    if ($ExpectedRevision -gt 0 -and [int]$task.Revision -ne $ExpectedRevision) { throw "Revision conflict: task '$TaskId' is at revision $($task.Revision), not $ExpectedRevision." }
-    $task.Status = $Status
-    $task.Revision=[int]$task.Revision+1
-    $task.UpdatedAt = (Get-Date -Format 'o')
-    if ($Note) {
-        $task.Checkpoints = @($task.Checkpoints) + [pscustomobject]@{
-            Timestamp = (Get-Date -Format 'o')
-            Status = $Status
-            Note = $Note
-            Commit = (& git rev-parse HEAD 2>$null).Trim()
-        }
-    }
-    Write-AtomicJson -Path $path -Value $task
-    Write-LatestTaskPointer -Task $task
-    return $task
-    } finally { Release-TaskMutationLock -Path $lock }
+        $task = Get-DevelopmentTask $TaskId
+        Assert-TaskMutation $task $ExpectedRevision
+        $allowed = if ($Status -eq 'Running') { @('Pending','Paused') } else { @('Running') }
+        if ($task.Status -notin $allowed) { throw "Illegal task transition from '$($task.Status)' to '$Status'." }
+        $task.Status = $Status
+        if ($Note) { $task.Checkpoints = @($task.Checkpoints) + [pscustomobject]@{ Timestamp=(Get-Date -Format o); Status=$Status; Note=$Note } }
+        return Save-TaskState $task
+    } finally { $lock.Dispose() }
 }
 
 function Save-DevelopmentTaskCheckpoint {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$TaskId,
-        [Parameter(Mandatory=$true)][string]$Note,
-        [int]$ExpectedRevision=0
-    )
-    $path = Join-Path (Get-TaskDirectory) "$TaskId.json"
-    $lock=Acquire-TaskMutationLock -TaskId $TaskId
+    param([Parameter(Mandatory=$true)][string]$TaskId,
+          [Parameter(Mandatory=$true)][string]$Note, [int]$ExpectedRevision)
+    Assert-StateId $TaskId task
+    $lock = Enter-StateLock $TaskId
     try {
-    $task = Read-JsonFile $path
-    if (-not $task -or $task.Corrupted) { throw "Task '$TaskId' is missing or corrupted." }
-    if ($ExpectedRevision -gt 0 -and [int]$task.Revision -ne $ExpectedRevision) { throw "Revision conflict: task '$TaskId' is at revision $($task.Revision), not $ExpectedRevision." }
-    $dirty = @(& git status --porcelain 2>$null)
-    $task.ChangedFiles = @($dirty | ForEach-Object { if ($_.Length -ge 4) { $_.Substring(3).Trim() } })
-    $task.UpdatedAt = (Get-Date -Format 'o')
-    $task.Revision=[int]$task.Revision+1
-    $task.Checkpoints = @($task.Checkpoints) + [pscustomobject]@{
-        Timestamp = (Get-Date -Format 'o')
-        Status = $task.Status
-        Note = $Note
-        Commit = (& git rev-parse HEAD 2>$null).Trim()
-        ChangedFiles = @($task.ChangedFiles)
+        $task = Get-DevelopmentTask $TaskId
+        $last = @($task.Checkpoints) | Select-Object -Last 1
+        if ($last.BaseRevision -eq $ExpectedRevision -and $last.Note -ceq $Note -and $task.Revision -eq ($ExpectedRevision + 1)) {
+            Assert-TaskMutation $task $task.Revision
+            return $task
+        }
+        Assert-TaskMutation $task $ExpectedRevision
+        $dirty = @(& git -C $task.Worktree status --porcelain)
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect checkpoint changes.' }
+        $task.ChangedFiles = @($dirty | ForEach-Object { $_.Substring(3) })
+        $task.Checkpoints = @($task.Checkpoints) + [pscustomobject]@{
+            Timestamp=(Get-Date -Format o); Status=$task.Status; Note=$Note
+            ChangedFiles=@($task.ChangedFiles); BaseRevision=$ExpectedRevision
+        }
+        return Save-TaskState $task
+    } finally { $lock.Dispose() }
+}
+
+function Get-StateFileHash([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
+function Get-StateTextHash([string]$Value) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Value))).Replace('-','') }
+    finally { $sha.Dispose() }
+}
+
+function Get-TaskInputFingerprint($Task) {
+    $root = $Task.Worktree
+    $commit = & git -C $root rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[a-f0-9]{40,64}$') { throw 'Cannot establish current source identity.' }
+    $changes = @(& git -C $root -c core.quotePath=false diff --no-ext-diff --no-renames --name-only HEAD --)
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot hash tracked changes.' }
+    $staged = @(& git -C $root -c core.quotePath=false diff --cached --no-ext-diff --no-textconv --binary HEAD --)
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot hash staged changes.' }
+    $untracked = @(& git -C $root -c core.quotePath=false ls-files --others --exclude-standard)
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect untracked inputs.' }
+    $files = foreach ($relative in @(($changes + $untracked) | Sort-Object -Unique)) {
+        $path = Join-Path $root $relative
+        if (-not (Test-Path -LiteralPath $path) -and $relative -in $changes -and $relative -notin $untracked) {
+            [pscustomobject]@{ Path=$relative; Hash='deleted' }
+            continue
+        }
+        $item = Get-Item -LiteralPath $path -Force
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Cannot fingerprint input '$relative'." }
+        [pscustomobject]@{ Path=$relative; Hash=(Get-StateFileHash $path) }
     }
-    Write-AtomicJson -Path $path -Value $task
-    Write-LatestTaskPointer -Task $task
-    return $task
-    } finally { Release-TaskMutationLock -Path $lock }
+    Import-Module (Join-Path $PSScriptRoot 'Evidence.psm1') -DisableNameChecking
+    $source = [ordered]@{
+        Head=$commit; Baseline=$Task.StartingCommit; Staged=$staged; ChangedFiles=@($files)
+        Config=(Get-VerificationConfigHash); Toolchain=(Get-ToolchainHash); Environment=(Get-EnvironmentFingerprint)
+        Python=(Get-StateFileHash (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source)
+        PowerShell=$PSVersionTable.PSVersion.ToString()
+        PackageConfig=if (Test-Path -LiteralPath (Join-Path $root '.dart_tool/package_config.json')) {
+            Get-StateFileHash (Join-Path $root '.dart_tool/package_config.json')
+        }
+    }
+    return Get-StateTextHash ($source | ConvertTo-Json -Compress -Depth 5)
 }
 
-function Add-DevelopmentTaskVerification {
+function Test-ChangedReceipt($Receipt) {
+    if ($Receipt.SchemaVersion -ne 1 -or $Receipt.Scope -ne 'Changed' -or $Receipt.OverallOutcome -ne 'PASS' -or
+        @($Receipt.RequiredChecks).Count -eq 0 -or @($Receipt.FailedChecks).Count -ne 0 -or
+        @($Receipt.SkippedChecks).Count -ne 0 -or @($Receipt.ReusedChecks).Count -ne 0) { return $false }
+    $required = @($Receipt.RequiredChecks | Sort-Object -Unique)
+    $executed = @($Receipt.ExecutedChecks | Sort-Object -Unique)
+    return ($required.Count -gt 0 -and $required.Count -eq $executed.Count -and
+        @(Compare-Object $required $executed).Count -eq 0)
+}
+
+function Invoke-DevelopmentTaskVerification {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$TaskId,
-        [Parameter(Mandatory=$true)][ValidateSet('PASS','FAIL','BLOCKED','INVALIDATED','SKIPPED')][string]$Outcome,
-        [string]$Gate='changed-verification',
-        [string]$ReceiptId='',
-        [string]$SourceFingerprint='',
-        [string[]]$InputFingerprints=@(),
-        [string]$Reason=''
-    )
-    $lock=Acquire-TaskMutationLock -TaskId $TaskId
+    param([Parameter(Mandatory=$true)][string]$TaskId, [int]$ExpectedRevision)
+    Assert-StateId $TaskId task
+    $lock = Enter-StateLock $TaskId
     try {
-        $task=Get-DevelopmentTask -TaskId $TaskId
-        if (-not $task -or $task.Corrupted) { throw "Task '$TaskId' is missing or corrupted." }
-        $canonical="$TaskId|$Gate|$Outcome|$SourceFingerprint|$([string]::Join(',',@($InputFingerprints)))|$ReceiptId"
-        $bytes=[Text.Encoding]::UTF8.GetBytes($canonical)
-        $sha=[Security.Cryptography.SHA256]::Create()
-        try { $receiptHash=-join ($sha.ComputeHash($bytes)|ForEach-Object {'{0:x2}' -f $_}) } finally {$sha.Dispose()}
-        $record=[pscustomobject]@{
-            ReceiptId=if ($ReceiptId) {$ReceiptId}else{$receiptHash}
-            Gate=$Gate
-            Outcome=$Outcome
-            Timestamp=(Get-Date -Format 'o')
-            SourceFingerprint=if ($SourceFingerprint){$SourceFingerprint}else{(& git rev-parse HEAD 2>$null).Trim()}
-            InputFingerprints=@($InputFingerprints)
-            Reason=$Reason
+        $task = Get-DevelopmentTask $TaskId
+        Assert-TaskMutation $task $ExpectedRevision
+        if ($task.Status -ne 'Running') { throw 'Task verification requires a running task.' }
+        # Invalidate before launching a verifier that may be interrupted.
+        $task | Add-Member -Force -NotePropertyName CurrentReceipt -NotePropertyValue $null
+        $task | Add-Member -Force -NotePropertyName VerificationStatus -NotePropertyValue 'Running'
+        $task.CompletedVerification = @()
+        $task = Save-TaskState $task
+        try {
+            $before = Get-TaskInputFingerprint $task
+            Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
+            $dev = Join-Path (Split-Path -Parent $PSScriptRoot) 'dev.ps1'
+            $run = Invoke-BoundedProcess -FilePath (Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source -Arguments @(
+                '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$dev,
+                'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json'
+            ) -WorkingDirectory $task.Worktree -RepoRoot $task.Worktree -TimeoutSeconds 600 -InactivityTimeoutSeconds 150
+            if ($run.ExitCode -ne 0 -or $run.Status -ne 'PASS') {
+                $errorJson = $run.Output -split '\r?\n' | Where-Object { $_.StartsWith('{"Error":"TDAT_ERROR"') } | Select-Object -Last 1
+                $reason = if ($errorJson) { ($errorJson | ConvertFrom-Json).Message }
+                throw "Verifier failed with exit $($run.ExitCode). $reason See $($run.LogFile)."
+            }
+            $json = ($run.Output -split '\r?\n' | Where-Object { $_.StartsWith('{"SchemaVersion":') } | Select-Object -Last 1)
+            $receipt = if ($json) { $json | ConvertFrom-Json }
+            $after = Get-TaskInputFingerprint $task
+            if ($before -ne $after) { throw 'Inputs changed during task verification.' }
+            if ($receipt.SchemaVersion -eq 1 -and $receipt.Scope -eq 'Changed' -and
+                $receipt.OverallOutcome -eq 'BLOCKED' -and @($receipt.RequiredChecks).Count -eq 0) {
+                $task.VerificationStatus = 'Blocked'
+                $task.OutstandingFailures = @($task.OutstandingFailures | Where-Object Gate -ne 'changed-verification') +
+                    [pscustomobject]@{ Gate='changed-verification'; Reason='No applicable checks were selected.' }
+            } elseif (Test-ChangedReceipt $receipt) {
+                $receiptId = New-PersistentId receipt
+                $path = Join-Path (Get-OrchestrationRoot) "receipts/$receiptId.json"
+                Write-AtomicJson $path ([pscustomobject]@{
+                    TaskId=$TaskId; Gate='changed-verification'; InputFingerprint=$after; Verifier=$receipt
+                })
+                $record = [pscustomobject]@{ ReceiptId=$receiptId; Hash=(Get-StateFileHash $path) }
+                $task.CurrentReceipt = $record
+                $task.CompletedVerification = @($record)
+                $task.OutstandingFailures = @($task.OutstandingFailures | Where-Object Gate -ne 'changed-verification')
+                $task.VerificationStatus = 'Passed'
+            } else { throw 'Verifier returned no applicable passing receipt.' }
+        } catch {
+            $task.VerificationStatus = 'Failed'
+            $task.OutstandingFailures = @($task.OutstandingFailures | Where-Object Gate -ne 'changed-verification') +
+                [pscustomobject]@{ Gate='changed-verification'; Reason=$_.Exception.Message }
         }
-        $task.VerificationRecords=@($task.VerificationRecords)+$record
-        $task.CompletedVerification=@($task.VerificationRecords|Where-Object {$_.Outcome -eq 'PASS'})
-        if ($Outcome -eq 'PASS') {
-            $task.OutstandingFailures=@($task.OutstandingFailures|Where-Object { $_.Gate -ne $Gate })
-        } elseif ($Outcome -in @('FAIL','BLOCKED','INVALIDATED')) {
-            $task.OutstandingFailures=@($task.OutstandingFailures)+[pscustomobject]@{Gate=$Gate;Outcome=$Outcome;ReceiptId=$record.ReceiptId;Reason=$Reason}
-        }
-        $task.Revision=[int]$task.Revision+1
-        $task.UpdatedAt=(Get-Date -Format 'o')
-        $path=Join-Path (Get-TaskDirectory) "$TaskId.json"
-        Write-AtomicJson -Path $path -Value $task
-        Write-LatestTaskPointer -Task $task
-        return $task
-    } finally { Release-TaskMutationLock -Path $lock }
-}
-
-function Set-TaskZeroCheckPolicy {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$TaskId,
-        [Parameter(Mandatory=$true)][string]$Decision,
-        [Parameter(Mandatory=$true)][string]$Reason
-    )
-    $task=Get-DevelopmentTask -TaskId $TaskId
-    if (-not $task -or $task.Corrupted) { throw "Task '$TaskId' is missing or corrupted." }
-    $task.ZeroCheckPolicyDecision=[pscustomobject]@{Decision=$Decision;Reason=$Reason;Timestamp=(Get-Date -Format 'o')}
-    $path=Join-Path (Get-TaskDirectory) "$TaskId.json"
-    Write-AtomicJson -Path $path -Value $task
-    Write-LatestTaskPointer -Task $task
-    return $task
+        return Save-TaskState $task
+    } finally { $lock.Dispose() }
 }
 
 function Complete-DevelopmentTask {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$TaskId,
-        [switch]$Force,
-        [string]$Note = ''
-    )
-    $task = Get-DevelopmentTask -TaskId $TaskId
-    if (-not $task -or $task.Corrupted) { throw "Task '$TaskId' is missing or corrupted." }
-    $currentCommit=(& git rev-parse HEAD 2>$null).Trim()
-    $lock=Acquire-TaskMutationLock -TaskId $TaskId
+    param([Parameter(Mandatory=$true)][string]$TaskId, [string]$Note, [int]$ExpectedRevision)
+    Assert-StateId $TaskId task
+    $lock = Enter-StateLock $TaskId
     try {
-    $task=Get-DevelopmentTask -TaskId $TaskId
-    if ($task.OutstandingFailures.Count -gt 0 -and -not $Force) {
-        throw "Task has outstanding failures and cannot be finished."
-    }
-    foreach ($required in @($task.RequiredVerification)) {
-        $pass=@($task.VerificationRecords|Where-Object {$_.Gate -eq $required -and $_.Outcome -eq 'PASS' -and $_.SourceFingerprint -eq $currentCommit})
-        if ($pass.Count -eq 0 -and -not $Force) { throw "Required verification '$required' has no valid passing current evidence." }
-    }
-    if ($task.AcceptanceCriteria.Count -gt 0 -and $task.CompletedVerification.Count -eq 0 -and -not $Force) {
-        throw "Task has acceptance criteria without completed verification evidence."
-    }
-    if ($task.CompletedVerification.Count -eq 0 -and -not $Force) {
-        if (-not $task.ZeroCheckPolicyDecision -or $task.ZeroCheckPolicyDecision.Decision -ne 'Accepted') {
-            throw "Task has zero passing verification and no explicit justified zero-check policy decision."
+        $task = Get-DevelopmentTask $TaskId
+        Assert-TaskMutation $task $ExpectedRevision
+        if ($task.Status -ne 'Running' -or $task.OutstandingFailures.Count -gt 0 -or $task.VerificationStatus -ne 'Passed' -or
+            @($task.RequiredVerification | Where-Object { $_ -ne 'changed-verification' }).Count -gt 0 -or -not $task.CurrentReceipt) {
+            throw 'Task has no current passing receipt for every required gate.'
         }
-    }
-    $stale=@($task.VerificationRecords|Where-Object {$_.Outcome -eq 'PASS' -and $_.SourceFingerprint -ne $currentCommit})
-    if ($stale.Count -gt 0 -and -not $Force) { throw "Task contains stale verification evidence from a different source commit." }
-    $task.Status = 'Finished'
-    $task.IntegrationState = 'Ready for independent review'
-    $task.UpdatedAt = (Get-Date -Format 'o')
-    $task.FinalReport = [pscustomobject]@{
-        Timestamp = (Get-Date -Format 'o')
-        Note = $Note
-        StartingCommit = $task.StartingCommit
-        FinalCommit = (& git rev-parse HEAD 2>$null).Trim()
-        CompletedVerification = @($task.CompletedVerification)
-        OutstandingFailures = @($task.OutstandingFailures)
-    }
-    $path = Join-Path (Get-TaskDirectory) "$TaskId.json"
-    Write-AtomicJson -Path $path -Value $task
-    Write-LatestTaskPointer -Task $task
-    return $task
-    } finally { Release-TaskMutationLock -Path $lock }
+        Assert-StateId $task.CurrentReceipt.ReceiptId receipt
+        $path = Join-Path (Get-OrchestrationRoot) "receipts/$($task.CurrentReceipt.ReceiptId).json"
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            (Get-StateFileHash $path) -ne $task.CurrentReceipt.Hash) {
+            throw 'Task verification receipt integrity check failed.'
+        }
+        $receipt = Read-JsonFile $path
+        if ($receipt.TaskId -ne $TaskId -or $receipt.Gate -ne 'changed-verification' -or
+            -not (Test-ChangedReceipt $receipt.Verifier) -or $receipt.InputFingerprint -ne (Get-TaskInputFingerprint $task)) {
+            throw 'Task verification receipt is stale or inapplicable.'
+        }
+        $task.Status = 'Finished'
+        $task.IntegrationState = 'Ready for independent review'
+        $task.FinalReport = [pscustomobject]@{ Timestamp=(Get-Date -Format o); Note=$Note; ReceiptId=$task.CurrentReceipt.ReceiptId }
+        return Save-TaskState $task
+    } finally { $lock.Dispose() }
 }
 
-Export-ModuleMember -Function Get-OrchestrationRoot,Write-AtomicJson,New-ExecutionPlan,Get-ExecutionPlan,Sync-ExecutionPlanStatus,Set-ExecutionStepStatus,Set-ExecutionStepDependencies,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Add-DevelopmentTaskVerification,Set-TaskZeroCheckPolicy,Complete-DevelopmentTask
+Export-ModuleMember -Function Get-OrchestrationRoot,New-ExecutionPlan,Get-ExecutionPlan,Invoke-ExecutionStep,Set-ExecutionStepDependencies,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Invoke-DevelopmentTaskVerification,Complete-DevelopmentTask

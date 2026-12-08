@@ -1,64 +1,39 @@
-#!/usr/bin/env python3
-"""Deterministic TDAT engineering memory tests."""
-
-import subprocess
-import unittest
-from pathlib import Path
+"""Exercise shared engineering memory without touching the host repository."""
+from tools.dev.test_task_orchestration import TdatFixture
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+class TestEngineeringMemory(TdatFixture):
+    def test_manual_hypotheses_cannot_be_promoted_or_leak_sensitive_metadata(self):
+        added = self.dev("memory", "add", "Review claim", "-Feature", "Synthetic unverified evidence")
+        self.assertEqual(added["Kind"], "hypothesis")
+        rejected = self.dev("memory", "add", "password=synthetic", "-Feature", "Safe body", code=1)
+        self.assertIn("Sensitive content", rejected["Message"])
+        self.run_ps("""
+Import-Module ./tools/dev/modules/Memory.psm1 -DisableNameChecking
+foreach ($case in @(
+    @{Kind='verified'; Title='Fake verified'; Text='Unsupported'; Source='manual'},
+    @{Title='Fake proof'; Text='Unsupported'; ProvenanceValidated=$true},
+    @{Title='Bad provenance'; Text='Unsupported'; Commit='nonexistent'},
+    @{Title='Bad supersession'; Text='Unsupported'; Supersedes='missing'}
+)) {
+    $rejected=$false
+    try { Add-EngineeringMemory @case } catch { $rejected=$true }
+    if (-not $rejected) { throw 'Untrusted memory input was accepted' }
+}
+""")
 
-
-class TestEngineeringMemory(unittest.TestCase):
-    def run_ps(self, body: str) -> subprocess.CompletedProcess:
-        script = f"""
-        $ErrorActionPreference = 'Stop'
-        Import-Module '{REPO_ROOT / "tools/dev/modules/Memory.psm1"}' -Force -DisableNameChecking
-        {body}
-        """
-        return subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-            capture_output=True,
-            text=True,
-            cwd=str(REPO_ROOT),
-        )
-
-    def test_verified_entry_has_provenance_and_is_searchable(self):
-        proc = self.run_ps("""
-        $entry = Add-EngineeringMemory -Kind verified -Title 'TDAT memory test' -Text 'Atomic memory entries preserve provenance.' -Tags @('tdat','test') -Source 'unit-test' -ProvenanceValidated
-        $found = @(Search-EngineeringMemory -Query 'provenance')
-        if ($found.Count -lt 1 -or $found[0].Kind -ne 'verified') { throw 'memory entry not searchable' }
-        if (-not $entry.Commit -or -not $entry.Timestamp) { throw 'memory provenance missing' }
-        Write-Output "MEMORY_OK:$($entry.Id)"
-        """)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("MEMORY_OK:", proc.stdout)
-
-    def test_manual_claim_defaults_to_hypothesis_and_sensitive_text_is_rejected(self):
-        proc = self.run_ps("""
-        $entry = Add-EngineeringMemory -Title 'Manual claim' -Text 'Needs review.'
-        if ($entry.Kind -ne 'hypothesis') { throw 'manual claim was promoted as verified' }
-        try {
-            Add-EngineeringMemory -Title 'Secret' -Text 'password=synthetic-secret'
-            throw 'sensitive memory was accepted'
-        } catch {
-            if ($_.Exception.Message -notlike '*Sensitive content*') { throw }
-        }
-        Write-Output "MEMORY_TRUST_OK"
-        """)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("MEMORY_TRUST_OK", proc.stdout)
-
-    def test_kind_filter(self):
-        proc = self.run_ps("""
-        Add-EngineeringMemory -Kind hypothesis -Title 'Temporary hypothesis' -Text 'Not yet verified.'
-        $verified = @(Search-EngineeringMemory -Kind hypothesis)
-        if (@($verified | Where-Object { $_.Kind -ne 'hypothesis' }).Count -gt 0) { throw 'kind filter failed' }
-        Write-Output "KIND_FILTER_OK"
-        """)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("KIND_FILTER_OK", proc.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_shared_hypothesis_and_validated_supersession(self):
+        self.git("worktree", "add", "--detach", ".buildlog/linked", "HEAD")
+        self.run_ps("""
+Import-Module ./tools/dev/modules/Memory.psm1 -DisableNameChecking
+$old=Add-EngineeringMemory -Title 'Initial fixture' -Text 'Initial hypothesis'
+$new=Add-EngineeringMemory -Title 'Revised fixture' -Text 'Updated hypothesis' -Supersedes $old.Id
+try {
+    Add-EngineeringMemory -Title 'Competing revision' -Text 'Another hypothesis' -Supersedes $old.Id
+    throw 'Duplicate predecessor accepted'
+} catch { if ($_.Exception.Message -notmatch 'unsuperseded') { throw } }
+Remove-Module Memory
+Import-Module ./.buildlog/linked/tools/dev/modules/Memory.psm1 -DisableNameChecking
+$visible=@(Search-EngineeringMemory -Query 'Revised fixture')
+if ($visible.Count -ne 1 -or $visible[0].Id -ne $new.Id) { throw 'Linked checkout did not see common memory' }
+""")

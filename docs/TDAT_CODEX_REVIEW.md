@@ -1,5 +1,38 @@
 # TDAT Expansion Independent Review Package
 
+## Authoritative receipt and state follow-up
+
+This section records Codex's implementation after the second independent review.
+The earlier review dispositions below describe their historical revisions. This
+follow-up needs a separate independent acceptance pass before integration.
+
+| Second review finding | Implemented boundary |
+| --- | --- |
+| Task accepted an asserted or stale receipt | Only the task runner can attach the output of a bounded, fresh TDAT Changed run. It binds the receipt to the task, its starting commit, the selected and executed checks, and a pre/post input digest. Finish validates the stored file digest, scope, gate, and current inputs. A failed, interrupted, or zero-check run leaves no current passing receipt. |
+| Execution accepted asserted outcomes and duplicate transitions | The execution API takes a revision and an explicit executable. It derives success from the actual process result and binds a retry to the same executable and arguments. Failed prerequisites block dependents. Interrupted attempts require reconciliation before a new plan. |
+| Lock, owner, and checkpoint integrity | Process-held locks serialize writers and are released on process exit. Owner identity includes process start time. Mutations check revisions. Checkpoint replay with the original revision and note is idempotent. The latest-task pointer is written on creation only. A pointer failure is reported separately from the committed task. |
+| Evidence lookup asserted freshness and created directories | Lookup reports historical presence only and makes no writes. Verification continues to use the existing current-fingerprint cache path. |
+| Manual memory was trusted | Shared memory exposes hypotheses only. Verified and authority promotion are disabled. New supersession targets must be existing hypotheses with no successor. Common credential patterns are rejected in text and metadata. Stored text must be treated as untrusted data. |
+| Zero-check exception bypass | The exception is disabled. A zero-check result remains blocked. |
+| Incomplete release policy reported Ready | A missing, malformed, incomplete, or enabled production policy fails closed. Every Stable gate remains explicitly blocked pending evidence reconciliation. |
+| Worktree planner missed preservation signals | Inventory checks Git administrative locks, detached heads, local and global resource locks, and task state locks. Every entry stays preserved until the manual lifecycle reconciles recovery evidence. |
+| JSON report and handoff | Missing JSON reports exit nonzero with TASK_NOT_FOUND. Existing handoff resume and exit-code recording remain in place. |
+
+The trust model covers the public CLI and exported module interfaces. A separate
+OS user or protected storage would be needed to defend against direct writes to
+the TDAT code and its local state by the same Windows account. The receipt input
+digest covers Git HEAD, baseline, staged changes, live tracked and untracked
+changes, selected verification configuration, toolchain identity and known
+environment inputs. Pre/post checks detect durable drift. They do not create an
+immutable filesystem snapshot. Task verification supports the Changed gate.
+Other requested gates stay blocked until their receipt contracts are implemented.
+
+For task checkpoint retries, retain the revision shown by task status and pass
+it again with the same note. The CLI accepts -ExpectedRevision and -CheckpointNote.
+Task state written by older versions remains available; legacy attestation fields
+cannot establish completion. Existing memory entries remain on disk and unsupported
+trust labels are excluded from search.
+
 ## Baseline and implementation
 
 - Authoritative Experimental baseline: `2c64927639e175342077bd7ed312f5a061dd205a`

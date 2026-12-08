@@ -64,7 +64,8 @@ param(
     [int]$Seed = 42,
     [Nullable[int]]$Items,
     [string]$FailureId,
-    [string]$CurrentFingerprint,
+    [int]$ExpectedRevision,
+    [string]$CheckpointNote,
     [Alias('baseline-ref')][string]$BaselineRef,
     [switch]$Shadow,
     [Alias('shadow-scope')][ValidateSet('Critical', 'Sample', 'Full')][string]$ShadowScope = 'Critical',
@@ -285,7 +286,8 @@ try {
             if ($impact.SelectedTests.Count -eq 0) {
                 Write-Host "No affected tests detected by impact analysis." -ForegroundColor Green
                 $receipt = New-VerificationReceipt -Scope 'Changed' -SelectionRationale 'No source changes detected'
-                if ($Json) { $receipt | ConvertTo-Json -Depth 4 }
+                $receipt.OverallOutcome = 'BLOCKED'
+                if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
                 return
             }
 
@@ -364,6 +366,13 @@ try {
                         }
                         throw "Python verification $($pyRes.Status) for $pyTest (exit $($pyRes.ExitCode))."
                     }
+                    if ($Force -and $pyTest -notmatch 'check-docs\.py$') {
+                        $ran = [regex]::Match($pyRes.Output, '(?m)^Ran (\d+) tests? in ')
+                        $skipped = [regex]::Match($pyRes.Output, '(?m)^OK \(skipped=(\d+)\)')
+                        if (-not $ran.Success -or [int]$ran.Groups[1].Value -le [int]$skipped.Groups[1].Value) {
+                            throw "Fresh verification found no executed Python tests for $pyTest."
+                        }
+                    }
                     $null = $pyCompleted.Add($pyTest)
                     $null = Save-VerificationCheckpoint -Name 'changed_python_checkpoint.json' -Checkpoint ([pscustomobject]@{
                         Timestamp = (Get-Date -Format 'o')
@@ -388,6 +397,7 @@ try {
                     InactivityTimeoutSeconds = 120
                     MaxRetries = 1
                 }
+                if ($Force) { $verifyArgs['FreshEvidence'] = $true }
                 if ($Plan) { $verifyArgs['Plan'] = $true }
                 if ($Resume) { $verifyArgs['Resume'] = $true }
                 $dartSw = [Diagnostics.Stopwatch]::StartNew()
@@ -421,7 +431,7 @@ try {
 
             $totalSw.Stop()
             $receipt = New-VerificationReceipt -Scope 'Changed' -RequiredChecks $selected -ExecutedChecks $executedChecks.ToArray() -ReusedChecks $reusedTests.ToArray() -FailedChecks $failedChecks.ToArray() -TotalDurationSeconds $totalSw.Elapsed.TotalSeconds -SelectionRationale 'Impact analysis with 4-fingerprint evidence verification'
-            if ($Json) { $receipt | ConvertTo-Json -Depth 4 }
+            if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
             return
         }
 
@@ -680,16 +690,22 @@ try {
     'task' {
         $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
         $taskId = if ($Target) { $Target } else { $null }
+        $snapshot = Get-DevelopmentTask -TaskId $taskId
+        $revision = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { $snapshot.Revision }
+        if (-not $taskId) { $taskId = $snapshot.Id }
         switch ($sub) {
             'start' {
                 $objective = if ($Target) { $Target } else { 'Todorbit engineering task' }
                 $task = New-DevelopmentTask -Objective $objective
-                $task = Set-DevelopmentTaskStatus -TaskId $task.Id -Status 'Running' -Note 'Task started'
+                $pointerWarning = $task.PointerWarning
+                $task = Set-DevelopmentTaskStatus -TaskId $task.Id -Status 'Running' -Note 'Task started' -ExpectedRevision $task.Revision
+                if ($pointerWarning) { $task | Add-Member -NotePropertyName PointerWarning -NotePropertyValue $pointerWarning }
                 if ($Json) { $task | ConvertTo-Json -Depth 8 } else {
                     Write-Host "Started task: $($task.Id)" -ForegroundColor Green
                     Write-Host "Objective: $objective"
                     Write-Host "Branch: $($task.Branch)"
                     Write-Host "Starting commit: $($task.StartingCommit)"
+                    if ($pointerWarning) { Write-Warning $pointerWarning }
                 }
             }
             'status' {
@@ -707,35 +723,33 @@ try {
             }
             'checkpoint' {
                 if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $note = if ($Target) { $Target } else { 'Progress checkpoint' }
-                $task = Save-DevelopmentTaskCheckpoint -TaskId $taskId -Note $note
+                $note = if ($CheckpointNote) { $CheckpointNote } else { 'Progress checkpoint' }
+                $task = Save-DevelopmentTaskCheckpoint -TaskId $taskId -Note $note -ExpectedRevision $revision
                 if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Checkpoint saved for $taskId." -ForegroundColor Green }
             }
             'pause' {
                 if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Paused' -Note 'Task paused'
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Paused' -Note 'Task paused' -ExpectedRevision $revision
                 if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Paused task: $taskId" }
             }
             'resume' {
                 if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Running' -Note 'Task resumed'
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Running' -Note 'Task resumed' -ExpectedRevision $revision
                 if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Resumed task: $taskId" }
             }
             'finish' {
                 if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $task = Complete-DevelopmentTask -TaskId $taskId -Note $(if ($Target) { $Target } else { 'Implementation finished' })
+                $task = Complete-DevelopmentTask -TaskId $taskId -ExpectedRevision $revision -Note $(if ($Target) { $Target } else { 'Implementation finished' })
                 if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Finished task: $taskId" }
             }
-            'zero-policy' {
-                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $decision = if ($Feature) { $Feature } else { 'Rejected' }
-                $reason = if ($Scenario) { $Scenario } elseif ($Target) { $Target } else { 'No justification supplied' }
-                $task = Set-TaskZeroCheckPolicy -TaskId $taskId -Decision $decision -Reason $reason
-                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Zero-check policy recorded: $decision" }
-            }
+            'zero-policy' { throw 'Zero-check exceptions are disabled.' }
             'report' {
                 if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
                 $task = Get-DevelopmentTask -TaskId $taskId
+                if (-not $task) {
+                    if ($Json) { [pscustomobject]@{Error='TASK_NOT_FOUND';Status='Failed';TaskId=$taskId} | ConvertTo-Json; exit 1 }
+                    throw 'Development task not found.'
+                }
                 if ($Json) { $task | ConvertTo-Json -Depth 10 }
                 else {
                     Write-Host "=================================================================" -ForegroundColor Cyan
@@ -751,25 +765,11 @@ try {
                 }
             }
             'verify' {
-                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
-                $impact = Invoke-ImpactAnalysis -Json | ConvertFrom-Json
-                if (@($impact.SelectedTests).Count -eq 0) {
-                    $task = Add-DevelopmentTaskVerification -TaskId $taskId -Outcome BLOCKED -Gate 'changed-verification' -Reason 'Impact analysis selected zero tests; explicit zero-check policy required.'
-                    if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Verification BLOCKED: zero tests selected." -ForegroundColor Yellow }
-                    exit 3
-                }
-                $verificationOutput = @(& (Join-Path $PSScriptRoot 'dev.ps1') verify changed -Resume -Json 2>&1)
-                $exitCode=$LASTEXITCODE
-                $sourceFingerprint=(& git rev-parse HEAD 2>$null).Trim()
-                $inputFingerprint= (& git status --porcelain 2>$null | Out-String).Trim()
-                if ($exitCode -eq 0) {
-                    $task = Add-DevelopmentTaskVerification -TaskId $taskId -Outcome PASS -Gate 'changed-verification' -SourceFingerprint $sourceFingerprint -InputFingerprints @($inputFingerprint) -ReceiptId ("task-$taskId-$(Get-Date -Format 'yyyyMMddHHmmss')")
-                    if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Task verification PASS: $taskId" }
-                } else {
-                    $task = Add-DevelopmentTaskVerification -TaskId $taskId -Outcome FAIL -Gate 'changed-verification' -SourceFingerprint $sourceFingerprint -InputFingerprints @($inputFingerprint) -Reason "dev verify changed exited $exitCode"
-                    if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Task verification FAIL: exit $exitCode" -ForegroundColor Red }
-                    exit $exitCode
-                }
+                $task = Invoke-DevelopmentTaskVerification -TaskId $taskId -ExpectedRevision $revision
+                if ($Json) { $task | ConvertTo-Json -Depth 10 }
+                else { Write-Host "Task verification: $($task.VerificationStatus)" }
+                if ($task.VerificationStatus -eq 'Blocked') { exit 3 }
+                if ($task.VerificationStatus -ne 'Passed') { exit 1 }
             }
             Default { throw 'Use dev task start, status, checkpoint, pause, resume, verify, finish, or report.' }
         }
@@ -808,7 +808,7 @@ try {
     'evidence' {
         if ($Subcommand -ne 'lookup') { throw 'Use dev evidence lookup <fingerprint>.' }
         if (-not $Target) { throw 'Evidence fingerprint required.' }
-        $lookup = Get-EvidenceLookup -Fingerprint $Target -CurrentFingerprint $(if($CurrentFingerprint){$CurrentFingerprint}else{''})
+        $lookup = Get-EvidenceLookup -Fingerprint $Target
         if ($Json) { $lookup | ConvertTo-Json -Depth 8 } else {
             Write-Host "Evidence accepted: $($lookup.Accepted)"
             Write-Host "Reason: $($lookup.Reason)"
@@ -902,7 +902,7 @@ try {
 }
 } catch {
     if ($Json) {
-        [pscustomobject]@{Error='TDAT_ERROR';Message=$_.Exception.Message;Line=$_.InvocationInfo.ScriptLineNumber}|ConvertTo-Json -Depth 4
+        [pscustomobject]@{Error='TDAT_ERROR';Message=$_.Exception.Message;Line=$_.InvocationInfo.ScriptLineNumber}|ConvertTo-Json -Depth 4 -Compress
     } else {
         Write-Host "CAUGHT ERROR on Line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" -ForegroundColor Red
         Write-Host "Line text: $($_.InvocationInfo.Line)" -ForegroundColor Yellow

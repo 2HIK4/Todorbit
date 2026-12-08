@@ -11,16 +11,18 @@ function Get-ReleaseDirectory {
 function Get-ReleasePolicy {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     $path = Join-Path $repoRoot 'tools\dev\release_policy.json'
-    if (Test-Path -LiteralPath $path) {
-        try { return Get-Content -LiteralPath $path -Raw -Encoding utf8 | ConvertFrom-Json } catch {}
+    $required = @('Governance','Changed verification','Package configuration','Signing prerequisites','Owner approval','Stable-promotion compatibility')
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Required release policy is missing.' }
+    try { $policy = Get-Content -LiteralPath $path -Raw -Encoding utf8 | ConvertFrom-Json }
+    catch { throw 'Required release policy is malformed.' }
+    if ($policy.SchemaVersion -ne 1 -or $policy.MandatoryGates -isnot [array] -or
+        $policy.MandatoryGates.Count -ne $required.Count -or @(Compare-Object $required $policy.MandatoryGates).Count -ne 0) {
+        throw 'Release policy must specify every mandatory gate exactly once.'
     }
-    return [pscustomobject]@{
-        SchemaVersion = 1
-        ProductionPublicationEnabled = $false
-        PrivateSigningEnabled = $false
-        StablePromotionEnabled = $false
-        MandatoryGates = @('Governance','Changed verification','Package configuration','Signing prerequisites','Owner approval')
+    foreach ($flag in @('ProductionPublicationEnabled','PrivateSigningEnabled','StablePromotionEnabled')) {
+        if ($policy.$flag -isnot [bool] -or $policy.$flag) { throw "Release policy must explicitly disable $flag." }
     }
+    return $policy
 }
 
 function New-ReleasePlan {
@@ -63,6 +65,7 @@ function New-ReleasePlan {
 
 function Get-ReleasePlan {
     param([string]$ReleaseId)
+    if ($ReleaseId -and $ReleaseId -notmatch '^release-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$') { throw 'Invalid release identifier.' }
     $path = if ($ReleaseId) { Join-Path (Get-ReleaseDirectory) "$ReleaseId.json" } else { Join-Path (Get-ReleaseDirectory) 'latest.json' }
     if (-not (Test-Path -LiteralPath $path)) { return $null }
     try { return Get-Content -LiteralPath $path -Raw -Encoding utf8 | ConvertFrom-Json } catch { return $null }

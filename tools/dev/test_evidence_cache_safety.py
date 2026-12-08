@@ -232,9 +232,17 @@ class TestEvidenceCacheSafety(unittest.TestCase):
         $fp = $rec.Fingerprint
         $file = Join-Path (Get-EvidenceDir) "$fp.json"
         $historical = Get-EvidenceLookup -Fingerprint $fp
-        if ($historical.Accepted -or $historical.Reason -notlike '*current validity cannot be established*') {{ throw 'historical lookup accepted incorrectly' }}
-        $current = Get-EvidenceLookup -Fingerprint $fp -CurrentFingerprint $fp
-        if (-not $current.Accepted) {{ throw 'matching current lookup rejected' }}
+        if ($historical.Accepted -or -not $historical.HistoricalMatch) {{ throw 'historical lookup accepted incorrectly' }}
+        try {{
+            Get-EvidenceLookup -Fingerprint $fp -CurrentFingerprint $fp
+            throw 'Caller-controlled freshness accepted'
+        }} catch {{ if ($_.Exception -isnot [System.Management.Automation.ParameterBindingException]) {{ throw }} }}
+        $cache = $env:TODORBIT_EVIDENCE_DIR
+        try {{
+            $env:TODORBIT_EVIDENCE_DIR = Join-Path $cache 'readonly-fixture'
+            $null = Get-EvidenceLookup -Fingerprint ('0' * 64)
+            if (Test-Path -LiteralPath $env:TODORBIT_EVIDENCE_DIR) {{ throw 'Lookup created cache directory' }}
+        }} finally {{ $env:TODORBIT_EVIDENCE_DIR = $cache }}
         if (-not (Test-Path -LiteralPath $file)) {{ throw 'lookup deleted evidence' }}
         Write-Output "LOOKUP_SAFE"
         """

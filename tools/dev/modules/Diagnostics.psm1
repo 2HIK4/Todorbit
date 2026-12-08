@@ -234,6 +234,7 @@ function New-VerificationReceipt {
     elseif ($RequiredChecks.Count -eq 0) { $overallOutcome = 'PASS' }
 
     $receipt = [pscustomobject]@{
+        SchemaVersion = 1
         Timestamp = (Get-Date -Format 'o')
         Scope = $Scope
         OverallOutcome = $overallOutcome

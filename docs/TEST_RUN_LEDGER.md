@@ -1,5 +1,9 @@
 # Persistent test run ledger
 
+## TDAT authoritative trust correction (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
 ## Independent-review correction verification (2026-12-08)
 
 | Check | Result and receipt |

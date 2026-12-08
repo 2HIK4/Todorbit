@@ -320,14 +320,17 @@ function Get-TestCompositeFingerprint {
 
 function Get-EvidenceLookup {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$Fingerprint,
-        [string]$CurrentFingerprint=''
-    )
+    param([Parameter(Mandatory=$true)][string]$Fingerprint)
     if ($Fingerprint -notmatch '^[a-fA-F0-9]{64}$') {
         return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Invalid evidence key format';Record=$null}
     }
-    $root=[IO.Path]::GetFullPath((Get-EvidenceDir)).TrimEnd('\','/')
+    $directory = if ($env:TODORBIT_EVIDENCE_DIR) { $env:TODORBIT_EVIDENCE_DIR } else { Join-Path (Get-RepoRoot) '.buildlog\evidence' }
+    $root = [IO.Path]::GetFullPath($directory).TrimEnd('\','/')
+    for ($parent = $root; $parent; $parent = Split-Path -Parent $parent) {
+        if ((Test-Path -LiteralPath $parent) -and ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence directory resolves through a filesystem link';Record=$null}
+        }
+    }
     $file=[IO.Path]::GetFullPath((Join-Path $root "$Fingerprint.json"))
     if (-not $file.StartsWith($root+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {
         return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence path escapes canonical cache root';Record=$null}
@@ -345,17 +348,11 @@ function Get-EvidenceLookup {
     if ([string]$record.Fingerprint -ne $Fingerprint -or [string]$record.Outcome -ne 'PASS' -or [int]$record.SchemaVersion -ne 2) {
         return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Historical or mismatched receipt is not current PASS evidence';Record=$null}
     }
-    if (-not [string]::IsNullOrWhiteSpace($CurrentFingerprint)) {
-        if ($CurrentFingerprint -ne $Fingerprint) {
-            return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Current input fingerprint differs from historical receipt';Record=$null}
-        }
-    } else {
-        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Historical receipt exists but current validity cannot be established';Record=$null}
-    }
     return [pscustomobject]@{
-        Accepted=$true
+        Accepted=$false
+        HistoricalMatch=$true
         Fingerprint=$Fingerprint
-        Reason='Matching PASS receipt accepted for current fingerprint'
+        Reason='Historical receipt found; current applicability is established by verification.'
         Record=$record
     }
 }
