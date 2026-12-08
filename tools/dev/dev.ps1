@@ -159,6 +159,7 @@ function Show-Help {
     Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
     Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
     Write-Host "  dev release plan|preflight|status|simulate|doctor [release-id]" -ForegroundColor Gray
+    Write-Host "  dev evidence lookup <fingerprint>      Explain evidence acceptance or rejection." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
@@ -784,6 +785,15 @@ try {
                 if ($Json) { $entry | ConvertTo-Json -Depth 8 } else { Write-Host "Added memory: $($entry.Id)" -ForegroundColor Green }
             }
             Default { throw 'Use dev memory add, search, or list.' }
+        }
+    }
+    'evidence' {
+        if ($Subcommand -ne 'lookup') { throw 'Use dev evidence lookup <fingerprint>.' }
+        if (-not $Target) { throw 'Evidence fingerprint required.' }
+        $lookup = Get-EvidenceLookup -Fingerprint $Target
+        if ($Json) { $lookup | ConvertTo-Json -Depth 8 } else {
+            Write-Host "Evidence accepted: $($lookup.Accepted)"
+            Write-Host "Reason: $($lookup.Reason)"
         }
     }
     'worktree' {

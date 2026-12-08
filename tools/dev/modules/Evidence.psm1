@@ -318,6 +318,28 @@ function Get-TestCompositeFingerprint {
     }
 }
 
+function Get-EvidenceLookup {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$Fingerprint)
+    $record = Get-EvidenceRecord -Fingerprint $Fingerprint
+    if ($record) {
+        return [pscustomobject]@{
+            Accepted=$true
+            Fingerprint=$Fingerprint
+            Reason='Matching PASS receipt accepted'
+            Record=$record
+        }
+    }
+    $file = Join-Path (Get-EvidenceDir) "$Fingerprint.json"
+    $reason = if (Test-Path -LiteralPath $file) { 'Evidence record is mismatched, corrupt, non-PASS, or ineligible' } else { 'No matching evidence record found' }
+    return [pscustomobject]@{
+        Accepted=$false
+        Fingerprint=$Fingerprint
+        Reason=$reason
+        Record=$null
+    }
+}
+
 function Get-EvidenceRecord {
     [CmdletBinding()]
     param(
@@ -464,4 +486,4 @@ function Clear-StaleEvidence {
     return $count
 }
 
-Export-ModuleMember -Function Get-TestCompositeFingerprint, Get-EvidenceRecord, Save-EvidenceRecord, Clear-StaleEvidence, Get-DartImports, Resolve-AllTransitiveDependencies, Test-IsTestEligibleForReuse, Get-RepoRoot, Get-EvidenceDir, Get-VerificationConfigHash, Get-ToolchainHash, Get-EnvironmentFingerprint
+Export-ModuleMember -Function Get-TestCompositeFingerprint, Get-EvidenceLookup, Get-EvidenceRecord, Save-EvidenceRecord, Clear-StaleEvidence, Get-DartImports, Resolve-AllTransitiveDependencies, Test-IsTestEligibleForReuse, Get-RepoRoot, Get-EvidenceDir, Get-VerificationConfigHash, Get-ToolchainHash, Get-EnvironmentFingerprint

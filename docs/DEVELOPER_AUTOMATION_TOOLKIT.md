@@ -101,6 +101,7 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev memory` | `list\|search\|add [title/query]` | Stores and searches lightweight provenance-bound engineering memory under `.buildlog/tdat/memory/`. |
 | `dev worktree` | `status\|plan [--json]` | Reports worktree ownership, dirty state and conservative cleanup recommendations without deletion. |
 | `dev release` | `plan\|preflight\|status\|simulate\|doctor [release-id]` | Plans and simulates isolated release state with production publication and private signing disabled. |
+| `dev evidence` | `lookup <fingerprint> [--json]` | Reports whether verification evidence is accepted and why. |
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
 
 ---

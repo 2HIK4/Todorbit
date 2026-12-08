@@ -105,13 +105,20 @@ function Save-FailureRecord {
         $reproCmd = "$Command --name `"$firstName`""
     }
 
+    $primaryError = if ($extracted.Errors.Count -gt 0) { $extracted.Errors[0] } else { '' }
+    $signatureRaw = "$Status|$TestPath|$primaryError"
+    $signatureBytes = [Text.Encoding]::UTF8.GetBytes($signatureRaw)
+    $signatureSha = [Security.Cryptography.SHA256]::Create()
+    try { $signature = -join ($signatureSha.ComputeHash($signatureBytes) | ForEach-Object { '{0:x2}' -f $_ }) } finally { $signatureSha.Dispose() }
+
     $failureData = [pscustomobject]@{
         FailureId = $failureId
         Timestamp = (Get-Date -Format 'o')
         Status = $Status
         ExitCode = $ExitCode
         Classification = if ($Status -in @('TIMEOUT','STALLED','BLOCKED','LOCKED')) { 'operational' } else { 'implementation-or-unknown' }
-        PrimaryError = if ($extracted.Errors.Count -gt 0) { $extracted.Errors[0] } else { '' }
+        PrimaryError = $primaryError
+        FailureSignature = $signature
         TestPath = $TestPath
         Command = $Command
         ReproductionCommand = $reproCmd

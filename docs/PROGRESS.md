@@ -2,6 +2,8 @@
 
 ## TDAT expansion continuation (2026-12-08)
 
+- Final evidence and failure-signature hardening passed with `46` TDAT tests and `34` governance tests.
+- Added `TDAT_CODEX_REVIEW.md` for independent Codex review and preserved `codex/tdat-expansion`.
 - Added conservative worktree planning via `dev worktree status|plan`; cleanup remains disabled and dirty/protected work is preserved.
 - Added non-production release planning via `dev release plan|preflight|status|simulate|doctor` and centralized `release_policy.json`; private signing and publication are disabled.
 - Verified remote Experimental remains at `origin/feature/todorbit-beta27-refinement` (`2c64927`); the existing isolated branch `codex/tdat-expansion` remains based on that tip.

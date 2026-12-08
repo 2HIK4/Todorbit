@@ -16,7 +16,7 @@ Baseline verification: governance PASS (`34` tests).
 | Feature context | `Harness.psm1`, `feature_contexts.json` | Fully implemented for curated features | Extend module, symbol, Git and architecture retrieval | High | Medium | Context includes baseline and freshness |
 | Repository map | `Harness.psm1` | Partially implemented | Extend direct/transitive and source-test indexing | Medium | Medium | Deterministic JSON topology |
 | Impact analysis | `Impact.psm1` | Fully implemented at baseline | Preserve conservative platform/database/governance rules | High | High | Unknown impact fails conservatively |
-| Evidence cache | `Evidence.psm1` | Fully implemented for 4 fingerprints | Add provenance lookup and explicit invalidation reasons | High | High | Changed source/config cannot reuse mismatched evidence |
+| Evidence cache | `Evidence.psm1` | Fully implemented for 4 fingerprints | Evidence lookup and explicit acceptance/rejection reasons added | High | High | Changed source/config cannot reuse mismatched evidence |
 | Failure diagnostics | `Diagnostics.psm1` | Partially implemented | Exit code, primary error and operational/implementation classification added; signatures and recovery remain | High | High | Concise structured failures preserve raw logs |
 | Agent handoff | `Harness.psm1`, `dev handoff` | Partially implemented | Active task state integrated; compact/detailed modes remain | High | Medium | Resume works across sessions and worktrees |
 | Test registry | `Registry.psm1`, `registry.json` | Fully implemented | Preserve coverage for generated TDAT tests | Medium | Medium | Registry refresh and validation pass |

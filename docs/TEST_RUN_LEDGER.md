@@ -8,6 +8,7 @@
 | Release and worktree safety suites | **PASS** (`2` tests): isolated release simulation, no production authority, and no worktree deletion proposal. |
 | Registry refresh and validation | **PASS**: `256` tests registered and validated. |
 | Governance and diff checks | **PASS**: `.buildlog/verify/20261208-221645-5401/result.json`, `34` governance tests, docs and `git diff --check`. |
+| Final evidence and governance pass | **PASS**: `46` focused TDAT tests plus `34` governance tests. `.buildlog/verify/20261208-222044-4780/result.json`; evidence lookup returned a conservative miss for an unknown fingerprint. |
 
 ## TDAT expansion first vertical slice verification (2026-12-08)
 
