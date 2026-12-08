@@ -24,12 +24,12 @@ void main() {
     database = AppDatabase(NativeDatabase.memory());
     controller = AppController(LifeRepository(database));
     final now = DateTime.now();
-    final start = DateTime(now.year, now.month, now.day, 10);
+    final start = DateUtils.dateOnly(now);
     await controller.repository.addEvent(
       EventDraft(
         title: 'Calendar commitment',
         startsAt: start,
-        endsAt: start.add(const Duration(minutes: 40)),
+        endsAt: DateTime(now.year, now.month, now.day + 1),
       ),
     );
     await controller.repository.addTask(
