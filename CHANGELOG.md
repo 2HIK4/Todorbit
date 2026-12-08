@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.20+57
+
+### New features
+
+- **Smart Import 2.0 (`.todorbit` v2 + v1 backward compatibility)**: Support up to 10,000 items, 40,000 references, and 8 MiB UTF-8 JSON with multiple titled HTTP/HTTPS resource links, recurring tasks and events, `allDay` events, icons, colors, sequence ordering, and reminders, while preserving full v1 (250-item) compatibility.
+- **Import History, selective rollback & Remove Previous Import**: Track device-local import receipts in `smart_import_receipts` and selectively move imported items to Trash (protecting modified and completed items by default).
+- **Add-new-only reimport**: Automatically reuse previously imported categories/projects and skip previously imported live tasks/events when reimporting an updated `.todorbit` plan.
+- **Customizable `Information` (`info`) theme color**: Added to **Settings > Appearance & Themes > Customize Theme > Colors** (after Border, before Success) with bright blue light/dark defaults, legacy 9-token theme fallback compatibility, JSON import/export, sync support, and live `Information preview` card.
+
+### Improvements & bug fixes
+
+- **Windows global drag-and-drop**: Show immediate drop overlay with filename feedback across unfocused or active windows and open the import preview reliably on release.
+- **List & Calendar preview clarity**: Render proposed Smart Import items in `Information` color across List and Calendar views (including `Graphite Neutral Silver`), keep existing items subdued gray, and add a structured Category -> Project -> Task -> Subtask hierarchy with inline issue resolution and sticky summary bar.
+- **Customize Theme dialog layout**: Separate opaque sticky header and footer from a `ClipRect`-bounded scrollable body, eliminating preview card overlap and dark edge gradients behind `Cancel` / `Save changes`.
+
 ## 1.0.19-beta.32 (candidate)
 
 - Add signed public update approval and a separate Todorbit Dev distribution.

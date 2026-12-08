@@ -128,3 +128,11 @@ transaction; actual work and task identity survive. Cover these contracts using
   - Guarded multi-table commits (`SmartImportRepository.commitConfirmedImport`)
     must execute through `db.transactionWithCommitGuard` so App Lock access
     is rechecked after Sync bookkeeping and before the outer Drift commit.
+  - Preserve stable local `id` / `sourceDigest` provenance for add-new-only
+    reimports (reuse verified prior categories/projects; skip prior live
+    tasks/events) and protect modified/completed items by default during
+    receipt-backed rollback or `Remove previous import` (never match solely
+    by title).
+  - Keep `docs/import-protocol/` (`AI-GUIDE.md`, `SPECIFICATION.md`,
+    `AI-INSTRUCTIONS.txt`, schemas, and validated examples) synchronized
+    whenever Smart Import parser fields, limits, or defaults change.
