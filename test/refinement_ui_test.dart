@@ -19,6 +19,7 @@ import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/saved_views.dart';
 import 'package:life_manager/features/shared/app_motion.dart';
+import 'package:life_manager/features/shared/app_task_row.dart';
 import 'package:life_manager/features/shared/app_theme.dart';
 import 'package:life_manager/features/shared/item_filters.dart';
 import 'package:life_manager/features/settings/sidebar_order_dialog.dart';
@@ -55,12 +56,13 @@ void main() {
     WidgetTester tester,
     Widget child, {
     double width = 390,
+    double height = 844,
     double scale = 1,
     bool dark = false,
     bool reduced = false,
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, 844);
+    tester.view.physicalSize = Size(width, height);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
@@ -277,17 +279,31 @@ void main() {
               .firstWhere((t) => t.id == recurring.id)
               .recurrenceFamilyId ??
           recurring.recurrenceSeriesId;
-      await open(tester, const Workspace(), width: 1280);
+      final occurrenceIds = controller.visibleTasks
+          .where(
+            (task) =>
+                (task.recurrenceFamilyId ?? task.recurrenceSeriesId) == family,
+          )
+          .map((task) => task.id);
+      expect(occurrenceIds.length, greaterThan(1));
+      await open(tester, const Workspace(), width: 1280, height: 1080);
       final group = find.byKey(PageStorageKey('series:$family'));
+      final occurrenceRows = find.descendant(
+        of: group,
+        matching: find.byType(AppTaskRow),
+      );
       expect(group, findsOneWidget);
-      expect(find.text('Shared title'), findsNWidgets(2));
+      expect(occurrenceRows, findsNothing);
       await tester.tap(
         find
             .descendant(of: group, matching: find.byIcon(Icons.expand_more))
             .last,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Shared title'), findsNWidgets(5));
+      expect(
+        tester.widgetList<AppTaskRow>(occurrenceRows).map((row) => row.task.id),
+        unorderedEquals(occurrenceIds),
+      );
       expect(find.text('Child independently searchable'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, '1 subtask'));
       await tester.pumpAndSettle();
