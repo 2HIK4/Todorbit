@@ -1,5 +1,16 @@
 # Progress
 
+## TDAT expansion first vertical slice (2026-12-08)
+
+- Established isolated worktree `codex/tdat-expansion` from verified Experimental `2c64927639e175342077bd7ed312f5a061dd205a`.
+- Added shared persistent execution/task orchestration in `tools/dev/modules/Orchestration.psm1` and `dev task` commands for start, status, checkpoint, pause, resume, verify, finish and report.
+- Persisted machine-readable execution/task state atomically under `.buildlog/tdat/`.
+- Added TDAT context registration with Git baseline and context-freshness metadata.
+- Recorded the capability audit in `docs/TDAT_CAPABILITY_MATRIX.md` and updated the TDAT command reference.
+- Baseline worktree package configuration was repaired with `dev doctor --repair`.
+- Verification: `41` focused TDAT tests passed; governance passed `34` tests; registry validation passed `255` tests.
+- Remaining work: complete execution dependencies/retries/cancellation/concurrency, diagnostics classification, engineering memory, broader worktree/task integration and release simulation foundations.
+
 ## Theme `info` token & Customize Theme dialog layout fix (2026-12-08)
 
 Completed the two theme and dialog refinements on `feature/todorbit-beta27-refinement`:

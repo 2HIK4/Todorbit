@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## TDAT expansion first vertical slice verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Baseline TDAT governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214328-7782/result.json` and its three-step execution directory. |
+| Focused TDAT orchestration, lock, evidence and impact suites | **PASS** (`41` tests): `tools.dev.test_task_orchestration`, `tools.dev.test_session_locking_safety`, `tools.dev.test_evidence_cache_safety`, `tools.dev.test_impact_behavior`. |
+| TDAT post-change governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214833-9038/result.json`; docs, governance and `git diff --check` passed. |
+| Test registry | **PASS**; `255` tests registered and validated after adding the TDAT feature and orchestration suite. |
+
 ## Theme `info` token & Customize Theme dialog fix verification (2026-12-08)
 
 | Check | Result and receipt |

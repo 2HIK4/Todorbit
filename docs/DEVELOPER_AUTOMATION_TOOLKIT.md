@@ -97,6 +97,7 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev benchmark`| `<startup\|calendar\|search\|toolkit\|all>` | Measures cold/warm startup, memory consumption, calendar render latency, or toolkit hashing efficiency. |
 | `dev cleanup` | `[--dry-run] [--force]` | Cleans old logs, ephemeral test profiles, and lock files with path-traversal and junction protection. |
 | `dev registry`| `[--validate\|--refresh]` | Indexes repository tests into `registry.json` and enforces completeness/cache-ineligibility invariants. |
+| `dev task` | `start\|status\|checkpoint\|pause\|resume\|verify\|finish\|report [task-id] [note]` | Manages persistent resumable task state under `.buildlog/tdat/tasks/`. |
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
 
 ---

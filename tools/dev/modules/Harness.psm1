@@ -52,13 +52,29 @@ function Get-FeatureContextPack {
         @($ctx.tests)
     }
 
+    $branch = (& git branch --show-current 2>$null).Trim()
+    $commit = (& git rev-parse HEAD 2>$null).Trim()
+    $dirtyFiles = @(& git status --porcelain 2>$null)
+    $timestamp = Get-Date -Format 'o'
+
     $pack = [pscustomobject]@{
         Feature = $normalizedFeature
+        TaskObjective = $ctx.summary
+        GitBaseline = [pscustomobject]@{
+            Branch = $branch
+            Commit = $commit
+            Dirty = [bool]$dirtyFiles
+            DirtyFiles = @($dirtyFiles)
+        }
+        ContextFreshness = [pscustomobject]@{
+            GeneratedAt = $timestamp
+            RepositoryRoot = $repoRoot
+        }
         Summary = $ctx.summary
         PrimaryRequirements = @($ctx.primaryRequirements)
         EntryPoints = $ctx.entryPoints
         ArchitectureBoundaries = @($ctx.architectureBoundaries)
-        DesignSystemTokens = @($ctx.designSystemTokens)
+        DesignSystemTokens = if ($ctx.PSObject.Properties['designSystemTokens']) { @($ctx.designSystemTokens) } else { @() }
         Tests = $authoritativeTests
         HistoricalInvariants = @($ctx.historicalInvariants)
         ApplicableSkills = @($ctx.applicableSkills)

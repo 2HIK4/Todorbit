@@ -81,6 +81,7 @@ $repoRoot = (Resolve-Path (Join-Path $scriptDir '..\..')).Path
 Import-Module (Join-Path $scriptDir 'modules\Doctor.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Session.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Registry.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Orchestration.psm1') -Global -DisableNameChecking -Force
 
 # Optional lazy modules
 $impactModule = Join-Path $scriptDir 'modules\Impact.psm1'
@@ -150,6 +151,8 @@ function Show-Help {
     Write-Host "  dev reproduce <failure-id>             Generate self-contained reproduction script." -ForegroundColor Gray
     Write-Host "  dev benchmark <scenario>               Measure startup, memory, and calendar performance." -ForegroundColor Gray
     Write-Host "  dev handoff [--resume]                 Create or resume durable engineering handoff." -ForegroundColor Gray
+    Write-Host "  dev task start|status|checkpoint|pause|resume|finish|report [task-id] [note]  Manage persistent engineering tasks." -ForegroundColor Gray
+    Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
@@ -627,6 +630,85 @@ try {
             } else {
                 throw "Harness module not loaded."
             }
+        }
+    }
+    'task' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        $taskId = if ($Target) { $Target } else { $null }
+        switch ($sub) {
+            'start' {
+                $objective = if ($Target) { $Target } else { 'Todorbit engineering task' }
+                $task = New-DevelopmentTask -Objective $objective
+                $task = Set-DevelopmentTaskStatus -TaskId $task.Id -Status 'Running' -Note 'Task started'
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else {
+                    Write-Host "Started task: $($task.Id)" -ForegroundColor Green
+                    Write-Host "Objective: $objective"
+                    Write-Host "Branch: $($task.Branch)"
+                    Write-Host "Starting commit: $($task.StartingCommit)"
+                }
+            }
+            'status' {
+                $task = Get-DevelopmentTask -TaskId $(if ($taskId) { $taskId } else { 'latest' })
+                if ($Json) { $task | ConvertTo-Json -Depth 8 }
+                elseif ($task) {
+                    Write-Host "Task: $($task.Id)" -ForegroundColor Cyan
+                    Write-Host "Status: $($task.Status) | Objective: $($task.Objective)"
+                    Write-Host "Branch: $($task.Branch) | Commit: $($task.StartingCommit)"
+                    Write-Host "Outstanding failures: $(@($task.OutstandingFailures).Count)"
+                } else { throw 'No active development task found.' }
+            }
+            'checkpoint' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $note = if ($Target) { $Target } else { 'Progress checkpoint' }
+                $task = Save-DevelopmentTaskCheckpoint -TaskId $taskId -Note $note
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Checkpoint saved for $taskId." -ForegroundColor Green }
+            }
+            'pause' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Paused' -Note 'Task paused'
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Paused task: $taskId" }
+            }
+            'resume' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Running' -Note 'Task resumed'
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Resumed task: $taskId" }
+            }
+            'finish' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Complete-DevelopmentTask -TaskId $taskId -Note $(if ($Target) { $Target } else { 'Implementation finished' })
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Finished task: $taskId" }
+            }
+            'report' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Get-DevelopmentTask -TaskId $taskId
+                if ($Json) { $task | ConvertTo-Json -Depth 10 }
+                else {
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                    Write-Host "Task Report: $($task.Id)"
+                    Write-Host "Objective: $($task.Objective)"
+                    Write-Host "Status: $($task.Status)"
+                    Write-Host "Starting commit: $($task.StartingCommit)"
+                    Write-Host "Required verification: $(@($task.RequiredVerification).Count)"
+                    Write-Host "Completed verification: $(@($task.CompletedVerification).Count)"
+                    Write-Host "Outstanding failures: $(@($task.OutstandingFailures).Count)"
+                    Write-Host "Checkpoints: $(@($task.Checkpoints).Count)"
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                }
+            }
+            'verify' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                & (Join-Path $PSScriptRoot 'dev.ps1') verify changed -Resume
+                if ($LASTEXITCODE -ne 0) { throw "Task verification failed for $taskId." }
+                $task = Get-DevelopmentTask -TaskId $taskId
+                $task.CompletedVerification = @($task.CompletedVerification) + [pscustomobject]@{
+                    Timestamp = (Get-Date -Format 'o')
+                    Scope = 'dev verify changed'
+                    Result = 'PASS'
+                }
+                $path = Join-Path (Join-Path (Get-OrchestrationRoot) 'tasks') "$taskId.json"
+                Write-AtomicJson -Path $path -Value $task
+            }
+            Default { throw 'Use dev task start, status, checkpoint, pause, resume, verify, finish, or report.' }
         }
     }
     'self-test' {

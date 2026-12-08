@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-07T18:58:05.3688383+03:00",
-    "TotalTests":  254,
+    "GeneratedAt":  "2026-12-08T21:47:19.4740271+03:00",
+    "TotalTests":  255,
     "Metrics":  {
-                    "TotalExecutableSuites":  250,
+                    "TotalExecutableSuites":  251,
                     "DeveloperTools":  4,
                     "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  24,
+                    "ToolTestSuites":  25,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1468
+                    "EstimatedIndividualTestCases":  1479
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -5045,6 +5045,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_session_locking_safety",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_task_orchestration",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_task_orchestration.py",
+                      "Command":  "python -m unittest discover -s tools -p test_task_orchestration.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_task_orchestration",
                       "Prerequisites":  [
                                             "python"
                                         ]
