@@ -1,5 +1,14 @@
 # Progress
 
+## TDAT expansion continuation (2026-12-08)
+
+- Verified remote Experimental remains at `origin/feature/todorbit-beta27-refinement` (`2c64927`); the existing isolated branch `codex/tdat-expansion` remains based on that tip.
+- Added persistent engineering memory with `dev memory list|search|add`, provenance and kind classification.
+- Added compact, changes and architecture context command surfaces while preserving existing feature context behavior.
+- Added execution-step dependency guards and bounded retry attempts.
+- Integrated active task state and verification evidence into agent handoff.
+- Added primary-error, exit-code and operational/implementation classification fields to failure records.
+
 ## TDAT expansion first vertical slice (2026-12-08)
 
 - Established isolated worktree `codex/tdat-expansion` from verified Experimental `2c64927639e175342077bd7ed312f5a061dd205a`.

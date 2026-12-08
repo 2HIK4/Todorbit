@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-08T21:47:19.4740271+03:00",
-    "TotalTests":  255,
+    "GeneratedAt":  "2026-12-08T22:09:13.3320280+03:00",
+    "TotalTests":  256,
     "Metrics":  {
-                    "TotalExecutableSuites":  251,
+                    "TotalExecutableSuites":  252,
                     "DeveloperTools":  4,
                     "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  25,
+                    "ToolTestSuites":  26,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1479
+                    "EstimatedIndividualTestCases":  1482
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -4985,6 +4985,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_workspace_paths",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_engineering_memory",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_engineering_memory.py",
+                      "Command":  "python -m unittest discover -s tools -p test_engineering_memory.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_engineering_memory",
                       "Prerequisites":  [
                                             "python"
                                         ]

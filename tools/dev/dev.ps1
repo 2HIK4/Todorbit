@@ -82,6 +82,7 @@ Import-Module (Join-Path $scriptDir 'modules\Doctor.psm1') -Global -DisableNameC
 Import-Module (Join-Path $scriptDir 'modules\Session.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Registry.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Orchestration.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Memory.psm1') -Global -DisableNameChecking -Force
 
 # Optional lazy modules
 $impactModule = Join-Path $scriptDir 'modules\Impact.psm1'
@@ -153,6 +154,7 @@ function Show-Help {
     Write-Host "  dev handoff [--resume]                 Create or resume durable engineering handoff." -ForegroundColor Gray
     Write-Host "  dev task start|status|checkpoint|pause|resume|finish|report [task-id] [note]  Manage persistent engineering tasks." -ForegroundColor Gray
     Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
+    Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
@@ -474,10 +476,47 @@ try {
         Write-Host "  $($lastFail.ReproductionCommand)" -ForegroundColor White
     }
     'context' {
-        if (-not $Subcommand -and -not $Feature) {
-            throw "Feature name required. Example: .\dev context calendar"
+        $mode = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { '' }
+        if ($mode -eq 'compact') {
+            $targetFeature = if ($Target) { $Target } elseif ($Feature) { $Feature } else { 'todorbit' }
+            if (Get-Command 'Get-FeatureContextPack' -ErrorAction SilentlyContinue) {
+                $pack = Get-FeatureContextPack -Feature $targetFeature -Json | ConvertFrom-Json
+                $compact = [pscustomobject]@{
+                    Feature = $pack.Feature
+                    Objective = $pack.TaskObjective
+                    GitBaseline = $pack.GitBaseline
+                    EntryPoints = $pack.EntryPoints
+                    Tests = @($pack.Tests)
+                    RecommendedVerification = $pack.RecommendedVerification
+                    OutstandingRisks = @($pack.HistoricalInvariants)
+                }
+                if ($Json) { $compact | ConvertTo-Json -Depth 5 } else {
+                    Write-Host "Context: $($compact.Feature) @ $($compact.GitBaseline.Commit.Substring(0,8))"
+                    Write-Host "Objective: $($compact.Objective)"
+                    Write-Host "Verification: $($compact.RecommendedVerification)"
+                }
+            } else { throw "Harness module not loaded." }
+            break
         }
-        $targetFeature = if ($Feature) { $Feature } else { $Subcommand }
+        if ($mode -eq 'changes') {
+            if (Get-Command 'Invoke-ImpactAnalysis' -ErrorAction SilentlyContinue) {
+                if ($Json) { Invoke-ImpactAnalysis -Json } else { Invoke-ImpactAnalysis }
+            } else { throw "Impact module not loaded." }
+            break
+        }
+        if ($mode -eq 'architecture') {
+            if (Get-Command 'Get-RepositoryMap' -ErrorAction SilentlyContinue) {
+                Get-RepositoryMap -Json:$Json
+            } else { throw "Harness module not loaded." }
+            break
+        }
+        if ($mode -eq 'module') {
+            $targetFeature = if ($Target) { $Target } elseif ($Feature) { $Feature } else { '' }
+            if (-not $targetFeature) { throw "Module name required. Example: .\dev context module calendar" }
+        } else {
+            $targetFeature = if ($Feature) { $Feature } elseif ($Subcommand) { $Subcommand } else { '' }
+        }
+        if (-not $targetFeature) { throw "Feature name required. Example: .\dev context calendar" }
         if (Get-Command 'Get-FeatureContextPack' -ErrorAction SilentlyContinue) {
             Get-FeatureContextPack -Feature $targetFeature -Json:$Json
         } else {
@@ -707,8 +746,40 @@ try {
                 }
                 $path = Join-Path (Join-Path (Get-OrchestrationRoot) 'tasks') "$taskId.json"
                 Write-AtomicJson -Path $path -Value $task
+                Write-AtomicJson -Path (Join-Path (Join-Path (Get-OrchestrationRoot) 'tasks') 'latest.json') -Value $task
             }
             Default { throw 'Use dev task start, status, checkpoint, pause, resume, verify, finish, or report.' }
+        }
+    }
+    'memory' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'list' }
+        switch ($sub) {
+            'list' {
+                $entries = @(Search-EngineeringMemory)
+                if ($Json) { $entries | ConvertTo-Json -Depth 8 } else {
+                    foreach ($entry in $entries) {
+                        $shortCommit = if ($entry.Commit) { $entry.Commit.Substring(0,[Math]::Min(8,$entry.Commit.Length)) } else { 'unknown' }
+                        Write-Host "[$($entry.Kind)] $($entry.Title) ($shortCommit)"
+                        Write-Host "  $($entry.Text)"
+                    }
+                    if ($entries.Count -eq 0) { Write-Host "No engineering memory entries found." -ForegroundColor Yellow }
+                }
+            }
+            'search' {
+                $query = if ($Target) { $Target } elseif ($Feature) { $Feature } else { '' }
+                $entries = @(Search-EngineeringMemory -Query $query)
+                if ($Json) { $entries | ConvertTo-Json -Depth 8 } else {
+                    foreach ($entry in $entries) { Write-Host "[$($entry.Kind)] $($entry.Title): $($entry.Text)" }
+                }
+            }
+            'add' {
+                $title = if ($Target) { $Target } else { 'Engineering memory entry' }
+                $text = if ($Feature) { $Feature } elseif ($Target) { $Target } else { '' }
+                if (-not $text) { throw 'Memory text is required. Use dev memory add "title" -Feature "text".' }
+                $entry = Add-EngineeringMemory -Kind 'verified' -Title $title -Text $text -Source 'manual'
+                if ($Json) { $entry | ConvertTo-Json -Depth 8 } else { Write-Host "Added memory: $($entry.Id)" -ForegroundColor Green }
+            }
+            Default { throw 'Use dev memory add, search, or list.' }
         }
     }
     'self-test' {

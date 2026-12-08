@@ -299,6 +299,11 @@ function New-AgentHandoff {
         @(Get-ChildItem -LiteralPath $evidenceDir -Filter *.json -File).Count
     } else { 0 }
 
+    $latestTaskPath = Join-Path $repoRoot '.buildlog\tdat\tasks\latest.json'
+    $activeTask = if (Test-Path -LiteralPath $latestTaskPath) {
+        try { Get-Content -LiteralPath $latestTaskPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { $null }
+    } else { $null }
+
     $checkpoint = [pscustomobject]@{
         Timestamp = (Get-Date -Format 'o')
         Branch = $branch
@@ -307,6 +312,16 @@ function New-AgentHandoff {
         DirtyFiles = @(if ($statusLines) { $statusLines | ForEach-Object { if ($_.Length -ge 4) { $_.Substring(3).Trim() } } } else { @() })
         Note = $Note
         CachedEvidenceCount = $evidenceCount
+        ActiveTask = if ($activeTask) {
+            [pscustomobject]@{
+                Id = $activeTask.Id
+                Objective = $activeTask.Objective
+                Status = $activeTask.Status
+                StartingCommit = $activeTask.StartingCommit
+                OutstandingFailures = @($activeTask.OutstandingFailures)
+                CompletedVerification = @($activeTask.CompletedVerification)
+            }
+        } else { $null }
         ImpactAnalysis = if ($impact) {
             [pscustomobject]@{
                 ChangedFilesCount = $impact.ChangedFilesCount

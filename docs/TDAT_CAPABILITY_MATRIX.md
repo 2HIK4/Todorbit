@@ -11,17 +11,17 @@ Baseline verification: governance PASS (`34` tests).
 | CLI and command routing | `tools/dev/dev.ps1` | Fully implemented | Preserve backward-compatible syntax | Medium | Low | Existing commands remain operational |
 | Environment doctor | `Doctor.psm1` | Partially implemented | Add persistent baseline/repair receipts | Medium | Medium | JSON result, toolchain and lock status |
 | Session locks | `Session.psm1` | Partially implemented | Add explicit heartbeat and ownership metadata | High | High | Collision and stale-lock tests pass |
-| Execution plans | `Orchestration.psm1` | Partially implemented | Add dependency scheduling, retries, cancellation and concurrency | High | High | Atomic plan state and resumable step updates |
+| Execution plans | `Orchestration.psm1` | Partially implemented | Dependency guards and bounded attempts implemented; cancellation/concurrency remain | High | High | Atomic plan state and resumable step updates |
 | Development tasks | `Orchestration.psm1`, `dev task` | Partially implemented | Add verification evidence and integration gates | High | High | Lifecycle state persists across interruption |
 | Feature context | `Harness.psm1`, `feature_contexts.json` | Fully implemented for curated features | Extend module, symbol, Git and architecture retrieval | High | Medium | Context includes baseline and freshness |
 | Repository map | `Harness.psm1` | Partially implemented | Extend direct/transitive and source-test indexing | Medium | Medium | Deterministic JSON topology |
 | Impact analysis | `Impact.psm1` | Fully implemented at baseline | Preserve conservative platform/database/governance rules | High | High | Unknown impact fails conservatively |
 | Evidence cache | `Evidence.psm1` | Fully implemented for 4 fingerprints | Add provenance lookup and explicit invalidation reasons | High | High | Changed source/config cannot reuse mismatched evidence |
-| Failure diagnostics | `Diagnostics.psm1` | Partially implemented | Add exit codes, source grouping, signatures and safe recovery | High | High | Concise structured failures preserve raw logs |
-| Agent handoff | `Harness.psm1`, `dev handoff` | Partially implemented | Merge task/execution state and compact/detailed modes | High | Medium | Resume works across sessions and worktrees |
+| Failure diagnostics | `Diagnostics.psm1` | Partially implemented | Exit code, primary error and operational/implementation classification added; signatures and recovery remain | High | High | Concise structured failures preserve raw logs |
+| Agent handoff | `Harness.psm1`, `dev handoff` | Partially implemented | Active task state integrated; compact/detailed modes remain | High | Medium | Resume works across sessions and worktrees |
 | Test registry | `Registry.psm1`, `registry.json` | Fully implemented | Preserve coverage for generated TDAT tests | Medium | Medium | Registry refresh and validation pass |
 | Release tooling | `Reliability.psm1`, update/package commands | Partially implemented | Production remains approval-gated and simulation-oriented | High | High | No publication or private-key operation |
 | Documentation | TDAT docs and governance checks | Partially implemented | Keep command, matrix and handoff docs synchronized | Medium | Low | Docs checks and governance pass |
 | Worktree management | Session and protocol tooling | Partially implemented | Add ownership/integration/cleanup planning | High | High | Never delete dirty, unmerged or active work |
-| Engineering memory | Not implemented | Missing | Add lightweight indexed decisions/failures/tasks | Medium | Medium | Provenance distinguishes verified facts and hypotheses |
+| Engineering memory | `Memory.psm1`, `dev memory` | Partially implemented | Search/list/add verified, hypothesis, authority and historical entries; richer indexing remains | Medium | Medium | Provenance distinguishes verified facts and hypotheses |
 | Performance manager | `Benchmarks.psm1` | Partially implemented | Persist baselines and regression thresholds | Low | Medium | Measurements are honest and repeatable |

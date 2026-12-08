@@ -70,7 +70,8 @@ function New-ExecutionPlan {
     param(
         [Parameter(Mandatory=$true)][string]$Objective,
         [string[]]$Steps = @(),
-        [string]$TaskId = ''
+        [string]$TaskId = '',
+        [int]$MaxAttempts = 1
     )
     $id = New-PersistentId -Prefix 'execution'
     $stepObjects = [Collections.Generic.List[object]]::new()
@@ -82,6 +83,8 @@ function New-ExecutionPlan {
             Name = $step
             Status = 'Pending'
             Attempts = 0
+            MaxAttempts = [Math]::Max(1,[Math]::Min(3,$MaxAttempts))
+            Dependencies = @()
             StartedAt = $null
             FinishedAt = $null
             Result = $null
@@ -125,10 +128,24 @@ function Set-ExecutionStepStatus {
     $plan = Read-JsonFile $path
     if (-not $plan -or $plan.Corrupted) { throw "Execution plan '$ExecutionId' is missing or corrupted." }
     $found = $false
+    $allSteps = @($plan.Steps)
     $updatedSteps = foreach ($step in @($plan.Steps)) {
         if ($step.Id -eq $StepId) {
             $found = $true
-            if ($Status -eq 'Running') { $step.Attempts = [int]$step.Attempts + 1; $step.StartedAt = (Get-Date -Format 'o') }
+            if ($Status -eq 'Running') {
+                foreach ($dependencyId in @($step.Dependencies)) {
+                    $dependency = $allSteps | Where-Object { $_.Id -eq $dependencyId } | Select-Object -First 1
+                    if (-not $dependency -or $dependency.Status -ne 'Passed') {
+                        throw "Step '$StepId' is blocked by dependency '$dependencyId'."
+                    }
+                }
+                $attemptLimit = [int]$(if ($step.PSObject.Properties['MaxAttempts']) { $step.MaxAttempts } else { 1 })
+                if ([int]$step.Attempts -ge $attemptLimit) {
+                    throw "Step '$StepId' exceeded its retry limit ($attemptLimit)."
+                }
+                $step.Attempts = [int]$step.Attempts + 1
+                $step.StartedAt = (Get-Date -Format 'o')
+            }
             if ($Status -in @('Passed','Failed','Blocked','Cancelled','Skipped')) { $step.FinishedAt = (Get-Date -Format 'o') }
             $step.Status = $Status
             if ($null -ne $Result) { $step.Result = $Result }
@@ -200,6 +217,30 @@ function Get-DevelopmentTask {
     }
     $path = Join-Path (Get-TaskDirectory) $(if ($TaskId -eq 'latest') { 'latest.json' } else { "$TaskId.json" })
     return Read-JsonFile $path
+}
+
+function Set-ExecutionStepDependencies {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$ExecutionId,
+        [Parameter(Mandatory=$true)][string]$StepId,
+        [string[]]$Dependencies = @()
+    )
+    $path = Join-Path (Get-ExecutionDirectory) "$ExecutionId.json"
+    $plan = Read-JsonFile $path
+    if (-not $plan -or $plan.Corrupted) { throw "Execution plan '$ExecutionId' is missing or corrupted." }
+    $found = $false
+    $plan.Steps = @($plan.Steps | ForEach-Object {
+        if ($_.Id -eq $StepId) {
+            $found = $true
+            $_.Dependencies = @($Dependencies)
+        }
+        $_
+    })
+    if (-not $found) { throw "Step '$StepId' not found in execution '$ExecutionId'." }
+    $plan.UpdatedAt = (Get-Date -Format 'o')
+    Write-AtomicJson -Path $path -Value $plan
+    return $plan
 }
 
 function Set-DevelopmentTaskStatus {
@@ -284,4 +325,4 @@ function Complete-DevelopmentTask {
     return $task
 }
 
-Export-ModuleMember -Function Get-OrchestrationRoot,Write-AtomicJson,New-ExecutionPlan,Get-ExecutionPlan,Set-ExecutionStepStatus,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Complete-DevelopmentTask
+Export-ModuleMember -Function Get-OrchestrationRoot,Write-AtomicJson,New-ExecutionPlan,Get-ExecutionPlan,Set-ExecutionStepStatus,Set-ExecutionStepDependencies,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Complete-DevelopmentTask

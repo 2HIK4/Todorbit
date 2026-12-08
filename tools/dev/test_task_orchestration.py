@@ -75,6 +75,30 @@ class TestTaskOrchestration(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("CORRUPTION_REJECTED", proc.stdout)
 
+    def test_dependency_and_retry_limit_are_enforced(self):
+        proc = self.run_ps("""
+        $plan = New-ExecutionPlan -Objective 'Dependency test' -Steps @('first','second') -MaxAttempts 1
+        $plan = Set-ExecutionStepDependencies -ExecutionId $plan.Id -StepId 'step-2' -Dependencies @('step-1')
+        try {
+            Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Running
+            throw 'blocked dependency was accepted'
+        } catch {
+            if ($_.Exception.Message -notlike '*blocked by dependency*') { throw }
+        }
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Running | Out-Null
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-1' -Status Passed | Out-Null
+        Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Running | Out-Null
+        try {
+            Set-ExecutionStepStatus -ExecutionId $plan.Id -StepId 'step-2' -Status Running
+            throw 'retry limit was not enforced'
+        } catch {
+            if ($_.Exception.Message -notlike '*retry limit*') { throw }
+        }
+        Write-Output "DEPENDENCY_RETRY_OK"
+        """)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("DEPENDENCY_RETRY_OK", proc.stdout)
+
     def test_invalid_status_is_rejected(self):
         proc = self.run_ps("""
         $task = New-DevelopmentTask -Objective 'Invalid status test'

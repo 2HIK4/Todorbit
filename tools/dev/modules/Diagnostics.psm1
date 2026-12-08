@@ -89,7 +89,8 @@ function Save-FailureRecord {
         [string]$RawLog = '',
         [string]$LogFile = '',
         [ValidateSet('FAIL','TIMEOUT','STALLED','BLOCKED','LOCKED')][string]$Status = 'FAIL',
-        [object]$Diagnostics = $null
+        [object]$Diagnostics = $null,
+        [int]$ExitCode = -1
     )
 
     $repoRoot = Get-RepoRoot
@@ -108,6 +109,9 @@ function Save-FailureRecord {
         FailureId = $failureId
         Timestamp = (Get-Date -Format 'o')
         Status = $Status
+        ExitCode = $ExitCode
+        Classification = if ($Status -in @('TIMEOUT','STALLED','BLOCKED','LOCKED')) { 'operational' } else { 'implementation-or-unknown' }
+        PrimaryError = if ($extracted.Errors.Count -gt 0) { $extracted.Errors[0] } else { '' }
         TestPath = $TestPath
         Command = $Command
         ReproductionCommand = $reproCmd
