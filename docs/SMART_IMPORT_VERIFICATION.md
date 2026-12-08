@@ -61,11 +61,11 @@ explicit offsets with fixed future dates. Mixed fixtures include conflicts.
 
 | Limit | Exact enforcement and cases |
 | --- | --- |
-| Raw size | 1,048,576 bytes, including whitespace and any BOM. The stream stops before retaining additional bytes. The normalized document has a separate internal byte cap. Cases `bytes-1048575`, `bytes-1048576`, `bytes-1048577` use whitespace padding. |
+| Raw size | v1 allows 1,048,576 bytes and v2 allows 8,388,608 bytes, including whitespace and any BOM. The stream caps input at the v2 ceiling before decoding. The normalized document has a separate internal byte cap. Cases `bytes-1048575`, `bytes-1048576`, `bytes-1048577` exercise the v1 limit using whitespace padding. |
 | Items | 250 across all seven collections. A category, project, section task, lecture subtask, checklist group, checklist item, timed event and work session each count as one. Titles, metadata, dependency edges and scalar fields do not count as items. Cases `course-249`, `course-250`, `course-251` have exact counts. |
 | References | 1,000 in aggregate. Each present categoryId, projectId, parentId, taskId or groupId property counts once, and each dependsOn entry counts once. Cases `references-999`, `references-1000`, `references-1001` combine valid direct and acyclic dependency links. |
-| Nesting | Eight visited value levels including the root at level one. Object keys count toward file bytes. Cases `depth-7`, `depth-8`, `depth-9` use arrays and a scalar. Inside the cap the invalid shape reports structure. |
-| Values | 20,000 scalar or container values, including the root. Object keys are excluded. Cases `values-19999`, `values-20000`, `values-20001` isolate the scanner ahead of envelope validation. |
+| Nesting | Ten visited value levels including the root at level one. Object keys count toward file bytes. Cases `depth-9`, `depth-10`, `depth-11` use arrays and a scalar. Inside the cap the invalid shape reports structure. |
+| Values | 300,000 scalar or container values, including the root. Object keys are excluded. Cases `values-299999`, `values-300000`, `values-300001` isolate the scanner ahead of envelope validation. |
 
 The host benchmark covers file reads, synchronous production decode and
 normalization, domain validation, combined draft creation/persistence,

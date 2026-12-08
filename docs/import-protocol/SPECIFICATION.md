@@ -90,11 +90,12 @@ ordering supplies draft order and live views use their own sorting.
 
 ## Validation and limits
 
-The bundled runtime first caps the raw UTF-8 input at **8 MiB** for v2 (**1 MiB** for v1). It rejects
+The bundled runtime caps the input stream at **8 MiB** and applies a **1 MiB**
+limit to v1 after reading the version. It rejects
 invalid encoding, unpaired surrogates, duplicate decoded object keys,
 control characters other than tab, LF and CR in accepted text, truncated
 JSON, unrelated envelopes and unknown properties. JSON admission caps
-nesting at eight value levels and counts at most **100,000** JSON values for v2 (**20,000** for v1).
+nesting at ten value levels and counts at most **300,000** JSON values for either version.
 - **v2 limits**: at most `10,000` items total, `40,000` local references total, `50` resources per task/subtask, `64` characters per local identifier, and `16,000` UTF-16 code units per text value.
 - **v1 limits**: at most `250` items total, `1,000` local references total, `64` characters per local identifier, and `16,000` UTF-16 code units per text value, with the normalized record capped at `1 MiB`.
 The schema can express per-value and per-collection constraints. These
