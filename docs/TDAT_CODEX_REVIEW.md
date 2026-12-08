@@ -10,6 +10,7 @@
   - `4582ed4754505cd9e766419acbe5940db56577d4` persistent task orchestration
   - `0156c14003abebe111f5f602c37d5cc4c647fb13` memory, context and execution safeguards
   - `ac7ef8c` release/worktree foundations
+  - `724a0b5` evidence lookup and diagnostic signatures
 
 ## Verified implementation
 
