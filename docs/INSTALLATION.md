@@ -2,7 +2,7 @@
 
 Open [GitHub Releases](https://github.com/2HIK4/Todorbit/releases) and choose
 the Stable release you want to install (currently
-[1.0.19 (`v1.0.19`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.19)).
+[1.0.20 (`v1.0.20`)](https://github.com/2HIK4/Todorbit/releases/tag/v1.0.20)).
 Its **Assets** list includes the available packages and SHA-256 checksums. Back
 up your current profile before upgrading and keep any passphrase you need for
 recovery. Todorbit prompts before upgrading a schema-29 database to schema 30
@@ -17,7 +17,7 @@ Beta 30 installation if you need to roll back.
 ## Verify the download
 
 Use the checksum for the exact filename you downloaded.
-[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19/Todorbit-1.0.19-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.19/ANDROID-SHA256SUMS.txt).
+[Windows checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.20/Todorbit-1.0.20-SHA256SUMS.txt) · [Android checksums](https://github.com/2HIK4/Todorbit/releases/download/v1.0.20/ANDROID-SHA256SUMS.txt).
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath '<path-to-downloaded-file>'
@@ -81,7 +81,7 @@ Always export a backup before uninstalling on Android, because uninstalling
 removes app-private storage.
 
 See [Platform support](PLATFORM_SUPPORT.md), [Privacy disclosure](PRIVACY.md),
-and the [recorded 1.0.19 platform limits](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
+and the [recorded platform limits](https://github.com/2HIK4/Todorbit/blob/feature/todorbit-beta27-refinement/docs/DEFERRED_VERIFICATION.md).
 
 ## Upgrading from Beta 31
 

@@ -1,0 +1,97 @@
+{
+  "format": "todorbit-import",
+  "version": 2,
+  "title": "Smart Import v2 feature showcase",
+  "description": "Self-contained synthetic example demonstrating v2 recurrence, multiple titled resource links, all-day events, icons, colors, reminders, checklists, dependencies, and sessions.",
+  "source": {
+    "name": "Todorbit Synthetic Guide",
+    "id": "guide-v2-showcase",
+    "timeZone": "UTC"
+  },
+  "categories": [
+    { "id": "cat-study", "title": "Study", "icon": "school" }
+  ],
+  "projects": [
+    {
+      "id": "proj-systems",
+      "title": "Systems Course",
+      "categoryId": "cat-study",
+      "icon": "menu_book",
+      "color": "#1E88E5"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-weekly-review",
+      "title": "Weekly syllabus review",
+      "notes": "Review upcoming readings and practice problems.",
+      "status": "notStarted",
+      "priority": 2,
+      "scheduledDay": "2099-03-16",
+      "estimateMinutes": 45,
+      "projectId": "proj-systems",
+      "icon": "repeat",
+      "sequence": 1,
+      "reminderMinutes": 15,
+      "recurrence": {
+        "kind": "weekly",
+        "interval": 1,
+        "maxOccurrences": 8
+      },
+      "resources": [
+        { "title": "Course syllabus", "url": "https://example.com/syllabus" },
+        { "title": "Reading list", "url": "https://example.com/readings" }
+      ]
+    },
+    {
+      "id": "task-lab-1",
+      "title": "Lab 1 implementation",
+      "parentId": "task-weekly-review",
+      "projectId": "proj-systems",
+      "priority": 1,
+      "resources": [
+        { "title": "Starter specification", "url": "https://example.com/lab-1" }
+      ]
+    }
+  ],
+  "checklists": [
+    { "id": "cl-prep", "title": "Preparation", "taskId": "task-lab-1" }
+  ],
+  "checklistItems": [
+    { "id": "cli-1", "title": "Read lab handout", "taskId": "task-lab-1", "groupId": "cl-prep", "done": false }
+  ],
+  "events": [
+    {
+      "id": "evt-exam-window",
+      "title": "Midterm week",
+      "allDay": true,
+      "startsAt": "2099-04-06",
+      "endsAt": "2099-04-11",
+      "projectId": "proj-systems",
+      "color": "#D81B60",
+      "icon": "event",
+      "reminderMinutes": 60
+    },
+    {
+      "id": "evt-office-hours",
+      "title": "Office hours",
+      "startsAt": "2099-03-17T14:00:00Z",
+      "endsAt": "2099-03-17T15:00:00Z",
+      "location": "Room 204",
+      "projectId": "proj-systems",
+      "recurrence": {
+        "kind": "weekly",
+        "interval": 1,
+        "endDate": "2099-05-01"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "id": "sess-1",
+      "taskId": "task-lab-1",
+      "startsAt": "2099-03-16T10:00:00Z",
+      "endsAt": "2099-03-16T11:30:00Z"
+    }
+  ]
+}

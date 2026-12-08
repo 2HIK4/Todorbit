@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:todorbit:import:v1",
+  "title": "Todorbit Smart Import v1",
+  "description": "One inert, create-only draft. Apply also requires application validation and explicit confirmation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "todorbit-import"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "title": {
+      "$ref": "#/$defs/title"
+    },
+    "description": {
+      "$ref": "#/$defs/text"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "url": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "format": "uri",
+              "pattern": "^https://"
+            }
+          ]
+        },
+        "timeZone": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/category"
+      }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/project"
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/task"
+      }
+    },
+    "checklists": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/checklist"
+      }
+    },
+    "checklistItems": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/checklistItem"
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "sessions": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "$ref": "#/$defs/session"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "title"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "tasks"
+      ],
+      "properties": {
+        "tasks": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": [
+        "events"
+      ],
+      "properties": {
+        "events": {
+          "minItems": 1
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "maxLength": 16000,
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]*$"
+    },
+    "title": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "maxLength": 64
+    },
+    "day": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?(?:Z|(?!-00:00)[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "categoryId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "categoryId"
+      ]
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "notes": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": [
+            "notStarted",
+            "inProgress",
+            "waiting",
+            "onHold",
+            "completed",
+            "cancelled"
+          ],
+          "default": "notStarted"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "default": 0
+        },
+        "scheduledDay": {
+          "$ref": "#/$defs/day"
+        },
+        "deadline": {
+          "$ref": "#/$defs/day"
+        },
+        "estimateMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "remainingMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "schedulingLocked": {
+          "type": "boolean",
+          "default": false
+        },
+        "parentId": {
+          "$ref": "#/$defs/id"
+        },
+        "categoryId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "dependsOn": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "sourceId": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "taskId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "taskId"
+      ]
+    },
+    "checklistItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "taskId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "done": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "taskId"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "notes": {
+          "$ref": "#/$defs/text"
+        },
+        "location": {
+          "$ref": "#/$defs/text"
+        },
+        "startsAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "endsAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "categoryId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "startsAt",
+        "endsAt"
+      ]
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "taskId": {
+          "$ref": "#/$defs/id"
+        },
+        "startsAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "endsAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "sourceId": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "startsAt",
+        "endsAt"
+      ]
+    }
+  }
+}

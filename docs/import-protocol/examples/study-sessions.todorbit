@@ -1,0 +1,22 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Study with scheduled practice",
+  "tasks": [
+    {
+      "id": "study",
+      "title": "Practice with flash cards",
+      "estimateMinutes": 45,
+      "scheduledDay": "2099-03-17",
+      "deadline": "2099-03-20"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "review-slot",
+      "taskId": "study",
+      "startsAt": "2099-03-17T16:00:00+03:00",
+      "endsAt": "2099-03-17T16:45:00+03:00"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 # Changelog
 
-For current Windows and Android Experimental releases, see the
+Todorbit 1.0.20 adds Smart Import 2.0, the customizable Information theme color, and a revised Customize Theme dialog. See the [1.0.20 release notes](docs/TODORBIT_1_0_20_RELEASE_NOTES.md) and [tagged changelog](https://github.com/2HIK4/Todorbit/blob/v1.0.20/CHANGELOG.md).
+
+For Windows and Android Experimental releases, see the
 [GitHub release notes](https://github.com/2HIK4/Todorbit/releases) and
 [Beta 31 source changelog](https://github.com/2HIK4/Todorbit/blob/v1.0.19-beta.31/CHANGELOG.md).
 The entries below describe the earlier application source on this branch.

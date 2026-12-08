@@ -1,6 +1,6 @@
 # Todorbit feature catalogue
 
-> Historical Beta 31 details follow. For the current Stable release, see [Installation and recovery](INSTALLATION.md) and [Software Updates](https://github.com/2HIK4/Todorbit/blob/v1.0.19/docs/SOFTWARE_UPDATES.md).
+> Historical Beta 31 details follow. For the current Stable release, see [Installation and recovery](INSTALLATION.md) and [Software Updates](https://github.com/2HIK4/Todorbit/blob/v1.0.20/docs/SOFTWARE_UPDATES.md).
 
 
 [Documentation index](README.md) · [Platform support](PLATFORM_SUPPORT.md) ·
@@ -12,7 +12,9 @@ This catalogue describes [Experimental Beta 31](https://github.com/2HIK4/Todorbi
 source and coverage links. Smart Import is documented below as a Beta 31
 addition. The default branch carries an earlier application snapshot.
 
-**Smart Import.** The published Windows and Android packages can open
+**Smart Import 2.0.** Stable 1.0.20 adds v2 plans, recurring tasks and events, titled resource links, add-new-only reimport, selective rollback, and a customizable Information color for previews. See the [user guide](import-protocol/AI-GUIDE.md) and [release notes](TODORBIT_1_0_20_RELEASE_NOTES.md).
+
+**Smart Import in Beta 31.** The Windows and Android packages can open
 `.todorbit` v1 files with tasks, subtasks, checklists, dependencies, events
 and planned sessions. Review and edit the draft in List and Calendar,
 then explicitly apply it to create planner items. Source builds default off.
