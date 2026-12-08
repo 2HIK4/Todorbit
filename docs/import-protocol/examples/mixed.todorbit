@@ -1,0 +1,22 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Workshop and follow-up",
+  "tasks": [
+    {
+      "id": "read",
+      "title": "Read the handout",
+      "deadline": "2099-03-17",
+      "notes": "Bring questions to the workshop."
+    }
+  ],
+  "events": [
+    {
+      "id": "workshop",
+      "title": "Synthetic workshop",
+      "location": "Room A",
+      "startsAt": "2099-03-17T10:00:00Z",
+      "endsAt": "2099-03-17T11:30:00Z"
+    }
+  ]
+}

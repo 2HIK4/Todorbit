@@ -1,0 +1,18 @@
+Create a Todorbit Smart Import v2 file (or v1 for older builds) from the planning material I supply.
+Return valid UTF-8 JSON with no comments or Markdown in the file. Save it with the .todorbit extension.
+Top-level properties: format="todorbit-import", version=2 (or version=1 for older builds), title, optional description/source, and categories, projects, tasks, checklists, checklistItems, events, sessions. Include at least one task or event.
+
+Every item has a unique local id matching [A-Za-z0-9][A-Za-z0-9_-]{0,63}. Never use database IDs.
+Categories need id and title (optional icon). Projects need id, title, categoryId (optional icon, color).
+Represent courses/initiatives as projects, sections as tasks, and lectures/sub-items as tasks with parentId (one subtask level max).
+Optional dependsOn lists unique prerequisite task IDs (no cycles).
+
+Tasks support: title, notes, status (notStarted, inProgress, waiting, onHold, completed, cancelled), priority (0-3), scheduledDay (YYYY-MM-DD), deadline (YYYY-MM-DD), estimateMinutes, remainingMinutes, schedulingLocked, parentId, categoryId, projectId, dependsOn, sourceId, resources (array of {"title": "...", "url": "https://..."}), recurrence ({"kind": "daily|weekly|weekdays|monthly|yearly|afterCompletion", "interval": 1, "weekdays": [1..7], "endDate": "YYYY-MM-DD", "maxOccurrences": N}; requires scheduledDay and status=notStarted), icon, sequence, and reminderMinutes.
+
+Checklists need title and taskId; checklistItems need title, taskId, optional groupId, and done.
+Events support: title, startsAt, endsAt, optional allDay (when true, YYYY-MM-DD civil dates with exclusive end date or explicit instants are accepted), notes, location, recurrence (daily/weekly/weekdays/monthly/yearly), icon, color, reminderMinutes, categoryId, projectId, sourceId.
+Sessions need taskId, startsAt, endsAt (RFC 3339 with explicit offset or Z), optional sourceId. Only schedule sessions against open tasks.
+
+v2 supports up to 10,000 total items, 40,000 references, and 8 MiB UTF-8 JSON (v1 remains 250 items / 1 MiB for backward compatibility).
+Never include file://, javascript:, data: URLs, machine-local paths, active timers, credentials, or edits/deletions.
+Validate against the matching schema: todorbit-import-v2.schema.json for version=2, or todorbit-import-v1.schema.json for version=1. Omit any v2-only fields in a v1 file. Explain any assumptions separately from the JSON.

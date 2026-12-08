@@ -1,0 +1,43 @@
+{
+  "format": "todorbit-import",
+  "version": 1,
+  "title": "Synthetic prototype",
+  "categories": [
+    {
+      "id": "lab",
+      "title": "Lab"
+    }
+  ],
+  "projects": [
+    {
+      "id": "prototype",
+      "title": "Paper prototype",
+      "categoryId": "lab"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "outline",
+      "title": "Outline goals",
+      "projectId": "prototype",
+      "status": "completed"
+    },
+    {
+      "id": "draw",
+      "title": "Draw the prototype",
+      "projectId": "prototype",
+      "dependsOn": [
+        "outline"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Review the drawings",
+      "projectId": "prototype",
+      "dependsOn": [
+        "draw"
+      ],
+      "priority": 2
+    }
+  ]
+}

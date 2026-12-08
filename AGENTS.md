@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-- The current public Experimental Todorbit planner supports Windows x64 and Android. This default branch contains older Windows app source alongside the public documentation and site. See [Contributing](CONTRIBUTING.md#choose-your-base) for source and release routing.
+- Public Todorbit Stable and Experimental releases support Windows x64 and Android. This default branch contains older Windows app source alongside the public documentation and site. See [Contributing](CONTRIBUTING.md#choose-your-base) for source and release routing.
 - Preserve the existing behavior of this branch, including optional Drive snapshots and local planner data. The published Experimental build has its own optional Sync scope and evidence in the [feature catalogue](docs/FEATURES.md).
 - Preserve tasks, events, preferences, backups and widget configurations. Never reset/delete data as an error fallback. Use compatible forward migrations and transactions for multi-record edits.
 - Keep planned dates, deadlines, sessions, actual work and fixed events separate. Never auto-complete or silently reschedule tasks.
@@ -37,6 +37,8 @@
 - Reconcile release and checksum links against published assets before requesting deployment. Keep website publication under the existing maintainer workflow.
 
 ## Skills and documentation routing
+
+- To author a `.todorbit` plan, use the [canonical protocol, schemas, instructions and examples](docs/import-protocol/README.md). Check the recipient's app version before choosing v1 or v2.
 
 - Use `.agents/skills/todorbit-regression/SKILL.md` for code validation/release checkpoints and `.agents/skills/todorbit-ui-review/SKILL.md` for UI audits or cross-screen changes.
 - Use installed UI UX Pro Max for substantial interface design when helpful; use specialized Dart/Flutter or other skills only when they materially help. Do not load every skill. Windows guidance and Todorbit tokens remain authoritative for this app.
