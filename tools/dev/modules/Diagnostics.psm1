@@ -81,6 +81,37 @@ function Extract-FailureDiagnostics([string]$LogContent, [string]$TestPath) {
     }
 }
 
+function Format-VerificationRetry([string]$Mode, [System.Collections.IDictionary]$Options) {
+    $parts = @('.\tools\dev\dev.ps1', 'verify', $Mode.ToLowerInvariant())
+    foreach ($name in $Options.Keys) {
+        $value = $Options[$name]
+        if ($value -is [bool] -or $value -is [System.Management.Automation.SwitchParameter]) {
+            if ($value) { $parts += "-$name" }
+        } elseif ($null -ne $value -and @($value).Count -gt 0 -and "$value" -ne '') {
+            # The PowerShell lexer recognizes typographic single quotes as delimiters too.
+            $values = @($value | ForEach-Object {
+                "'" + ([string]$_ -creplace "(['\u2018-\u201b])", '$1$1') + "'"
+            })
+            $parts += "-$name"
+            if ($values.Count -gt 1) { $parts += ('@(' + ($values -join ', ') + ')') }
+            else { $parts += $values[0] }
+        }
+    }
+    return $parts -join ' '
+}
+
+function Get-VerificationRecovery([string]$Status, [string]$Output) {
+    switch ($Status) {
+        'TIMEOUT' { return @{ Kind='TIMEOUT'; Action='Inspect the log and elapsed time. Increase -TimeoutSeconds only when the check legitimately needs longer.' } }
+        'STALLED' { return @{ Kind='STALLED'; Action='Inspect the log and worker diagnostics for blocked I/O or locks. Increase -InactivityTimeoutSeconds only for expected quiet work.' } }
+        'BLOCKED' { return @{ Kind='INFRASTRUCTURE'; Action='Run dev doctor and resolve the tool or environment error shown in the log before retrying.' } }
+    }
+    if ($Output -match '(?m)^FAILED \((?:failures|errors)=|Some tests failed\.') {
+        return @{ Kind='TEST_FAILURE'; Action='Inspect the failing test output and resolve the cause before retrying the same scope.' }
+    }
+    return @{ Kind='CHECK_FAILURE'; Action='Inspect the check log for an assertion, tool or environment error before retrying.' }
+}
+
 function Save-FailureRecord {
     [CmdletBinding()]
     param(
@@ -90,7 +121,9 @@ function Save-FailureRecord {
         [string]$LogFile = '',
         [ValidateSet('FAIL','TIMEOUT','STALLED','BLOCKED','LOCKED')][string]$Status = 'FAIL',
         [object]$Diagnostics = $null,
-        [int]$ExitCode = -1
+        [int]$ExitCode = -1,
+        [string]$VerificationRetry,
+        [object]$Recovery
     )
 
     $repoRoot = Get-RepoRoot
@@ -122,6 +155,8 @@ function Save-FailureRecord {
         TestPath = $TestPath
         Command = $Command
         ReproductionCommand = $reproCmd
+        VerificationRetry = $VerificationRetry
+        Recovery = $Recovery
         FailedTests = $extracted.FailedTests
         Errors = $extracted.Errors
         StackTrace = $extracted.StackTrace
@@ -259,4 +294,4 @@ function New-VerificationReceipt {
     return $receipt
 }
 
-Export-ModuleMember -Function Extract-FailureDiagnostics, Save-FailureRecord, Get-LastFailure, New-VerificationReceipt, Sanitize-LogContent, Save-RuntimeBlockerReceipt, Save-VerificationCheckpoint, Get-VerificationCheckpoint, Clear-VerificationCheckpoint
+Export-ModuleMember -Function Extract-FailureDiagnostics, Save-FailureRecord, Get-LastFailure, New-VerificationReceipt, Sanitize-LogContent, Save-RuntimeBlockerReceipt, Save-VerificationCheckpoint, Get-VerificationCheckpoint, Clear-VerificationCheckpoint, Format-VerificationRetry, Get-VerificationRecovery

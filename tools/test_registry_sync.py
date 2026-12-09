@@ -54,6 +54,14 @@ class RegistrySyncTest(unittest.TestCase):
                 violations.append((path, entry.get("EvidenceReuse")))
         self.assertEqual(violations, [], f"Cache-ineligible tests marked eligible: {violations}")
 
+    def test_python_commands_discover_from_each_tests_own_directory(self):
+        for entry in self.entries:
+            if entry["Type"] == "python_test":
+                path = Path(entry["Path"])
+                with self.subTest(path=path):
+                    expected = f"python -m unittest discover -s {path.parent.as_posix()} -p {path.name}"
+                    self.assertEqual(entry["Command"], expected)
+
     def test_features_and_contexts_stay_synchronized(self):
         features = json.loads(FEATURES_PATH.read_text(encoding="utf-8-sig"))
         contexts = json.loads(CONTEXTS_PATH.read_text(encoding="utf-8-sig"))

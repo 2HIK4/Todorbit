@@ -72,6 +72,7 @@ Do not load all documentation into context. Activate only the reference matching
 
 ### 3. Developer Tooling & Verification Policy
 - Before executing any verification, consult `docs/TEST_RUN_LEDGER.md` and `docs/TESTING.md`, and prefer TDAT (`.\dev doctor`, `.\dev context <feature>`, `.\dev impact`, `.\dev verify changed`).
+- When the feature key is unknown, start with `dev context search '<task description>'` before broad exploration. Use `dev context capabilities` to discover options, then read the requirements in the matched feature pack and open the relevant source directly.
 - Whenever adding, moving, or deleting tests or feature source paths, update `tools/dev/features.json` and `tools/dev/feature_contexts.json`, then run `.\dev registry --refresh` and `.\dev registry --validate` (enforced by CI via `tools/test_registry_sync.py`).
 - Choose the smallest risk-based check:
   - **Quick**: Text/layout edits -> relevant analysis / single widget test.

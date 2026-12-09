@@ -39,6 +39,8 @@ param(
     [string]$AndroidSigningProperties,
     [string]$AndroidSdk = $env:ANDROID_HOME,
     [string]$JavaHome = $env:JAVA_HOME,
+    [string]$GradleUserHome = $env:GRADLE_USER_HOME,
+    [switch]$AllowDebugDowngrade,
     [string]$InstallerCompiler,
     [switch]$SmartImport,
     [string]$ApplicationBinary,
@@ -56,8 +58,15 @@ param(
     [string]$FixtureApk,
     [string]$FixtureSha256,
     [string]$Feature,
+    [ValidateRange(1, 20)][int]$Limit = 3,
+    [ValidateRange(512, 20000)][int]$MaxChars = 4000,
     [string[]]$ChangedPaths = @(),
     [string[]]$Tests = @(),
+    [ValidateRange(1, 86400)][int]$TimeoutSeconds = 180,
+    [ValidateRange(1, 86400)][int]$InactivityTimeoutSeconds = 120,
+    [ValidateRange(0, 1)][int]$MaxRetries = 1,
+    [switch]$FreshEvidence,
+    [string]$WorktreeReport,
     [string]$Platform = 'None',
     [string]$Scenario,
     [string]$Fixture,
@@ -130,6 +139,8 @@ function Show-Help {
     Write-Host "  dev registry [--validate|--refresh]    Query or validate test and tool registry." -ForegroundColor Gray
     Write-Host "  dev cleanup [--dry-run|--force]        Safely clean old logs and disposable profiles." -ForegroundColor Gray
     Write-Host "  dev context <feature>                  Generate concise AI feature context pack." -ForegroundColor Gray
+    Write-Host "  dev context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]" -ForegroundColor Gray
+    Write-Host "  dev context capabilities [-Json]       Discover context and verification recovery commands." -ForegroundColor Gray
     Write-Host "  dev repomap                            Generate compact repository architecture map." -ForegroundColor Gray
     Write-Host "  dev impact                             Perform conservative impact analysis on changes." -ForegroundColor Gray
     Write-Host ""
@@ -141,6 +152,10 @@ function Show-Help {
     Write-Host "  dev verify governance                         Check engineering governance and record a receipt." -ForegroundColor Gray
     Write-Host "  dev verify full                               Run full repository verification suite." -ForegroundColor Gray
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
+    Write-Host "  -Plan previews verification; -Resume reuses matching eligible Dart evidence outside governance."
+    Write-Host "  -TimeoutSeconds 180 -InactivityTimeoutSeconds 120 -MaxRetries 1 (defaults; see guide for step-specific limits)."
+    Write-Host "  Example: dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan"
+    Write-Host "  See dev diagnose last and dev context capabilities -Json for recovery and syntax."
     Write-Host ""
     Write-Host "Laboratory & Diagnostics:" -ForegroundColor Yellow
     Write-Host "  dev fixture <name>                     Generate a synthetic workspace." -ForegroundColor Gray
@@ -274,6 +289,14 @@ try {
         if ($sub -eq 'release' -and $Platform -eq 'None') {
             $Platform = 'Windows'
         }
+        $verifyOptions = @{
+            TimeoutSeconds = $TimeoutSeconds
+            InactivityTimeoutSeconds = $InactivityTimeoutSeconds
+            MaxRetries = $MaxRetries
+        }
+        foreach ($name in @('Device', 'JavaHome', 'AndroidSdk', 'GradleUserHome', 'AllowDebugDowngrade', 'WorktreeReport', 'FreshEvidence')) {
+            if ($PSBoundParameters.ContainsKey($name)) { $verifyOptions[$name] = $PSBoundParameters[$name] }
+        }
 
         # If verify changed is requested, use impact analysis, real evidence reuse/save, and optional shadow execution
         if ($sub -eq 'changed') {
@@ -281,6 +304,13 @@ try {
                 throw "Impact analyzer module not loaded. Run 'dev verify quick -ChangedPaths ... -Tests ...' instead."
             }
             $impactArgs = @{}
+            $retryOptions = [ordered]@{ Platform = $Platform }
+            foreach ($name in @('BaselineRef', 'TimeoutSeconds', 'InactivityTimeoutSeconds', 'MaxRetries',
+                                'Device', 'JavaHome', 'AndroidSdk', 'GradleUserHome', 'AllowDebugDowngrade',
+                                'Shadow', 'ShadowScope', 'ShadowLimit', 'FreshEvidence', 'Force')) {
+                if ($PSBoundParameters.ContainsKey($name)) { $retryOptions[$name] = $PSBoundParameters[$name] }
+            }
+            $changedRetry = Format-VerificationRetry -Mode 'changed' -Options $retryOptions
             if ($BaselineRef) { $impactArgs['BaselineRef'] = $BaselineRef }
             $impact = Invoke-ImpactAnalysis @impactArgs
             if ($impact.SelectedTests.Count -eq 0) {
@@ -309,8 +339,10 @@ try {
                     continue
                 }
                 $fp = Get-TestCompositeFingerprint -TestPath $t -SourcePaths $nonDocChanged -Arguments $execArgsString
-                $cached = Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:$Force
-                if ($cached -and -not $Force) {
+                $cached = if (-not $fp.DependenciesTruncated) {
+                    Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:($Force -or $FreshEvidence)
+                }
+                if ($cached -and -not ($Force -or $FreshEvidence)) {
                     $reusedTests.Add($t)
                     Write-Host " [REUSED] $t (Saved $([math]::Round($cached.DurationSeconds, 1))s from cached evidence: $($fp.CompositeFingerprint.Substring(0,8)))" -ForegroundColor Cyan
                 } else {
@@ -330,58 +362,31 @@ try {
                 Write-Host "Impact analysis: $($reusedTests.Count) reused, $($dartTestsToRun.Count) Dart suite(s) + $($pythonTestsToRun.Count) Python check(s) to execute." -ForegroundColor White
             }
 
-            # Run Python checks first (bounded static/tooling gates)
+            # Python dependencies are not fingerprinted. Run these gates again on resume.
             if ($pythonTestsToRun.Count -gt 0 -and -not $Plan) {
                 $pyExe = Resolve-TodorbitTool 'python'
-                $pySource = (& git -C $repoRoot rev-parse HEAD).Trim()
-                $pyDiff = (& git -C $repoRoot status --porcelain) -join ';'
-                $pyDiffBody = (& git -C $repoRoot diff HEAD --) -join "`n"
-                $pyScopeRaw = "$pySource|$((@($existingChanged) | Sort-Object) -join ',')|$pyDiff|$pyDiffBody"
-                $pySha = [Security.Cryptography.SHA256]::Create()
-                try {
-                    $pyScopeSig = ([BitConverter]::ToString($pySha.ComputeHash([Text.UTF8Encoding]::new($false).GetBytes($pyScopeRaw)))).Replace('-', '').ToLowerInvariant()
-                } finally {
-                    $pySha.Dispose()
-                }
-                $pyCheckpoint = if ($Resume) { Get-VerificationCheckpoint -Name 'changed_python_checkpoint.json' } else { $null }
-                $pyCompleted = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                if ($pyCheckpoint -and $pyCheckpoint.Source -eq $pySource -and $pyCheckpoint.ScopeSignature -eq $pyScopeSig -and $pyCheckpoint.Completed) {
-                    foreach ($ck in $pyCheckpoint.Completed) { $null = $pyCompleted.Add([string]$ck) }
-                }
+                $pyTimeout = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 120 }
+                $pyIdle = if ($PSBoundParameters.ContainsKey('InactivityTimeoutSeconds')) { $InactivityTimeoutSeconds } else { 90 }
                 foreach ($pyTest in $pythonTestsToRun) {
-                    if ($Resume -and $pyCompleted.Contains($pyTest)) {
-                        $reusedTests.Add($pyTest)
-                        Write-Host " [RESUMED-SKIP] $pyTest" -ForegroundColor Cyan
-                        continue
-                    }
                     Write-Host "Running Python check: $pyTest" -ForegroundColor Cyan
                     $pyArgs = if ($pyTest -match 'check-docs\.py$') { @($pyTest) } else { @('-m', 'unittest', 'discover', '-s', (Split-Path -Parent $pyTest), '-p', (Split-Path -Leaf $pyTest)) }
-                    $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds 120 -InactivityTimeoutSeconds 90 -RepoRoot $repoRoot
+                    $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds $pyTimeout -InactivityTimeoutSeconds ([math]::Min($pyTimeout, $pyIdle)) -RepoRoot $repoRoot
                     $executedChecks.Add($pyTest)
                     if ($pyRes.ExitCode -ne 0) {
                         $failedChecks.Add($pyTest)
                         Write-Host $pyRes.Output -ForegroundColor Red
-                        if (Get-Command 'Save-FailureRecord' -ErrorAction SilentlyContinue) {
-                            $null = Save-FailureRecord -TestPath $pyTest -Command "python $pyTest" -RawLog $pyRes.Output -LogFile $pyRes.LogFile -Status $pyRes.Status -Diagnostics $pyRes.Diagnostics -ExitCode $pyRes.ExitCode
-                        }
-                        throw "Python verification $($pyRes.Status) for $pyTest (exit $($pyRes.ExitCode))."
+                        $recovery = Get-VerificationRecovery -Status $pyRes.Status -Output $pyRes.Output
+                        $null = Save-FailureRecord -TestPath $pyTest -Command "python $($pyArgs -join ' ')" -RawLog $pyRes.Output -LogFile $pyRes.LogFile -Status $pyRes.Status -Diagnostics $pyRes.Diagnostics -ExitCode $pyRes.ExitCode -VerificationRetry $changedRetry -Recovery $recovery
+                        throw "Python verification $($recovery.Kind) for $pyTest (exit $($pyRes.ExitCode)). Log: $($pyRes.LogFile). $($recovery.Action) Retry: $changedRetry"
                     }
-                    if ($Force -and $pyTest -notmatch 'check-docs\.py$') {
+                    if (($Force -or $FreshEvidence) -and $pyTest -notmatch 'check-docs\.py$') {
                         $ran = [regex]::Match($pyRes.Output, '(?m)^Ran (\d+) tests? in ')
                         $skipped = [regex]::Match($pyRes.Output, '(?m)^OK \(skipped=(\d+)\)')
                         if (-not $ran.Success -or [int]$ran.Groups[1].Value -le [int]$skipped.Groups[1].Value) {
                             throw "Fresh verification found no executed Python tests for $pyTest."
                         }
                     }
-                    $null = $pyCompleted.Add($pyTest)
-                    $null = Save-VerificationCheckpoint -Name 'changed_python_checkpoint.json' -Checkpoint ([pscustomobject]@{
-                        Timestamp = (Get-Date -Format 'o')
-                        Source = $pySource
-                        ScopeSignature = $pyScopeSig
-                        Completed = @($pyCompleted)
-                    })
                 }
-                Clear-VerificationCheckpoint -Name 'changed_python_checkpoint.json'
             }
 
             # Run Dart checks via bounded, checkpointed verify.ps1 and persist passing receipts
@@ -393,10 +398,10 @@ try {
                     ChangedPaths = $verifyChangedPaths
                     Tests = @($dartTestsToRun.ToArray())
                     Platform = $Platform
-                    TimeoutSeconds = 180
-                    InactivityTimeoutSeconds = 120
-                    MaxRetries = 1
                 }
+                foreach ($name in $verifyOptions.Keys) { $verifyArgs[$name] = $verifyOptions[$name] }
+                if ($Force) { $verifyArgs['FreshEvidence'] = $true }
+                $verifyArgs['OuterVerificationRetry'] = $changedRetry
                 if ($Force) { $verifyArgs['FreshEvidence'] = $true }
                 if ($Plan) { $verifyArgs['Plan'] = $true }
                 if ($Resume) { $verifyArgs['Resume'] = $true }
@@ -441,6 +446,7 @@ try {
             Tests = $Tests
             Platform = $Platform
         }
+        foreach ($name in $verifyOptions.Keys) { $verifyArgs[$name] = $verifyOptions[$name] }
         if ($Feature) { $verifyArgs['Feature'] = $Feature }
         if ($Plan) { $verifyArgs['Plan'] = $true }
         if ($Resume) { $verifyArgs['Resume'] = $true }
@@ -460,7 +466,9 @@ try {
             Write-Host "                 LAST FAILURE DIAGNOSTICS                       " -ForegroundColor Red
             Write-Host "=================================================================" -ForegroundColor Red
             Write-Host "Failure ID: $($lastFail.FailureId) (Recorded: $($lastFail.Timestamp))" -ForegroundColor White
-            Write-Host "Test Path: $($lastFail.TestPath)" -ForegroundColor Yellow
+            Write-Host "Status: $($lastFail.Status) | Check: $($lastFail.TestPath) | Log: $($lastFail.LogFile)" -ForegroundColor Yellow
+            if ($lastFail.Recovery) { Write-Host "  $($lastFail.Recovery.Kind): $($lastFail.Recovery.Action)" }
+            if ($lastFail.VerificationRetry) { Write-Host "  Verification retry: $($lastFail.VerificationRetry)" }
             Write-Host "Reproduction Command:" -ForegroundColor White
             Write-Host "  $($lastFail.ReproductionCommand)" -ForegroundColor Cyan
             Write-Host ""
@@ -493,6 +501,19 @@ try {
     }
     'context' {
         $mode = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { '' }
+        if ($mode -in @('search', 'capabilities')) {
+            $python = Resolve-TodorbitTool 'python'
+            $contextArgs = @((Join-Path $scriptDir 'repository_context.py'), '--root', $repoRoot)
+            if ($mode -eq 'search') {
+                if (-not $Target) { throw "Query required. Example: .\dev context search 'desktop responsive layout'" }
+                $contextArgs += @("--query=$Target", '--limit', "$Limit", '--max-chars', "$MaxChars")
+            }
+            if ($Json) { $contextArgs += '--json' }
+            $result = Invoke-BoundedProcess -FilePath $python -Arguments $contextArgs -WorkingDirectory $repoRoot -RepoRoot $repoRoot -TimeoutSeconds 30 -InactivityTimeoutSeconds 25
+            if ($result.ExitCode -ne 0) { throw "Repository context $($result.Status): $($result.Output)" }
+            $result.Output.TrimEnd()
+            break
+        }
         if ($mode -eq 'compact') {
             $targetFeature = if ($Target) { $Target } elseif ($Feature) { $Feature } else { 'tdat' }
             if (Get-Command 'Get-FeatureContextPack' -ErrorAction SilentlyContinue) {
