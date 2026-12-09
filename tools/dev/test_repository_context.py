@@ -4,8 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
-import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -25,21 +25,23 @@ LEGACY_CONTEXT_MODES = {'compact', 'changes', 'architecture', 'module'}
 LEGACY_VERIFY_MODES = {'feature', 'full', 'governance', 'release', 'platform'}
 
 
-def public_capability_routes(launcher):
-    """Read the literal dispatch cases used by the supported public CLI."""
-    dispatch = launcher.split('switch ($Command.ToLowerInvariant()) {', 1)[1]
-    cases = re.split(r"(?m)^    '([a-z-]+)'\s*\{", dispatch)
-    commands = dict(zip(cases[1::2], cases[2::2]))
-    context_tests = re.findall(r"\$mode\s+-(?:eq|in)\s+('[a-z-]+'|@\([^\r\n]+\))",
-                               commands['context'])
-    context_modes = set(re.findall(r"'([a-z-]+)'", ' '.join(context_tests)))
-    verify_switch = commands['verify'].split('switch ($sub) {', 1)[1].split('\n        }', 1)[0]
-    verify_modes = set(re.findall(r"(?m)^\s*'([a-z-]+)'\s*\{", verify_switch))
-    routes = {('dev', name) for name in commands.keys() - LEGACY_COMMANDS
+def launch_route_parser(*sources):
+    shell = shutil.which('pwsh') or shutil.which('powershell.exe')
+    if not shell:
+        raise AssertionError('PowerShell is required for TDAT capability governance')
+    return subprocess.run(
+        [shell, '-NoProfile', '-NonInteractive', '-File', str(ROOT / 'tools/dev/check-capability-routes.ps1')],
+        input=json.dumps(sources), capture_output=True, encoding='utf-8', timeout=30)
+
+
+def public_capability_routes(inventory):
+    routes = {('dev', name) for name in set(inventory['commands']) - LEGACY_COMMANDS
               - {'context', 'verify', 'diagnose'}}
-    routes.update(('dev', 'context', mode) for mode in context_modes - LEGACY_CONTEXT_MODES)
-    routes.update(('dev', 'verify', mode) for mode in verify_modes - LEGACY_VERIFY_MODES)
-    return routes | {('dev', 'context', '<feature>'), ('dev', 'diagnose', 'last')}
+    routes.update(('dev', 'context', mode) for mode in set(inventory['context']) - LEGACY_CONTEXT_MODES)
+    routes.update(('dev', 'verify', mode) for mode in set(inventory['verify']) - LEGACY_VERIFY_MODES)
+    if 'diagnose' in inventory['commands']:
+        routes.add(('dev', 'diagnose', 'last'))
+    return routes | {('dev', 'context', '<feature>')}
 
 
 class RepositoryContextTests(unittest.TestCase):
@@ -198,7 +200,14 @@ class RepositoryContextTests(unittest.TestCase):
 
 
 class CapabilityTests(unittest.TestCase):
-    def assert_capability_documentation(self, capabilities, launcher, docs):
+    def read_routes(self, *sources):
+        result = launch_route_parser(*sources)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        inventory = json.loads(result.stdout)
+        self.assertEqual(len(inventory), len(sources))
+        return [public_capability_routes(item) for item in inventory]
+
+    def assert_capability_documentation(self, capabilities, routes, docs):
         self.assertTrue(capabilities, 'The capability registry must contain entries')
         commands = set()
         for capability in capabilities:
@@ -210,16 +219,19 @@ class CapabilityTests(unittest.TestCase):
             self.assertIn(capability['example'], docs)
             commands.add(tuple(capability['command'].split()))
         self.assertEqual(len(commands), len(capabilities))
-        missing = [route for route in sorted(public_capability_routes(launcher))
-                   if not any(command[:len(route)] == route for command in commands)]
+        missing = [route for route in sorted(routes) if not any(
+            command[:len(route)] == route for command in commands)]
         self.assertEqual(missing, [], 'Public CLI routes missing capability metadata')
+        stale = [command for command in sorted(commands) if not any(
+            command[:len(route)] == route for route in routes)]
+        self.assertEqual(stale, [], 'Capability metadata has no matching public route')
 
     def test_capability_documentation_consistency(self):
         capabilities = json.loads((ROOT / context.CAPABILITIES).read_text(encoding='utf-8'))
         launcher = (ROOT / 'tools/dev/dev.ps1').read_text(encoding='utf-8-sig')
         docs = (ROOT / 'docs/DEVELOPER_AUTOMATION_TOOLKIT.md').read_text(encoding='utf-8')
         policy = (ROOT / 'docs/TODORBIT_ENGINEERING_PROTOCOL.md').read_text(encoding='utf-8')
-        self.assert_capability_documentation(capabilities, launcher, docs)
+        self.assert_capability_documentation(capabilities, self.read_routes(launcher)[0], docs)
         self.assertIn(context.CAPABILITIES, policy)
         copilot = (ROOT / '.github/copilot-instructions.md').read_text(encoding='utf-8')
         self.assertIn('../AGENTS.md', copilot)
@@ -228,21 +240,53 @@ class CapabilityTests(unittest.TestCase):
         capabilities = json.loads((ROOT / context.CAPABILITIES).read_text(encoding='utf-8'))
         launcher = (ROOT / 'tools/dev/dev.ps1').read_text(encoding='utf-8-sig')
         docs = (ROOT / 'docs/DEVELOPER_AUTOMATION_TOOLKIT.md').read_text(encoding='utf-8')
-        with self.assertRaisesRegex(AssertionError, 'registry must contain entries'):
-            self.assert_capability_documentation([], launcher, '')
-        with self.assertRaisesRegex(AssertionError, 'missing capability metadata'):
-            self.assert_capability_documentation(capabilities[1:], launcher, docs)
         variants = (
-            launcher.replace("    'context' {", "    'new-command' {}\n    'context' {"),
-            launcher.replace("@('search', 'capabilities')", "@('search', 'capabilities', 'new-mode')"),
+            launcher.replace("    'context' {", "  'probe2' {}\n    'context' {"),
+            launcher.replace("    'context' {", '    "synthetic-probe" {}\n    \'context\' {'),
+            launcher.replace("@('search', 'capabilities')",
+                             '@(\n "search"\n \'capabilities\'\n "probe2"\n)'),
             launcher.replace("            'quick' { 'Quick' }",
-                             "            'new-mode' { 'Quick' }\n            'quick' { 'Quick' }"),
+                             "            'probe2' { 'Quick' }\n            'quick' { 'Quick' }"),
+            launcher.replace("        if ($mode -eq 'compact') {",
+                             '        if (("probe3", "probe4") -contains ($mode)) {}\n'
+                             "        if ('compact' -eq ($mode)) {"),
+            launcher.replace("        if ($mode -eq 'compact') {",
+                             '        switch (($mode)) { probe5 {} }\n'
+                             "        if ($mode -eq 'compact') {"),
         )
-        for modified in variants:
-            with self.subTest():
-                self.assertNotEqual(modified, launcher)
+        expected = ({('dev', 'probe2')}, {('dev', 'synthetic-probe')},
+                    {('dev', 'context', 'probe2')}, {('dev', 'verify', 'probe2')},
+                    {('dev', 'context', 'probe3'), ('dev', 'context', 'probe4')},
+                    {('dev', 'context', 'probe5')})
+        base, *modified_routes = self.read_routes(launcher, *variants)
+        with self.assertRaisesRegex(AssertionError, 'registry must contain entries'):
+            self.assert_capability_documentation([], base, '')
+        with self.assertRaisesRegex(AssertionError, 'missing capability metadata'):
+            self.assert_capability_documentation(capabilities[1:], base, docs)
+        with self.assertRaisesRegex(AssertionError, 'no matching public route'):
+            self.assert_capability_documentation(capabilities, base - {('dev', 'context', 'search')}, docs)
+        with self.assertRaises(AssertionError):
+            self.assert_capability_documentation(capabilities, base, docs.replace(capabilities[0]['example'], ''))
+        for routes, added in zip(modified_routes, expected):
+            with self.subTest(added=added):
+                self.assertEqual(routes - base, added)
                 with self.assertRaisesRegex(AssertionError, 'missing capability metadata'):
-                    self.assert_capability_documentation(capabilities, modified, docs)
+                    self.assert_capability_documentation(capabilities, routes, docs)
+
+    def test_capability_governance_rejects_dynamic_dispatch_labels(self):
+        launcher = (ROOT / 'tools/dev/dev.ps1').read_text(encoding='utf-8-sig')
+        for modified, expected in (
+            (launcher.replace("    'context' {", "    { $true } {}\n    'context' {"),
+             'Use a literal switch label'),
+            (launcher.replace("@('search', 'capabilities')", "$futureModes"),
+             'Use literal mode names'),
+            (launcher.replace("$mode -eq 'compact'", "$mode.Equals('compact')"),
+             'Unsupported route selector method'),
+        ):
+            with self.subTest(expected=expected):
+                result = launch_route_parser(modified)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected, result.stderr)
 
 
 if __name__ == '__main__':

@@ -150,11 +150,20 @@ Codex loads the root instructions, Copilot follows its
 import the root instructions, and OpenCode loads the engineering protocol.
 Maintain the [context capability registry](../tools/dev/context_capabilities.json),
 this guide and the relevant tests together.
-Governance checks literal top-level launcher routes and literal `context` and
-`verify` modes against the registry, with explicit exceptions for legacy
-routes. It requires documentation and examples for each registry entry.
-Changes within legacy command handlers still require review for compliance
-with the capability documentation rule.
+Governance parses the PowerShell launcher without executing it. It checks
+literal labels in the public command switch and literal `context` and
+`verify` modes declared with switch labels or equality and membership
+comparisons. Use the launcher's command and mode selectors for these routes.
+Computed labels and mode lists, pattern switches, and method-based comparisons
+on mode selectors are unsupported. Governance rejects them when encountered
+in the checked dispatch. Keep computed dispatch outside this contract subject
+to explicit review.
+
+The check rejects empty registries, missing or stale route metadata, and entries
+without corresponding command and example text in this guide. The documented
+feature fallback and `diagnose last` also require metadata. Existing legacy
+routes have explicit exceptions. Changes within other legacy command handlers
+still require review for compliance with the capability documentation rule.
 
 ### Verification syntax and recovery
 

@@ -1,5 +1,21 @@
 # Persistent test run ledger
 
+## TDAT literal capability governance correction (2026-12-09)
+
+The scanner at `e0d82cbf57adc2b1982acb73d127c986d0bb75f8` accepted all four
+independent probes without metadata. The PowerShell AST check rejects them,
+including digit-bearing routes and double-quoted labels, without evaluating
+the launcher. All three capability tests passed with both PowerShell editions.
+
+- **PASS** mandatory governance, including 34 governance tests, three
+  capability checks, documentation routes and diff verification.
+  `.buildlog/verify/20261209-142434-0739/result.json`.
+- **PASS** registry validation of 259 entries and all five registry sync tests.
+  `.buildlog/verify/20261209-142455-5194/result.json`.
+
+Independent acceptance remains pending. Verification covered the affected
+governance and registry checks.
+
 ## TDAT targeted review corrections (2026-12-09)
 
 | Check | Result and receipt |
