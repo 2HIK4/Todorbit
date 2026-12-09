@@ -9,6 +9,79 @@ Keep this file as the open checklist. Report each ID with the exact build or APK
 | SI-03 | P1 Stable gate | Physical ARM64 Android, Smart Import enabled Profile build of the Beta 32 application source | Yes, as an isolated Profile build with the same source and limits | Performance evidence only | No |
 | SI-04 | P1 Stable gate | Isolated Windows and physical Android clients with verified Beta 32 production configuration | No | Yes, for the exercised Sync mode and exact binaries | Yes |
 
+## Desktop task-list responsive layout
+
+Status: **OWNER ACCEPTANCE REPORTED PASS** on `fix/desktop-responsive-layout`
+at Experimental baseline `b05f35d049bd6148dfdfedfb17026e191ec5c10f`.
+Automated geometry checks cover 800 × 600, 1440 × 900, 1920 × 1080 and
+3440 × 1440 logical pixels. The isolated Dev app was built and launched; the
+owner confirmed visual acceptance on 2026-12-09. No screenshots were attached.
+
+Dev Debug build completed on 2026-12-09. Executable:
+`build\windows\x64\runner\Debug\TodorbitDev.exe`
+(SHA-256 `6CA5D52DFE02FC3BE9F284139130C1399B19889F7EAA0B5B0B22ECB62EED27BE`).
+Built from the responsive workspace source (SHA-256
+`D6538A5068C2020F535C1A213EB03B1007C8A373B1520564CA4EE59FEDC194F0`) and
+launched as PID 28516. Disposable profile root:
+`.buildlog\responsive-layout-acceptance\profile-20261209-133110\`.
+
+Build a Dev Debug binary without changing the source application version:
+
+```powershell
+$previousDevBuild = $env:TODORBIT_DEV_BUILD
+$env:TODORBIT_DEV_BUILD = '1'
+flutter.bat build windows --debug --dart-define=TODORBIT_DEV_BUILD=true
+$buildExitCode = $LASTEXITCODE
+$env:TODORBIT_DEV_BUILD = $previousDevBuild
+if ($buildExitCode -ne 0) { throw 'Todorbit Dev Debug build failed.' }
+```
+
+Launch `build\windows\x64\runner\Debug\TodorbitDev.exe` with fresh
+`APPDATA` and `LOCALAPPDATA` directories beneath
+`.buildlog\responsive-layout-acceptance\profile\`. Set both values explicitly
+on `ProcessStartInfo` before starting the executable. Verify the child
+environment and the resolved profile
+`APPDATA\TodorbitDev\TodoPilot` are inside that disposable root.
+
+```powershell
+$profileRoot = Join-Path (Get-Location) '.buildlog\responsive-layout-acceptance\profile'
+$roaming = Join-Path $profileRoot 'Roaming'
+$local = Join-Path $profileRoot 'Local'
+New-Item -ItemType Directory -Force -Path $roaming, $local | Out-Null
+$exe = (Resolve-Path 'build\windows\x64\runner\Debug\TodorbitDev.exe').Path
+$startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+$startInfo.FileName = $exe
+$startInfo.WorkingDirectory = Split-Path -Parent $exe
+$startInfo.UseShellExecute = $false
+$startInfo.EnvironmentVariables['APPDATA'] = $roaming
+$startInfo.EnvironmentVariables['LOCALAPPDATA'] = $local
+if ($startInfo.EnvironmentVariables['APPDATA'] -ne $roaming -or
+    $startInfo.EnvironmentVariables['LOCALAPPDATA'] -ne $local) {
+  throw 'Dev profile environment was not isolated.'
+}
+$resolvedProfile = [IO.Path]::GetFullPath(
+  (Join-Path $roaming 'TodorbitDev\TodoPilot')
+)
+$profilePrefix = [IO.Path]::GetFullPath($profileRoot).TrimEnd('\') + '\'
+if (-not $resolvedProfile.StartsWith(
+  $profilePrefix,
+  [StringComparison]::OrdinalIgnoreCase
+)) {
+  throw 'Resolved Dev profile is outside the disposable root.'
+}
+$devProcess = [System.Diagnostics.Process]::Start($startInfo)
+Write-Host "Todorbit Dev PID: $($devProcess.Id)"
+Write-Host "Isolated profile: $resolvedProfile"
+```
+
+Inspect Today, All Tasks, Anytime, Category, Project, saved view, and Calendar
+at a small window size, normal size, maximized size, and ultrawide size. Check
+that task rows and current/Past Events sections grow with the workspace, New
+Task stays inside the page's trailing inset, Calendar controls remain aligned,
+and resizing back down preserves the existing compact layout. Record the
+actual Dev binary identity, profile path, screenshots and owner result here.
+Do not use the installed Stable/Experimental profile.
+
 ## Owner acceptance report (2026-12-05)
 
 The owner reported successful results for all four Stable promotion checks.

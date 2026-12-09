@@ -1,5 +1,26 @@
 # Progress
 
+## Desktop responsive task-list width (2026-12-09)
+
+On `fix/desktop-responsive-layout`, based on Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`, removed the shared 1120 dp
+maximum-width wrapper from Windows task-list views. Today, All Tasks, Anytime,
+Categories, Projects and saved views now use the available workspace width;
+Calendar already expands independently. Kept bounded forms and the Android
+mobile shell unchanged. Updated the design-system guidance and added geometry
+coverage for 800, 1440, 1920 and 3440 logical-pixel widths.
+
+Verification: the responsive workspace widget file passed (3 tests); the
+mobile workspace file passed (27 tests); TDAT governance passed (34 tests);
+test registry validation passed (258 entries); Dart LSP reported no errors.
+The initial TDAT analyzer stalled after 120 seconds; the retry with a 300-second
+inactivity timeout passed analysis, formatting and the responsive widget tests.
+The Windows Dev Debug build then succeeded and launched as PID 28516 with a
+fresh isolated profile. Its executable and source hashes, profile path, and
+owner checklist are in [Manual acceptance](MANUAL_ACCEPTANCE.md#desktop-task-list-responsive-layout).
+The owner reported visual acceptance passed on 2026-12-09; no screenshots were
+attached. No unrelated process was stopped.
+
 ## TDAT trust correction checkpoint (2026-12-09)
 
 The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.

@@ -2703,13 +2703,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         ],
       ),
     );
-    return Align(
-      alignment: AlignmentDirectional.topStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppLayout.taskListMaxWidth),
-        child: content,
-      ),
-    );
+    return content;
   }
 
   Widget _taskRow(
