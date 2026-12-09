@@ -152,7 +152,7 @@ function Show-Help {
     Write-Host "  dev verify governance                         Check engineering governance and record a receipt." -ForegroundColor Gray
     Write-Host "  dev verify full                               Run full repository verification suite." -ForegroundColor Gray
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
-    Write-Host "  -Plan previews verification; -Resume reuses eligible checkpoints outside governance."
+    Write-Host "  -Plan previews verification; -Resume reuses matching eligible Dart evidence outside governance."
     Write-Host "  -TimeoutSeconds 180 -InactivityTimeoutSeconds 120 -MaxRetries 1 (defaults; see guide for step-specific limits)."
     Write-Host "  Example: dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan"
     Write-Host "  See dev diagnose last and dev context capabilities -Json for recovery and syntax."
@@ -339,7 +339,9 @@ try {
                     continue
                 }
                 $fp = Get-TestCompositeFingerprint -TestPath $t -SourcePaths $nonDocChanged -Arguments $execArgsString
-                $cached = Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:($Force -or $FreshEvidence)
+                $cached = if (-not $fp.DependenciesTruncated) {
+                    Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:($Force -or $FreshEvidence)
+                }
                 if ($cached -and -not ($Force -or $FreshEvidence)) {
                     $reusedTests.Add($t)
                     Write-Host " [REUSED] $t (Saved $([math]::Round($cached.DurationSeconds, 1))s from cached evidence: $($fp.CompositeFingerprint.Substring(0,8)))" -ForegroundColor Cyan
@@ -360,32 +362,12 @@ try {
                 Write-Host "Impact analysis: $($reusedTests.Count) reused, $($dartTestsToRun.Count) Dart suite(s) + $($pythonTestsToRun.Count) Python check(s) to execute." -ForegroundColor White
             }
 
-            # Run Python checks first (bounded static/tooling gates)
+            # Python dependencies are not fingerprinted. Run these gates again on resume.
             if ($pythonTestsToRun.Count -gt 0 -and -not $Plan) {
                 $pyExe = Resolve-TodorbitTool 'python'
                 $pyTimeout = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 120 }
                 $pyIdle = if ($PSBoundParameters.ContainsKey('InactivityTimeoutSeconds')) { $InactivityTimeoutSeconds } else { 90 }
-                $pySource = (& git -C $repoRoot rev-parse HEAD).Trim()
-                $pyDiff = (& git -C $repoRoot status --porcelain) -join ';'
-                $pyDiffBody = (& git -C $repoRoot diff HEAD --) -join "`n"
-                $pyScopeRaw = "$pySource|$((@($existingChanged) | Sort-Object) -join ',')|$pyDiff|$pyDiffBody"
-                $pySha = [Security.Cryptography.SHA256]::Create()
-                try {
-                    $pyScopeSig = ([BitConverter]::ToString($pySha.ComputeHash([Text.UTF8Encoding]::new($false).GetBytes($pyScopeRaw)))).Replace('-', '').ToLowerInvariant()
-                } finally {
-                    $pySha.Dispose()
-                }
-                $pyCheckpoint = if ($Resume -and -not ($Force -or $FreshEvidence)) { Get-VerificationCheckpoint -Name 'changed_python_checkpoint.json' } else { $null }
-                $pyCompleted = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                if ($pyCheckpoint -and $pyCheckpoint.Source -eq $pySource -and $pyCheckpoint.ScopeSignature -eq $pyScopeSig -and $pyCheckpoint.Completed) {
-                    foreach ($ck in $pyCheckpoint.Completed) { $null = $pyCompleted.Add([string]$ck) }
-                }
                 foreach ($pyTest in $pythonTestsToRun) {
-                    if ($Resume -and $pyCompleted.Contains($pyTest)) {
-                        $reusedTests.Add($pyTest)
-                        Write-Host " [RESUMED-SKIP] $pyTest" -ForegroundColor Cyan
-                        continue
-                    }
                     Write-Host "Running Python check: $pyTest" -ForegroundColor Cyan
                     $pyArgs = if ($pyTest -match 'check-docs\.py$') { @($pyTest) } else { @('-m', 'unittest', 'discover', '-s', (Split-Path -Parent $pyTest), '-p', (Split-Path -Leaf $pyTest)) }
                     $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds $pyTimeout -InactivityTimeoutSeconds ([math]::Min($pyTimeout, $pyIdle)) -RepoRoot $repoRoot
@@ -404,15 +386,7 @@ try {
                             throw "Fresh verification found no executed Python tests for $pyTest."
                         }
                     }
-                    $null = $pyCompleted.Add($pyTest)
-                    $null = Save-VerificationCheckpoint -Name 'changed_python_checkpoint.json' -Checkpoint ([pscustomobject]@{
-                        Timestamp = (Get-Date -Format 'o')
-                        Source = $pySource
-                        ScopeSignature = $pyScopeSig
-                        Completed = @($pyCompleted)
-                    })
                 }
-                Clear-VerificationCheckpoint -Name 'changed_python_checkpoint.json'
             }
 
             # Run Dart checks via bounded, checkpointed verify.ps1 and persist passing receipts

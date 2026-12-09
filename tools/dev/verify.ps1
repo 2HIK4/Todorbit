@@ -135,23 +135,6 @@ try {
   $source = (& git rev-parse HEAD).Trim()
   $porcelain = @(& git status --porcelain --untracked-files=normal)
   $dirty = [bool]$porcelain
-  $diffText = (& git diff HEAD --) -join "`n"
-  $stepScope = ConvertTo-Json -InputObject @($steps.ToArray()) -Depth 5 -Compress
-  $rawScope = "$source|$Mode|$Feature|$Platform|$(@($ChangedPaths) -join ',')|$(@($Tests) -join ',')|$stepScope|$($porcelain -join ';')|$diffText"
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try {
-    $scopeBytes = [Text.UTF8Encoding]::new($false).GetBytes($rawScope)
-    $scopeSignature = ([BitConverter]::ToString($sha.ComputeHash($scopeBytes))).Replace('-', '').ToLowerInvariant()
-  } finally {
-    $sha.Dispose()
-  }
-  $checkpointName = "checkpoint_$($Mode.ToLowerInvariant())$(if ($Feature) { "_$Feature" })_$($Platform.ToLowerInvariant()).json"
-  $priorCheckpoint = if ($Resume -and -not $FreshEvidence) { Get-VerificationCheckpoint -Name $checkpointName } else { $null }
-  $completedKeys = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-  if ($priorCheckpoint -and $priorCheckpoint.Source -eq $source -and $priorCheckpoint.ScopeSignature -eq $scopeSignature -and $priorCheckpoint.Completed) {
-    foreach ($ck in $priorCheckpoint.Completed) { $null = $completedKeys.Add([string]$ck) }
-  }
-  $executedSuites = [Collections.Generic.List[string]]::new()
   $reusedSuites = [Collections.Generic.List[string]]::new()
   $failed = $false
 
@@ -174,7 +157,6 @@ try {
             tool = $step.tool
             arguments = @($flags.ToArray()) + @($singleTarget)
             suiteTarget = $singleTarget
-            stepKey = "flutter-test::$singleTarget"
           })
         }
         continue
@@ -183,14 +165,12 @@ try {
         tool = $step.tool
         arguments = $step.arguments
         suiteTarget = ($targets -join ' ')
-        stepKey = "flutter-test::$($targets -join ',')"
       })
     } else {
       $execUnits.Add([pscustomobject]@{
         tool = $step.tool
         arguments = $step.arguments
         suiteTarget = ''
-        stepKey = "$($step.tool)::$($step.arguments -join ' ')"
       })
     }
   }
@@ -245,22 +225,21 @@ try {
   }
 
   foreach ($unit in $execUnits) {
-    # 1. Resume checkpoint & evidence check for single Dart suites
+    # Reuse only suites with a verified content/dependency/argument/environment receipt.
+    # Other steps run again even with -Resume because their inputs cannot be fingerprinted reliably.
     $unitFp = $null
     if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$') {
       $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
-      $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments '--no-pub --concurrency=1 --reporter=expanded'
-      $cached = if (-not $FreshEvidence -and (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget)) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
+      # The test path is fingerprinted separately. Keep the actual test options in order.
+      $testOptions = $unit.arguments[1..($unit.arguments.Count - 2)] -join ' '
+      $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments $testOptions
+      $cached = if (-not $FreshEvidence -and -not $unitFp.DependenciesTruncated -and (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget)) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
         $receipt.skipped++
         Write-Output "[REUSED] $($unit.suiteTarget) ($($unitFp.CompositeFingerprint.Substring(0,8)))"
         continue
       }
-    } elseif ($Resume -and $completedKeys.Contains($unit.stepKey)) {
-      $receipt.skipped++
-      Write-Output "[RESUMED-SKIP] $($unit.stepKey)"
-      continue
     }
 
     $safeSuffix = [IO.Path]::GetFileNameWithoutExtension($unit.tool)
@@ -317,22 +296,8 @@ try {
     })
 
     if ($code -eq 0) {
-      $null = $completedKeys.Add($unit.stepKey)
       if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$' -and $unitFp) {
-        $executedSuites.Add($unit.suiteTarget)
-        $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
-        $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments '--no-pub --concurrency=1 --reporter=expanded' -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
-      }
-      if ($Mode -ne 'Governance') {
-        $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
-          Timestamp = (Get-Date -Format 'o')
-          Source = $source
-          ScopeSignature = $scopeSignature
-          Mode = $Mode
-          Feature = $Feature
-          Platform = $Platform
-          Completed = @($completedKeys)
-        })
+        $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments $testOptions -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
       }
     } else {
       $receipt.recovery = Get-VerificationRecovery -Status $runRes.Status -Output $runRes.Output
@@ -348,7 +313,6 @@ try {
   $receipt.status = if ($failed) { 'failed' } else { 'passed' }
   $receipt.finishedAt = [DateTimeOffset]::UtcNow.ToString('o')
   Write-Receipt
-  if (-not $failed -and $Mode -ne 'Governance') { Clear-VerificationCheckpoint -Name $checkpointName }
   if ($failed) {
     throw "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
   }

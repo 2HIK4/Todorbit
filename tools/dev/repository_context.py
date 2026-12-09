@@ -192,6 +192,8 @@ def associations(root):
     features, contexts = (json.loads(data) for data in raw)
     result = {}
     for feature in sorted(features.keys() | contexts.keys()):
+        if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', feature):
+            continue
         context = contexts.get(feature, {})
         paths = set(features.get(feature, {}).get('paths', []))
         paths.update(path for group in context.get('entryPoints', {}).values() for path in group)
@@ -357,6 +359,10 @@ def rank(entries, relations, query):
     return candidates
 
 
+def display_text(value):
+    return json.dumps(value, ensure_ascii=True)[1:-1]
+
+
 def render(response, json_output):
     if json_output:
         return encoded(response).decode('ascii')
@@ -365,9 +371,10 @@ def render(response, json_output):
                             ('indexed', 'reused', 'cache', 'omitted')))
     for item in response['results']:
         location = ':' + '-'.join(map(str, item['lines'])) if 'lines' in item else ''
-        details = ' '.join(item[key] for key in ('name', 'extraction', 'context') if key in item)
-        lines.append(f"- [{item['kind']}] {item['path']}{location} {details} ({item['reason']})")
-    return '\n'.join(lines).encode('ascii', errors='backslashreplace').decode('ascii')
+        details = ' '.join(display_text(item[key]) for key in ('name', 'extraction', 'context') if key in item)
+        lines.append(f"- [{item['kind']}] {display_text(item['path'])}{location} "
+                     f"{details} ({display_text(item['reason'])})")
+    return '\n'.join(lines)
 
 
 def search(root, query, limit, max_chars, json_output):
@@ -430,8 +437,9 @@ def main():
                 print(encoded(registry).decode('ascii'))
             else:
                 for capability in registry:
-                    print(f"{capability['command']}\n  {capability['purpose']} "
-                          f"{capability['when']}\n  Example: {capability['example']}")
+                    command, purpose, when, example = map(
+                        display_text, (capability[key] for key in ('command', 'purpose', 'when', 'example')))
+                    print(f"{command}\n  {purpose} {when}\n  Example: {example}")
                 print('See docs/DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context.')
         else:
             if not 1 <= args.limit <= 20 or not 512 <= args.max_chars <= 20000:

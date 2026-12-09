@@ -1,11 +1,58 @@
 """Public launcher JSON and argument contracts."""
 import json
+import os
 import subprocess
 
-from tools.dev.test_task_orchestration import TdatFixture
+from tools.dev.test_task_orchestration import PS, TdatFixture
 
 
 class TestPublicLauncherContracts(TdatFixture):
+    def test_verify_resume_reruns_edited_untracked_suite(self):
+        first = self.repo / 'tools/test_first.py'
+        first.write_text('import unittest\nclass T(unittest.TestCase):\n'
+                         ' def test_first(self): self.assertTrue(True)\n')
+        (self.repo / 'tools/test_second.py').write_text(
+            'import os, unittest\nclass T(unittest.TestCase):\n'
+            ' def test_second(self): self.assertEqual(os.getenv("TDAT_RESUME_FIXTURE"), "pass")\n')
+        scope = ("& ./tools/dev/dev.ps1 verify quick -ChangedPaths 'tools/test_first.py' "
+                 "-Tests @('tools/test_first.py', 'tools/test_second.py')")
+
+        def verify(state, options=''):
+            return subprocess.run([*PS, '-Command', f'{scope} {options}; exit $LASTEXITCODE'],
+                                  cwd=self.repo, capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, TDAT_RESUME_FIXTURE=state))
+
+        initial = verify('fail')
+        self.assertNotEqual(initial.returncode, 0, initial.stdout)
+        self.assertIn('status=PASS', initial.stdout)
+        self.assertIn('test_second.py', initial.stdout)
+        status = self.git('status', '--porcelain')
+        first.write_text(first.read_text().replace('True)', 'False)'))
+        self.assertEqual(self.git('status', '--porcelain'), status)
+        resumed = verify('pass', '-Resume')
+        self.assertNotEqual(resumed.returncode, 0, resumed.stdout)
+        self.assertIn('test_first.py', resumed.stdout)
+        self.assertIn('FAILED', resumed.stdout)
+
+    def test_retry_arguments_round_trip_through_windows_powershell(self):
+        self.run_ps(r"""
+Import-Module ./tools/dev/modules/Diagnostics.psm1 -DisableNameChecking
+$paths = @("tools/team's suite.py", ('tools/team' + [char]0x2019 + 's suite.py'),
+           ('tools/team' + [char]0x2018 + 's suite.py'),
+           'tools/[suite] & ; $(marker) # ` % !.py')
+$retry = Format-VerificationRetry quick ([ordered]@{ ChangedPaths=$paths; Tests=$paths[1] })
+$tokens = $null
+$errors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseInput($retry, [ref]$tokens, [ref]$errors)
+if ($errors.Count -or $ast.EndBlock.Statements.Count -ne 1) { throw "Invalid retry: $retry" }
+$parts = @($ast.FindAll({param($node) $node -is [System.Management.Automation.Language.CommandAst]}, $true))
+if ($parts.Count -ne 1) { throw 'Unexpected additional command' }
+$literals = @($ast.FindAll({param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst]}, $true))
+$expected = @('.\tools\dev\dev.ps1', 'verify', 'quick') + $paths + $paths[1]
+$actual = @($literals | ForEach-Object Value)
+if (Compare-Object $expected $actual -SyncWindow 0 -CaseSensitive) { throw 'Retry changed argument values' }
+""")
+
     def test_context_uses_public_launcher_syntax(self):
         capabilities = self.dev("context", "capabilities")
         self.assertTrue(any(item["command"].startswith("dev verify quick ") for item in capabilities))

@@ -88,7 +88,10 @@ function Format-VerificationRetry([string]$Mode, [System.Collections.IDictionary
         if ($value -is [bool] -or $value -is [System.Management.Automation.SwitchParameter]) {
             if ($value) { $parts += "-$name" }
         } elseif ($null -ne $value -and @($value).Count -gt 0 -and "$value" -ne '') {
-            $values = @($value | ForEach-Object { "'" + ([string]$_).Replace("'", "''") + "'" })
+            # The PowerShell lexer recognizes typographic single quotes as delimiters too.
+            $values = @($value | ForEach-Object {
+                "'" + ([string]$_ -creplace "(['\u2018-\u201b])", '$1$1') + "'"
+            })
             $parts += "-$name"
             if ($values.Count -gt 1) { $parts += ('@(' + ($values -join ', ') + ')') }
             else { $parts += $values[0] }

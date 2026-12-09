@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
@@ -13,6 +14,32 @@ import repository_context as context
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# Existing commands outside this catalogue predate the discovery contract.
+LEGACY_COMMANDS = set("""
+help -help --help doctor status registry cleanup reproduce repomap impact fixture
+benchmark screenshot app runtime update package handoff task memory evidence
+worktree release self-test
+""".split())
+LEGACY_CONTEXT_MODES = {'compact', 'changes', 'architecture', 'module'}
+LEGACY_VERIFY_MODES = {'feature', 'full', 'governance', 'release', 'platform'}
+
+
+def public_capability_routes(launcher):
+    """Read the literal dispatch cases used by the supported public CLI."""
+    dispatch = launcher.split('switch ($Command.ToLowerInvariant()) {', 1)[1]
+    cases = re.split(r"(?m)^    '([a-z-]+)'\s*\{", dispatch)
+    commands = dict(zip(cases[1::2], cases[2::2]))
+    context_tests = re.findall(r"\$mode\s+-(?:eq|in)\s+('[a-z-]+'|@\([^\r\n]+\))",
+                               commands['context'])
+    context_modes = set(re.findall(r"'([a-z-]+)'", ' '.join(context_tests)))
+    verify_switch = commands['verify'].split('switch ($sub) {', 1)[1].split('\n        }', 1)[0]
+    verify_modes = set(re.findall(r"(?m)^\s*'([a-z-]+)'\s*\{", verify_switch))
+    routes = {('dev', name) for name in commands.keys() - LEGACY_COMMANDS
+              - {'context', 'verify', 'diagnose'}}
+    routes.update(('dev', 'context', mode) for mode in context_modes - LEGACY_CONTEXT_MODES)
+    routes.update(('dev', 'verify', mode) for mode in verify_modes - LEGACY_VERIFY_MODES)
+    return routes | {('dev', 'context', '<feature>'), ('dev', 'diagnose', 'last')}
 
 
 class RepositoryContextTests(unittest.TestCase):
@@ -108,6 +135,24 @@ class RepositoryContextTests(unittest.TestCase):
         kinds = [item['kind'] for item in bounded['results']]
         self.assertEqual(len(kinds), len(set(kinds)))
 
+    def test_untrusted_metadata_cannot_add_text_lines_or_command_syntax(self):
+        key = 'workspace\nSYNTHETIC_INSTRUCTION\r\x1b'
+        self.write(context.CATALOGS[1], json.dumps({key: {
+            'summary': 'workspace\nSYNTHETIC_INSTRUCTION\x1b'}}))
+        rendered = context.search(self.root, 'workspace', 3, 4000, False)
+        self.assertNotIn('\nSYNTHETIC_INSTRUCTION', rendered)
+        self.assertNotIn('\x1b', rendered)
+        result = self.query('workspace')
+        self.assertIn('untrusted repository data', result['governance'])
+        self.assertFalse(any(item.get('name') == key for item in result['results']))
+        visible = dict(result, results=[dict(kind='symbol', path='lib/a\rb.dart',
+                                             name='Fake\nSYNTHETIC_INSTRUCTION',
+                                             reason='test\x1b\u2028')])
+        display = context.render(visible, False)
+        self.assertEqual(len(display.splitlines()), 3)
+        self.assertNotIn('\x1b', display)
+        self.assertEqual(json.loads(context.render(visible, True)), visible)
+
     def test_corrupt_and_stale_index_recovery(self):
         self.query()
         self.index.write_bytes(b'partially written')
@@ -153,10 +198,9 @@ class RepositoryContextTests(unittest.TestCase):
 
 
 class CapabilityTests(unittest.TestCase):
-    def test_capability_documentation_consistency(self):
-        capabilities = json.loads((ROOT / context.CAPABILITIES).read_text(encoding='utf-8'))
-        docs = (ROOT / 'docs/DEVELOPER_AUTOMATION_TOOLKIT.md').read_text(encoding='utf-8')
-        policy = (ROOT / 'docs/TODORBIT_ENGINEERING_PROTOCOL.md').read_text(encoding='utf-8')
+    def assert_capability_documentation(self, capabilities, launcher, docs):
+        self.assertTrue(capabilities, 'The capability registry must contain entries')
+        commands = set()
         for capability in capabilities:
             self.assertEqual(set(capability), {
                 'command', 'purpose', 'when', 'output', 'limitations', 'safety', 'example'})
@@ -164,10 +208,41 @@ class CapabilityTests(unittest.TestCase):
                                 for value in capability.values()))
             self.assertIn(capability['command'], docs)
             self.assertIn(capability['example'], docs)
-        self.assertEqual(len({item['command'] for item in capabilities}), len(capabilities))
+            commands.add(tuple(capability['command'].split()))
+        self.assertEqual(len(commands), len(capabilities))
+        missing = [route for route in sorted(public_capability_routes(launcher))
+                   if not any(command[:len(route)] == route for command in commands)]
+        self.assertEqual(missing, [], 'Public CLI routes missing capability metadata')
+
+    def test_capability_documentation_consistency(self):
+        capabilities = json.loads((ROOT / context.CAPABILITIES).read_text(encoding='utf-8'))
+        launcher = (ROOT / 'tools/dev/dev.ps1').read_text(encoding='utf-8-sig')
+        docs = (ROOT / 'docs/DEVELOPER_AUTOMATION_TOOLKIT.md').read_text(encoding='utf-8')
+        policy = (ROOT / 'docs/TODORBIT_ENGINEERING_PROTOCOL.md').read_text(encoding='utf-8')
+        self.assert_capability_documentation(capabilities, launcher, docs)
         self.assertIn(context.CAPABILITIES, policy)
         copilot = (ROOT / '.github/copilot-instructions.md').read_text(encoding='utf-8')
         self.assertIn('../AGENTS.md', copilot)
+
+    def test_capability_governance_rejects_empty_registry_and_undocumented_routes(self):
+        capabilities = json.loads((ROOT / context.CAPABILITIES).read_text(encoding='utf-8'))
+        launcher = (ROOT / 'tools/dev/dev.ps1').read_text(encoding='utf-8-sig')
+        docs = (ROOT / 'docs/DEVELOPER_AUTOMATION_TOOLKIT.md').read_text(encoding='utf-8')
+        with self.assertRaisesRegex(AssertionError, 'registry must contain entries'):
+            self.assert_capability_documentation([], launcher, '')
+        with self.assertRaisesRegex(AssertionError, 'missing capability metadata'):
+            self.assert_capability_documentation(capabilities[1:], launcher, docs)
+        variants = (
+            launcher.replace("    'context' {", "    'new-command' {}\n    'context' {"),
+            launcher.replace("@('search', 'capabilities')", "@('search', 'capabilities', 'new-mode')"),
+            launcher.replace("            'quick' { 'Quick' }",
+                             "            'new-mode' { 'Quick' }\n            'quick' { 'Quick' }"),
+        )
+        for modified in variants:
+            with self.subTest():
+                self.assertNotEqual(modified, launcher)
+                with self.assertRaisesRegex(AssertionError, 'missing capability metadata'):
+                    self.assert_capability_documentation(capabilities, modified, docs)
 
 
 if __name__ == '__main__':

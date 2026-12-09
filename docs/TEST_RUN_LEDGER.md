@@ -1,5 +1,18 @@
 # Persistent test run ledger
 
+## TDAT targeted review corrections (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Repository context and public launcher | **PASS**, 10 context/capability tests and 9 launcher tests. The resume, Windows quoting, and metadata regressions failed against the reviewed implementation before correction. `.buildlog/verify/20261209-141300-7608/result.json`. |
+| Verification helper and evidence safety | **PASS**, 13 verifier tests and 15 evidence safety tests. `.buildlog/verify/20261209-141300-7708/result.json`. |
+| Governance and registry | **PASS**, 34 governance tests, 2 capability checks, documentation and diff checks, and 259 registry entries. `.buildlog/verify/20261209-141300-3084/result.json`. |
+| Desktop retrieval benchmark | **PASS**, the same query returned the Workspace renderer, shared layout definitions, rendering test and design guide. The repeat lookup hit the result cache with 966 reused entries and 2,437 JSON characters. |
+
+Independent re-review is pending. Verification for this correction used the
+focused host suites and governance. Full impact execution and app runtime
+checks were **NOT RUN** for the correction.
+
 ## TDAT Repository Intelligence Lite (2026-12-09)
 
 | Check | Result and receipt |

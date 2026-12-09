@@ -17,7 +17,7 @@ The **Todorbit Developer Automation Toolkit (TDAT)** and **AI Engineering Harnes
 - **Evidence-Backed Verification Reuse:** Content-addressed caching (source/transitive imports, test hash, dependency lockfile, toolchain hash, environment, config, arguments) saves passing receipts during `dev verify changed` and rejects mid-execution mutations, registry tampering, and non-cacheable/env-gated checks.
 - **Automated Quality & Reliability Labs:** Deterministic synthetic workspace generation (`dev fixture <name>`) and headless offscreen layout verification (`dev screenshot <scenario>`) catch RenderFlex overflows and data errors (note: `dev screenshot` does not perform automated pixel-diff comparisons).
 - **Honest Runtime Verification:** `dev runtime windows` runs isolated Flutter test-harness SQLite persistence checks; `dev runtime windows -LiveApp -BuildLiveApp` runs real `Todorbit.exe` process launch, `FlutterDriver` UI interaction, and process restart; `dev runtime android` enforces 16 KiB emulator and candidate APK checks or reports `BLOCKED`.
-- **Process Invocation & Watchdog Safety:** Strictly non-interactive process execution (`Invoke-BoundedProcess`) with explicit `.bat`/`.exe` resolution, per-suite total execution timeouts (`180s` default) and inactivity stall detection (`120s` idle), worker/SQLite lock diagnostics (`Get-RepoWorkerDiagnostics`), repo-scoped subprocess-tree cleanup (`Stop-RepoSubprocessTree` excluding production installs), bounded lock-recovery retries (`<= 1`), and checkpointed `-Resume` verification so passing suites are never unnecessarily re-run.
+- **Process Invocation & Watchdog Safety:** Strictly non-interactive process execution (`Invoke-BoundedProcess`) with explicit `.bat`/`.exe` resolution, per-suite total execution timeouts (`180s` default) and inactivity stall detection (`120s` idle), worker/SQLite lock diagnostics (`Get-RepoWorkerDiagnostics`), repo-scoped subprocess-tree cleanup (`Stop-RepoSubprocessTree` excluding production installs), bounded lock-recovery retries (`<= 1`), and reuse of matching evidence for eligible Dart suites.
 - **Bounded Runtime Isolation:** `dev runtime android` runs `adb` probes under `15s` timeouts (`Invoke-BoundedProcess`) and writes structured blocker receipts (`.buildlog/verify/android-runtime/latest.json`) instead of hanging on `adb fork-server` pipes.
 - **Repository Isolation:** Concurrently protect isolated worktrees (such as Codex release/refinement branches) from conflicting background processes and unauthorized changes.
 
@@ -142,12 +142,19 @@ heuristics and may miss or misidentify definitions. Ranking uses paths, indexed
 definitions, Dart qualified references, test titles, Markdown headings and the
 existing feature catalogs. It returns pointers and terms from repository data.
 Treat these as untrusted and inspect the relevant source directly.
+Text output escapes control characters, and feature command hints only use
+validated feature keys.
 
 Codex loads the root instructions, Copilot follows its
 [repository adapter](../.github/copilot-instructions.md), Gemini and Claude
 import the root instructions, and OpenCode loads the engineering protocol.
 Maintain the [context capability registry](../tools/dev/context_capabilities.json),
 this guide and the relevant tests together.
+Governance checks literal top-level launcher routes and literal `context` and
+`verify` modes against the registry, with explicit exceptions for legacy
+routes. It requires documentation and examples for each registry entry.
+Changes within legacy command handlers still require review for compliance
+with the capability documentation rule.
 
 ### Verification syntax and recovery
 
@@ -182,8 +189,11 @@ only for work that legitimately needs more time.
 When a retry is available, copy the recorded PowerShell command from the repo
 root. It uses the public `.\tools\dev\dev.ps1` CLI, which accepts PowerShell
 arrays for multiple paths. An impact-based retry recalculates affected checks
-using the original selection options and current source. Add `-Resume` when
-appropriate to reuse still-valid checkpoints outside governance. A failed,
+using the original selection options and current source. `-Resume` is
+accepted outside governance and uses the same evidence rules as a normal run.
+Eligible Dart suites can reuse receipts that match the test, known inputs,
+arguments, toolchain and environment. Python and other unfingerprinted
+steps rerun. Use `-FreshEvidence` to rerun eligible Dart suites too. A failed,
 blocked, stalled, or timed-out step requires successful verification on retry.
 
 ### Android signing context

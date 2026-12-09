@@ -1,5 +1,13 @@
 # Progress
 
+## TDAT Repository Intelligence Lite review corrections (2026-12-09)
+
+The existing `feature/tdat-repository-intelligence-lite` worktree retains
+reviewed commit `f19f41f6d9303e5ed68ee36b23be0150fb152724` and its receipts.
+Corrections cover resume evidence, PowerShell retry quoting, repository
+metadata rendering, and capability governance. Retain the worktree for
+independent re-review. See the [verification ledger](TEST_RUN_LEDGER.md).
+
 ## TDAT Repository Intelligence Lite (2026-12-09)
 
 Branch `feature/tdat-repository-intelligence-lite` starts at Experimental
