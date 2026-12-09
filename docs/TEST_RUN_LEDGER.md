@@ -1,5 +1,37 @@
 # Persistent test run ledger
 
+## TDAT authoritative trust correction (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review correction verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| P0/P1 correction suite | **PASS** (`57` tests): task, execution, lock, evidence, memory, release/worktree and public launcher contracts. |
+| Registry refresh and validation | **PASS**: `258` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-233017-9008/result.json`; `34` governance tests, docs and `git diff --check`. |
+| Final correction package governance | **PASS**: `.buildlog/verify/20261208-233335-7912/result.json`; `34` governance tests and docs. |
+
+## TDAT expansion continuation verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Engineering memory, task orchestration and release suites | **PASS** (`46` tests): task orchestration, engineering memory, release/worktree safety, session locking, evidence cache and impact behavior suites. |
+| Release and worktree safety suites | **PASS** (`2` tests): isolated release simulation, no production authority, and no worktree deletion proposal. |
+| Registry refresh and validation | **PASS**: `256` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-221645-5401/result.json`, `34` governance tests, docs and `git diff --check`. |
+| Final evidence and governance pass | **PASS**: `46` focused TDAT tests plus `34` governance tests. `.buildlog/verify/20261208-222044-4780/result.json`; evidence lookup returned a conservative miss for an unknown fingerprint. |
+
+## TDAT expansion first vertical slice verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Baseline TDAT governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214328-7782/result.json` and its three-step execution directory. |
+| Focused TDAT orchestration, lock, evidence and impact suites | **PASS** (`41` tests): `tools.dev.test_task_orchestration`, `tools.dev.test_session_locking_safety`, `tools.dev.test_evidence_cache_safety`, `tools.dev.test_impact_behavior`. |
+| TDAT post-change governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214833-9038/result.json`; docs, governance and `git diff --check` passed. |
+| Test registry | **PASS**; `255` tests registered and validated after adding the TDAT feature and orchestration suite. |
+
 ## Theme `info` token & Customize Theme dialog fix verification (2026-12-08)
 
 | Check | Result and receipt |

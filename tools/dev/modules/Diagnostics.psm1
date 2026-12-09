@@ -89,7 +89,8 @@ function Save-FailureRecord {
         [string]$RawLog = '',
         [string]$LogFile = '',
         [ValidateSet('FAIL','TIMEOUT','STALLED','BLOCKED','LOCKED')][string]$Status = 'FAIL',
-        [object]$Diagnostics = $null
+        [object]$Diagnostics = $null,
+        [int]$ExitCode = -1
     )
 
     $repoRoot = Get-RepoRoot
@@ -104,10 +105,20 @@ function Save-FailureRecord {
         $reproCmd = "$Command --name `"$firstName`""
     }
 
+    $primaryError = if ($extracted.Errors.Count -gt 0) { $extracted.Errors[0] } else { '' }
+    $signatureRaw = "$Status|$TestPath|$primaryError"
+    $signatureBytes = [Text.Encoding]::UTF8.GetBytes($signatureRaw)
+    $signatureSha = [Security.Cryptography.SHA256]::Create()
+    try { $signature = -join ($signatureSha.ComputeHash($signatureBytes) | ForEach-Object { '{0:x2}' -f $_ }) } finally { $signatureSha.Dispose() }
+
     $failureData = [pscustomobject]@{
         FailureId = $failureId
         Timestamp = (Get-Date -Format 'o')
         Status = $Status
+        ExitCode = $ExitCode
+        Classification = if ($Status -in @('TIMEOUT','STALLED','BLOCKED','LOCKED')) { 'operational' } else { 'implementation-or-unknown' }
+        PrimaryError = $primaryError
+        FailureSignature = $signature
         TestPath = $TestPath
         Command = $Command
         ReproductionCommand = $reproCmd
@@ -223,6 +234,7 @@ function New-VerificationReceipt {
     elseif ($RequiredChecks.Count -eq 0) { $overallOutcome = 'PASS' }
 
     $receipt = [pscustomobject]@{
+        SchemaVersion = 1
         Timestamp = (Get-Date -Format 'o')
         Scope = $Scope
         OverallOutcome = $overallOutcome

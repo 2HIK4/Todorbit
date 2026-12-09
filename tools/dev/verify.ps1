@@ -11,6 +11,7 @@ param(
   [switch]$AllowDebugDowngrade,
   [switch]$Plan,
   [switch]$Resume,
+  [switch]$FreshEvidence,
   [int]$TimeoutSeconds = 180,
   [int]$InactivityTimeoutSeconds = 120,
   [int]$MaxRetries = 1,
@@ -230,7 +231,7 @@ try {
     if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$') {
       $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
       $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments '--no-pub --concurrency=1 --reporter=expanded'
-      $cached = if (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
+      $cached = if (-not $FreshEvidence -and (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget)) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
         $receipt.skipped++
@@ -305,7 +306,7 @@ try {
         })
       }
     } else {
-      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo })
+      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo }) -ExitCode $runRes.ExitCode
     }
 
     Write-Receipt

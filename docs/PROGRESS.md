@@ -1,5 +1,40 @@
 # Progress
 
+## TDAT trust correction checkpoint (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review corrections (2026-12-08)
+
+- Applied P0/P1 corrections on `codex/tdat-expansion` after independent review.
+- Added 57-test correction suite covering task/evidence integrity, pointer locking, memory trust, release/worktree safety and public launcher contracts.
+- Committed correction set as `e24693f`.
+- Remaining limitation: release gate evidence-binding and full CI/artifact reconciliation remain incomplete and explicitly blocked.
+
+## TDAT expansion continuation (2026-12-08)
+
+- Final evidence and failure-signature hardening passed with `46` TDAT tests and `34` governance tests.
+- Added `TDAT_CODEX_REVIEW.md` for independent Codex review and preserved `codex/tdat-expansion`.
+- Added conservative worktree planning via `dev worktree status|plan`; cleanup remains disabled and dirty/protected work is preserved.
+- Added non-production release planning via `dev release plan|preflight|status|simulate|doctor` and centralized `release_policy.json`; private signing and publication are disabled.
+- Verified remote Experimental remains at `origin/feature/todorbit-beta27-refinement` (`2c64927`); the existing isolated branch `codex/tdat-expansion` remains based on that tip.
+- Added persistent engineering memory with `dev memory list|search|add`, provenance and kind classification.
+- Added compact, changes and architecture context command surfaces while preserving existing feature context behavior.
+- Added execution-step dependency guards and bounded retry attempts.
+- Integrated active task state and verification evidence into agent handoff.
+- Added primary-error, exit-code and operational/implementation classification fields to failure records.
+
+## TDAT expansion first vertical slice (2026-12-08)
+
+- Established isolated worktree `codex/tdat-expansion` from verified Experimental `2c64927639e175342077bd7ed312f5a061dd205a`.
+- Added shared persistent execution/task orchestration in `tools/dev/modules/Orchestration.psm1` and `dev task` commands for start, status, checkpoint, pause, resume, verify, finish and report.
+- Persisted machine-readable execution/task state atomically under `.buildlog/tdat/`.
+- Added TDAT context registration with Git baseline and context-freshness metadata.
+- Recorded the capability audit in `docs/TDAT_CAPABILITY_MATRIX.md` and updated the TDAT command reference.
+- Baseline worktree package configuration was repaired with `dev doctor --repair`.
+- Verification: `41` focused TDAT tests passed; governance passed `34` tests; registry validation passed `255` tests.
+- Remaining work: complete execution dependencies/retries/cancellation/concurrency, diagnostics classification, engineering memory, broader worktree/task integration and release simulation foundations.
+
 ## Theme `info` token & Customize Theme dialog layout fix (2026-12-08)
 
 Completed the two theme and dialog refinements on `feature/todorbit-beta27-refinement`:
