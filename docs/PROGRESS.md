@@ -1,5 +1,25 @@
 # Progress
 
+## TDAT Repository Intelligence Lite review corrections (2026-12-09)
+
+The existing `feature/tdat-repository-intelligence-lite` worktree retains
+reviewed commit `f19f41f6d9303e5ed68ee36b23be0150fb152724` and its receipts.
+Corrections cover resume evidence, PowerShell retry quoting, repository
+metadata rendering, and capability governance. Retain the worktree for
+independent re-review. See the [verification ledger](TEST_RUN_LEDGER.md).
+The final governance follow-up uses the PowerShell AST to detect literal
+routes regardless of their quoting or layout within the documented dispatch.
+
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+Branch `feature/tdat-repository-intelligence-lite` starts at Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`. It adds a worktree-local lexical
+index, bounded context search, command discovery and scoped verification retry
+receipts. The desktop responsive workspace benchmark used this checkout.
+Keep the implementation worktree for independent review. See the
+[toolkit guide](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context) and
+[verification ledger](TEST_RUN_LEDGER.md).
+
 ## TDAT trust correction checkpoint (2026-12-09)
 
 The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.

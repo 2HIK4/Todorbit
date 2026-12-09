@@ -436,6 +436,9 @@ class ReceiptTests(RepositoryFixture):
         self.write('tools/test_dev_governance.py', 'import unittest\n'
                    'class Fixture(unittest.TestCase):\n'
                    '    def test_disposable(self): self.assertTrue(True)\n')
+        self.write('tools/dev/test_repository_context.py', 'import unittest\n'
+                   'class Fixture(unittest.TestCase):\n'
+                   '    def test_capability(self): self.assertTrue(True)\n')
 
     def run_governance(self):
         result = subprocess.run(
@@ -454,7 +457,7 @@ class ReceiptTests(RepositoryFixture):
         self.assertEqual(receipt['status'], 'passed')
         self.assertEqual(receipt['mode'], 'Governance')
         self.assertEqual(receipt['plannedStepCount'], len(receipt['steps']))
-        self.assertEqual([step['tool'] for step in receipt['steps']], ['python', 'python', 'git'])
+        self.assertEqual([step['tool'] for step in receipt['steps']], ['python', 'python', 'python', 'git'])
         self.assertTrue(all(step['exitCode'] == 0 for step in receipt['steps']))
         self.assertEqual(receipt['source'], self.git('rev-parse', 'HEAD').stdout.decode().strip())
         self.assertTrue(receipt['dirty'])
@@ -465,10 +468,11 @@ class ReceiptTests(RepositoryFixture):
         result, receipt = self.run_governance()
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(receipt['status'], 'failed')
-        self.assertIn('rerun Governance', result.stderr)
+        self.assertIn('verify governance', receipt['retryCommand'])
+        self.assertEqual(receipt['recovery']['Kind'], 'CHECK_FAILURE')
         self.assertNotIn('-Resume', result.stderr)
         self.assertTrue(receipt['finishedAt'])
-        self.assertEqual(receipt['plannedStepCount'], 3)
+        self.assertEqual(receipt['plannedStepCount'], 4)
         self.assertEqual(len(receipt['steps']), 1)
         self.assertNotEqual(receipt['steps'][0]['exitCode'], 0)
         self.assertIn('tools/dev/features.json', read_log(receipt['steps'][0]['log']))
