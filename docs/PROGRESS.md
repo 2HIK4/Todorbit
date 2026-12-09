@@ -1,5 +1,15 @@
 # Progress
 
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+Branch `feature/tdat-repository-intelligence-lite` starts at Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`. It adds a worktree-local lexical
+index, bounded context search, command discovery and scoped verification retry
+receipts. The desktop responsive workspace benchmark used this checkout.
+Keep the implementation worktree for independent review. See the
+[toolkit guide](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context) and
+[verification ledger](TEST_RUN_LEDGER.md).
+
 ## TDAT trust correction checkpoint (2026-12-09)
 
 The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.

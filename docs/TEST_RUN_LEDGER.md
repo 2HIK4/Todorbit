@@ -1,5 +1,19 @@
 # Persistent test run ledger
 
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Index and public launcher | **PASS**, 8 index/capability tests and 7 launcher tests. Both stages passed in `.buildlog/verify/20261209-134150-0942/result.json`. The same receipt also records a Windows nested-path expectation failure in the verifier suite, corrected by using portable paths in verification plans. |
+| Verification helper | **PASS**, all 13 verifier tests after normalizing nested Python suite paths. `.buildlog/verify/20261209-134451-1744/result.json`. |
+| Governance | **PASS**, 34 governance tests, the capability consistency test, docs and diff checks. `.buildlog/verify/20261209-134605-2384/result.json`. |
+| Registry | **PASS**, 259 entries and 5 consistency tests, including the executable discovery path for nested Python suites. `.buildlog/verify/20261209-134425-8855/result.json`. |
+| Impact verification | **PASS**, all 19 Python checks selected by `dev verify changed -Resume`. Step logs are under `.buildlog/verify/bounded-logs/`. |
+| Desktop responsive workspace retrieval | Query `desktop responsive workspace renderer layout breakpoints` used the public launcher on the Experimental-based checkout. First and second source hits were `workspace.dart` and `app_spacing.dart`; symbol hits included `Workspace` and `AppLayout`. The 15 results also included `lab_render_test.dart`, `refinement_visual_test.dart` and `UI_DESIGN_SYSTEM.md`. Cold: 8.43 s and 2,436 JSON characters. Warm: 4.80 s and 2,437 characters, with all 966 entries reused. Timings include launcher overhead. |
+
+The benchmark measures retrieval only. App runtimes and release packaging were
+outside this tooling change. Independent review is pending.
+
 ## TDAT authoritative trust correction (2026-12-09)
 
 The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.

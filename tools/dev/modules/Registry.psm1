@@ -155,7 +155,7 @@ function Build-TestRegistry {
             Id = $id
             Type = 'python_test'
             Path = $relPath
-            Command = "python -m unittest discover -s tools -p $($file.Name)"
+            Command = "python -m unittest discover -s $($relPath.Substring(0, $relPath.LastIndexOf('/'))) -p $($file.Name)"
             Tier = if ($baseName -match 'boundary|architecture|safety|evidence') { 'Level2_Critical' } else { 'Level1_Fast' }
             Features = @(switch ($baseName) {
                 'test_app_automation' { @('app-automation', 'dev-tools') }

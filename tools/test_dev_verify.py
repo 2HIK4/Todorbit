@@ -64,6 +64,8 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(steps, [
             {'tool': 'python', 'arguments': ['tools/dev/check-docs.py']},
             {'tool': 'python', 'arguments': ['-m', 'unittest', 'tools.test_dev_governance']},
+            {'tool': 'python', 'arguments': ['-m', 'unittest', 'discover', '-s', 'tools/dev',
+                                              '-p', 'test_repository_context.py', '-k', 'capability']},
             {'tool': 'git', 'arguments': ['diff', '--check', 'HEAD']},
         ])
         self.assertEqual(self.plan('-Mode', 'Full')[:2], steps[:2])

@@ -5,6 +5,12 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
+Use `dev context search '<task description>'` when the feature key is unknown.
+Follow its test pointers through the curated feature pack and TDAT impact plan
+before selecting verification. See [repository context](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context).
+Use `dev help` for syntax and `dev diagnose last` or the failed run receipt
+for a scoped retry. Follow [verification recovery](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#verification-syntax-and-recovery).
+
 Use TDAT first and reuse matching evidence. Carry unfinished owner checks
 in the [cumulative manual acceptance ledger](../../../docs/MANUAL_ACCEPTANCE.md).
 Defer noncritical manual checks to the requested owner session. Close

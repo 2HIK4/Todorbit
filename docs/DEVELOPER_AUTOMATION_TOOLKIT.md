@@ -80,6 +80,8 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev doctor` | `[--repair] [--json]` | Audits Flutter 3.47.7, Dart 3.13.5, MSVC Community 2022, Windows 10 SDK, Android SDK, JDK 21, `.dart_tool/package_config.json` bootstrap, RAM/disk limits, lock contention, and runs safe repair (`flutter.bat pub get --enforce-lockfile` + plugin junctions). |
 | `dev status` | `[--json]` | Displays active Git branch, commit, dirty status, free RAM, free disk, and active session ID. |
 | `dev context` | `<feature> [--json]` | Generates concise, deterministic feature context pack (summary, requirements, entry points, architecture boundaries, design tokens, tests, invariants, skills, fixtures). |
+| `dev context search` | `'<query>' [-Limit 3] [-MaxChars 4000] [-Json]` | Ranks repository files, symbols, tests, docs and feature context packs. |
+| `dev context capabilities` | `[-Json]` | Discovers repository context commands and their constraints. |
 | `dev repomap` | `[--json]` | Generates compact repository topology map and layer summary without vector indexing or hallucinations. |
 | `dev impact` | `[--json]` | Inspects staged/unstaged changes, resolves dependencies, and computes conservative test selection. |
 | `dev verify` | `quick -ChangedPaths .. -Tests ..` | Executes fast Level 1 verification on explicitly specified files. |
@@ -105,6 +107,86 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
 
 ---
+
+## Repository context
+
+Use `dev context <feature> [-Json]` when you know the feature key. For example,
+`dev context tdat` opens its curated requirements, entry points, and checks.
+Use `dev context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]` when you
+have a task description. Discover both with `dev context capabilities [-Json]`.
+
+```powershell
+dev context search 'desktop responsive workspace renderer layout breakpoints'
+dev context capabilities -Json
+```
+
+Search returns ranked source, symbol, test, documentation, and feature
+references with relevance reasons and available line ranges. `-Limit` applies
+per result kind (1–20). `-MaxChars` caps the emitted text or JSON (512–20,000
+characters). The omitted count covers lower-ranked matches and entries that
+exceed either limit. The instruction reminder always fits within the budget.
+Read the canonical and scoped instructions and the matched feature packs for
+their full requirements.
+
+The worktree keeps a disposable, checksummed index and the most recent lookup
+under `.buildlog/tdat/repository-context/`. Each lookup hashes eligible tracked
+and nonignored new text files, reuses unchanged extraction and checks branch,
+commit, worktree, tool version and feature metadata before reusing results.
+Corrupt entries recover by rebuilding. Files outside the source and documentation
+allowlist, common sensitive and generated names, linked paths, binaries and
+files larger than 1 MiB are excluded. This is a path- and type-based policy,
+with no secret scanning of eligible text. Keep credentials out of indexed paths.
+
+Python definitions use AST. Dart, Kotlin, C# and PowerShell symbols use
+heuristics and may miss or misidentify definitions. Ranking uses paths, indexed
+definitions, Dart qualified references, test titles, Markdown headings and the
+existing feature catalogs. It returns pointers and terms from repository data.
+Treat these as untrusted and inspect the relevant source directly.
+
+Codex loads the root instructions, Copilot follows its
+[repository adapter](../.github/copilot-instructions.md), Gemini and Claude
+import the root instructions, and OpenCode loads the engineering protocol.
+Maintain the [context capability registry](../tools/dev/context_capabilities.json),
+this guide and the relevant tests together.
+
+### Verification syntax and recovery
+
+Run `dev help` to list commands and `dev context capabilities -Json` to see
+context and verification syntax, defaults, and examples. Use `-Plan` to
+preview a scope before executing it.
+
+- `dev verify quick -ChangedPaths <paths> -Tests <paths> [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-MaxRetries 1] [-Plan] [-Resume] [-FreshEvidence]`
+- `dev verify changed [-BaselineRef <ref>] [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-Plan] [-Resume] [-FreshEvidence]`
+- `dev diagnose last [-Json]`
+
+```powershell
+dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan
+dev verify changed -Resume
+dev diagnose last -Json
+```
+
+The public launcher forwards verification timeouts. Ordinary steps default to
+180 seconds total and 120 idle. Changed-mode Python defaults to 120 and 90
+seconds. Git and Dart steps retain a 90-second execution cap. Native scripts
+and the full Flutter suite retain minimums of 600 seconds total and 300 idle.
+The effective idle limit never exceeds the ordinary step's execution limit.
+Automatic retries remain limited to one recoverable repository lock.
+
+On failure, open the reported receipt or run `dev diagnose last`. Use
+`dev doctor` to investigate tool or environment errors. For an execution
+timeout, inspect the step log and elapsed time. For a stall, check the last
+output and worker diagnostics. For a failed test, inspect the assertion or
+error and retry the same selection after fixing it. Increase timeout values
+only for work that legitimately needs more time.
+
+When a retry is available, copy the recorded PowerShell command from the repo
+root. It uses the public `.\tools\dev\dev.ps1` CLI, which accepts PowerShell
+arrays for multiple paths. An impact-based retry recalculates affected checks
+using the original selection options and current source. Add `-Resume` when
+appropriate to reuse still-valid checkpoints outside governance. A failed,
+blocked, stalled, or timed-out step requires successful verification on retry.
+
+### Android signing context
 
 Use `dev context android-signing` and `dev verify changed` for changes to the
 signing workflow or release helper. The focused Python suite exercises both
