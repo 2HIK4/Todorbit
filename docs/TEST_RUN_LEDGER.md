@@ -400,6 +400,18 @@ remain separately required.
   consent and 16 KiB upgrade, protected feature and live Drive data checks,
   production timings, and screenshots remain candidate requirements.
 
+## Smart Import showcase, Windows (2026-12-03)
+
+- **Reused Windows runtime evidence.** The Drive-disabled Beta 31 verification
+  build at `3163dfb` (`1.0.19-beta.31+54`) opened the synthetic plan via the
+  native picker. The recorded SQLite fingerprints matched from seeding through
+  preview. One explicit Apply created 31 records, including 12 sessions
+  totaling 615 minutes. All seven existing commitments were preserved and no
+  session overlaps were recorded.
+- The retained `seed-baseline.json`, `preapply.json` and `postapply.json` receipts
+  are in the `smart-import-phase-zero/weekly-life-plan-showcase` evidence
+  archive. This evidence covers the Windows capture build and its fixture.
+
 ## Beta 31 Experimental publication and public updater (2026-12-03)
 
 - **PASS, public asset verification.** Release `466867053`, tag `v1.0.19-beta.31`
