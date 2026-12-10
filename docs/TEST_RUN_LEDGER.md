@@ -441,6 +441,23 @@ remain separately required.
   Beta 30/Beta 31 exchange for Standard and Private Encrypted Sync. Physical
   Android checks and elevated Windows capture remain [deferred](DEFERRED_VERIFICATION.md).
 
+## TDAT Showcase Studio Windows captures (2026-12-02)
+
+Reused the historical Windows debug capture receipts for the Beta 30 showcase.
+Each run used an isolated synthetic profile. The retained receipts report
+unchanged production profile metadata. The capture validator and SHA-256
+comparison of the exported images with their source captures passed.
+
+| Capture | Source | Verified PNGs | Run / export |
+| --- | --- | ---: | --- |
+| 1920 × 1080 dark | `13add64` | 18 captures, 8 export images | `b887211caf444e6e86b48b99e4b35c9a` / `7ed38deabec14737a340ffd4fc1e9bad` |
+| 1440 × 900 dark | `9ea8206` | 16 captures, 8 export images | `40cf69c04fb94d8680f24d185fbefa24` / `d241fbcbdbe048c3a07a05e852632c50` |
+| 1440 × 900 light | `9ea8206` | 10 captures, 8 export images | `b3107a9565df49f2b9eee20ee2242edb` / `b966730f35f0449481b932d97f4ba4ad` |
+
+The original capture manifests and exports remain in the Showcase Studio
+worktree's local evidence directory. The results cover native Windows raster
+captures and still-image exports from the recorded debug builds.
+
 ## Smart Import Beta 31 (`1.0.19-beta.31+54`) integrated Windows candidate verification (2026-12-02)
 
 - **PASS, exact-candidate `1.0.19-beta.31+54` Windows Release build, packaging, runtime upgrade/cold/warm/restart, and Sandbox payload staging on Experimental commit `f1ab0aa931fe19fe79c47bc753827eb6934bdcac` ([PR #29](https://github.com/2HIK4/Todorbit/pull/29))**:
