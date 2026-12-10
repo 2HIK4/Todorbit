@@ -88,13 +88,11 @@ android {
         if (keyFile.exists()) keyFile.inputStream().use { load(it) }
     }
     signingConfigs {
-        create("developer") {
-            if (devSigningFile?.isFile == true) {
-                storeFile = file(devKeys.getProperty("storeFile"))
-                storePassword = devKeys.getProperty("storePassword")
-                keyAlias = devKeys.getProperty("keyAlias")
-                keyPassword = devKeys.getProperty("keyPassword")
-            }
+        if (devSigningFile?.isFile == true) create("developer") {
+            storeFile = file(devKeys.getProperty("storeFile"))
+            storePassword = devKeys.getProperty("storePassword")
+            keyAlias = devKeys.getProperty("keyAlias")
+            keyPassword = devKeys.getProperty("keyPassword")
         }
         if (keyFile.exists()) create("production") {
             storeFile = file(keys.getProperty("storeFile"))
@@ -103,7 +101,7 @@ android {
             keyPassword = keys.getProperty("keyPassword")
         }
     }
-    productFlavors.getByName("dev").signingConfig = signingConfigs.getByName("developer")
+    productFlavors.getByName("dev").signingConfig = signingConfigs.findByName("developer")
     if (keyFile.exists()) {
         for (flavor in listOf("github", "play")) {
             productFlavors.getByName(flavor).signingConfig = signingConfigs.getByName("production")
