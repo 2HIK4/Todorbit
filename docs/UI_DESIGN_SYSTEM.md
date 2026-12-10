@@ -91,8 +91,9 @@ Todorbit retains its own schedule, timer and navigation contracts.
 ## Batch 2 task-list presentation
 
 - Inbox, All tasks, date and status views, categories, projects and saved
-  views share the task list presentation. Use a start-aligned, bounded 1120 dp content area on
-  Windows and a scrollable list with the existing app bar on Android.
+  views share the task list presentation. On Windows, let task-list content use
+  the available workspace width with the existing page insets; on Android, use
+  a scrollable list with the existing app bar.
   Keep header, filters, section labels and rows on the same leading inset.
   In Upcoming, start each contiguous planned day with its heading when
   Schedule sort is active. Let the heading carry the visual Planned date

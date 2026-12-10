@@ -52,13 +52,29 @@ function Get-FeatureContextPack {
         @($ctx.tests)
     }
 
+    $branch = (& git branch --show-current 2>$null).Trim()
+    $commit = (& git rev-parse HEAD 2>$null).Trim()
+    $dirtyFiles = @(& git status --porcelain 2>$null)
+    $timestamp = Get-Date -Format 'o'
+
     $pack = [pscustomobject]@{
         Feature = $normalizedFeature
+        TaskObjective = $ctx.summary
+        GitBaseline = [pscustomobject]@{
+            Branch = $branch
+            Commit = $commit
+            Dirty = [bool]$dirtyFiles
+            DirtyFiles = @($dirtyFiles)
+        }
+        ContextFreshness = [pscustomobject]@{
+            GeneratedAt = $timestamp
+            RepositoryRoot = $repoRoot
+        }
         Summary = $ctx.summary
         PrimaryRequirements = @($ctx.primaryRequirements)
         EntryPoints = $ctx.entryPoints
         ArchitectureBoundaries = @($ctx.architectureBoundaries)
-        DesignSystemTokens = @($ctx.designSystemTokens)
+        DesignSystemTokens = if ($ctx.PSObject.Properties['designSystemTokens']) { @($ctx.designSystemTokens) } else { @() }
         Tests = $authoritativeTests
         HistoricalInvariants = @($ctx.historicalInvariants)
         ApplicableSkills = @($ctx.applicableSkills)
@@ -283,6 +299,17 @@ function New-AgentHandoff {
         @(Get-ChildItem -LiteralPath $evidenceDir -Filter *.json -File).Count
     } else { 0 }
 
+    $latestTaskPath = Join-Path $repoRoot '.buildlog\tdat\tasks\latest.json'
+    $activeTask = if (Test-Path -LiteralPath $latestTaskPath) {
+        try {
+            $pointer=Get-Content -LiteralPath $latestTaskPath -Raw -Encoding utf8 | ConvertFrom-Json
+            if ($pointer.PSObject.Properties['TaskId']) {
+                $taskPath=Join-Path $repoRoot ".buildlog\tdat\tasks\$($pointer.TaskId).json"
+                if (Test-Path -LiteralPath $taskPath) { Get-Content -LiteralPath $taskPath -Raw -Encoding utf8|ConvertFrom-Json } else {$null}
+            } else {$pointer}
+        } catch { $null }
+    } else { $null }
+
     $checkpoint = [pscustomobject]@{
         Timestamp = (Get-Date -Format 'o')
         Branch = $branch
@@ -291,6 +318,16 @@ function New-AgentHandoff {
         DirtyFiles = @(if ($statusLines) { $statusLines | ForEach-Object { if ($_.Length -ge 4) { $_.Substring(3).Trim() } } } else { @() })
         Note = $Note
         CachedEvidenceCount = $evidenceCount
+        ActiveTask = if ($activeTask) {
+            [pscustomobject]@{
+                Id = $activeTask.Id
+                Objective = $activeTask.Objective
+                Status = $activeTask.Status
+                StartingCommit = $activeTask.StartingCommit
+                OutstandingFailures = @($activeTask.OutstandingFailures)
+                CompletedVerification = @($activeTask.CompletedVerification)
+            }
+        } else { $null }
         ImpactAnalysis = if ($impact) {
             [pscustomobject]@{
                 ChangedFilesCount = $impact.ChangedFilesCount
@@ -352,6 +389,7 @@ function Resume-AgentHandoff {
         RecordedDirtyFiles = @($checkpoint.DirtyFiles)
         CurrentDirtyFiles = @(if ($statusLines) { $statusLines | ForEach-Object { if ($_.Length -ge 4) { $_.Substring(3).Trim() } } } else { @() })
         PendingImpactTests = if ($checkpoint.ImpactAnalysis) { @($checkpoint.ImpactAnalysis.SelectedTests) } else { @() }
+        ActiveTask = if ($checkpoint.PSObject.Properties['ActiveTask']) { $checkpoint.ActiveTask } else { $null }
     }
 
     if ($Json) { return ($result | ConvertTo-Json -Depth 5) }

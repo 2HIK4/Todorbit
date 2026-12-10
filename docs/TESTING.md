@@ -192,6 +192,11 @@ Run these commands from the repository root with Git, Python and PowerShell.
 .\dev verify governance
 ```
 
+Governance also checks that TDAT repository context commands and examples match
+their [machine-readable metadata](../tools/dev/context_capabilities.json).
+Run `.\dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py`
+for the focused index, ranking, caching and worktree-isolation tests.
+
 The same mode runs in the always-on Docs, Contracts and Security Hygiene job before the dependent Flutter checks. Full includes those
 checks and the on-demand `all-host` workflow includes the validator and Python
 tests. Governance mode covers these deterministic contracts:

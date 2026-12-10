@@ -1,5 +1,80 @@
 # Persistent test run ledger
 
+## TDAT literal capability governance correction (2026-12-09)
+
+The scanner at `e0d82cbf57adc2b1982acb73d127c986d0bb75f8` accepted all four
+independent probes without metadata. The PowerShell AST check rejects them,
+including digit-bearing routes and double-quoted labels, without evaluating
+the launcher. All three capability tests passed with both PowerShell editions.
+
+- **PASS** mandatory governance, including 34 governance tests, three
+  capability checks, documentation routes and diff verification.
+  `.buildlog/verify/20261209-142434-0739/result.json`.
+- **PASS** registry validation of 259 entries and all five registry sync tests.
+  `.buildlog/verify/20261209-142455-5194/result.json`.
+
+Independent acceptance remains pending. Verification covered the affected
+governance and registry checks.
+
+## TDAT targeted review corrections (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Repository context and public launcher | **PASS**, 10 context/capability tests and 9 launcher tests. The resume, Windows quoting, and metadata regressions failed against the reviewed implementation before correction. `.buildlog/verify/20261209-141300-7608/result.json`. |
+| Verification helper and evidence safety | **PASS**, 13 verifier tests and 15 evidence safety tests. `.buildlog/verify/20261209-141300-7708/result.json`. |
+| Governance and registry | **PASS**, 34 governance tests, 2 capability checks, documentation and diff checks, and 259 registry entries. `.buildlog/verify/20261209-141300-3084/result.json`. |
+| Desktop retrieval benchmark | **PASS**, the same query returned the Workspace renderer, shared layout definitions, rendering test and design guide. The repeat lookup hit the result cache with 966 reused entries and 2,437 JSON characters. |
+
+Independent re-review is pending. Verification for this correction used the
+focused host suites and governance. Full impact execution and app runtime
+checks were **NOT RUN** for the correction.
+
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Index and public launcher | **PASS**, 8 index/capability tests and 7 launcher tests. Both stages passed in `.buildlog/verify/20261209-134150-0942/result.json`. The same receipt also records a Windows nested-path expectation failure in the verifier suite, corrected by using portable paths in verification plans. |
+| Verification helper | **PASS**, all 13 verifier tests after normalizing nested Python suite paths. `.buildlog/verify/20261209-134451-1744/result.json`. |
+| Governance | **PASS**, 34 governance tests, the capability consistency test, docs and diff checks. `.buildlog/verify/20261209-134605-2384/result.json`. |
+| Registry | **PASS**, 259 entries and 5 consistency tests, including the executable discovery path for nested Python suites. `.buildlog/verify/20261209-134425-8855/result.json`. |
+| Impact verification | **PASS**, all 19 Python checks selected by `dev verify changed -Resume`. Step logs are under `.buildlog/verify/bounded-logs/`. |
+| Desktop responsive workspace retrieval | Query `desktop responsive workspace renderer layout breakpoints` used the public launcher on the Experimental-based checkout. First and second source hits were `workspace.dart` and `app_spacing.dart`; symbol hits included `Workspace` and `AppLayout`. The 15 results also included `lab_render_test.dart`, `refinement_visual_test.dart` and `UI_DESIGN_SYSTEM.md`. Cold: 8.43 s and 2,436 JSON characters. Warm: 4.80 s and 2,437 characters, with all 966 entries reused. Timings include launcher overhead. |
+
+The benchmark measures retrieval only. App runtimes and release packaging were
+outside this tooling change. Independent review is pending.
+
+## TDAT authoritative trust correction (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review correction verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| P0/P1 correction suite | **PASS** (`57` tests): task, execution, lock, evidence, memory, release/worktree and public launcher contracts. |
+| Registry refresh and validation | **PASS**: `258` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-233017-9008/result.json`; `34` governance tests, docs and `git diff --check`. |
+| Final correction package governance | **PASS**: `.buildlog/verify/20261208-233335-7912/result.json`; `34` governance tests and docs. |
+
+## TDAT expansion continuation verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Engineering memory, task orchestration and release suites | **PASS** (`46` tests): task orchestration, engineering memory, release/worktree safety, session locking, evidence cache and impact behavior suites. |
+| Release and worktree safety suites | **PASS** (`2` tests): isolated release simulation, no production authority, and no worktree deletion proposal. |
+| Registry refresh and validation | **PASS**: `256` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-221645-5401/result.json`, `34` governance tests, docs and `git diff --check`. |
+| Final evidence and governance pass | **PASS**: `46` focused TDAT tests plus `34` governance tests. `.buildlog/verify/20261208-222044-4780/result.json`; evidence lookup returned a conservative miss for an unknown fingerprint. |
+
+## TDAT expansion first vertical slice verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Baseline TDAT governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214328-7782/result.json` and its three-step execution directory. |
+| Focused TDAT orchestration, lock, evidence and impact suites | **PASS** (`41` tests): `tools.dev.test_task_orchestration`, `tools.dev.test_session_locking_safety`, `tools.dev.test_evidence_cache_safety`, `tools.dev.test_impact_behavior`. |
+| TDAT post-change governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214833-9038/result.json`; docs, governance and `git diff --check` passed. |
+| Test registry | **PASS**; `255` tests registered and validated after adding the TDAT feature and orchestration suite. |
+
 ## Theme `info` token & Customize Theme dialog fix verification (2026-12-08)
 
 | Check | Result and receipt |

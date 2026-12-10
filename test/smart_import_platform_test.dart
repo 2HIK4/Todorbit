@@ -37,7 +37,11 @@ void main() {
         _problem(TodorbitFileProblem.encoding),
       );
       await expectLater(
-        files.read(Uint8List(1024 * 1024 + 1)),
+        files.read(corpus['bytes-1048577']!.bytes),
+        _problem(TodorbitFileProblem.limit),
+      );
+      await expectLater(
+        files.read(Uint8List(8 * 1024 * 1024 + 1)),
         _problem(TodorbitFileProblem.limit),
       );
     },
