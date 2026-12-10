@@ -11,10 +11,12 @@ param(
   [switch]$AllowDebugDowngrade,
   [switch]$Plan,
   [switch]$Resume,
-  [int]$TimeoutSeconds = 180,
-  [int]$InactivityTimeoutSeconds = 120,
+  [switch]$FreshEvidence,
+  [ValidateRange(1, 86400)][int]$TimeoutSeconds = 180,
+  [ValidateRange(1, 86400)][int]$InactivityTimeoutSeconds = 120,
   [int]$MaxRetries = 1,
-  [string]$WorktreeReport
+  [string]$WorktreeReport,
+  [string]$OuterVerificationRetry
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -52,6 +54,7 @@ if ($Mode -in @('Full','Governance')) {
   }
   Add-Step 'python' $docArguments
   Add-Step 'python' @('-m','unittest','tools.test_dev_governance')
+  Add-Step 'python' @('-m','unittest','discover','-s','tools/dev','-p','test_repository_context.py','-k','capability')
 }
 if ($Mode -ne 'Governance') {
   if ($Mode -eq 'Full') {
@@ -97,7 +100,8 @@ if ($Mode -ne 'Governance') {
     Add-Step 'flutter' (@('test','--no-pub','--concurrency=1','--reporter=expanded') + $flutterTestPaths)
   }
   foreach ($path in @($testPaths | Where-Object { $_ -match '\.py$' })) {
-    Add-Step 'python' @('-m','unittest','discover','-s',(Split-Path -Parent $path),'-p',(Split-Path -Leaf $path))
+    $suiteDirectory = (Split-Path -Parent $path).Replace('\', '/')
+    Add-Step 'python' @('-m','unittest','discover','-s',$suiteDirectory,'-p',(Split-Path -Leaf $path))
   }
 }
 if ($Mode -eq 'Full' -or $Feature -eq 'android-updates') {
@@ -131,22 +135,6 @@ try {
   $source = (& git rev-parse HEAD).Trim()
   $porcelain = @(& git status --porcelain --untracked-files=normal)
   $dirty = [bool]$porcelain
-  $diffText = (& git diff HEAD --) -join "`n"
-  $rawScope = "$source|$Mode|$Feature|$Platform|$(@($ChangedPaths) -join ',')|$(@($Tests) -join ',')|$($porcelain -join ';')|$diffText"
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try {
-    $scopeBytes = [Text.UTF8Encoding]::new($false).GetBytes($rawScope)
-    $scopeSignature = ([BitConverter]::ToString($sha.ComputeHash($scopeBytes))).Replace('-', '').ToLowerInvariant()
-  } finally {
-    $sha.Dispose()
-  }
-  $checkpointName = "checkpoint_$($Mode.ToLowerInvariant())$(if ($Feature) { "_$Feature" })_$($Platform.ToLowerInvariant()).json"
-  $priorCheckpoint = if ($Resume) { Get-VerificationCheckpoint -Name $checkpointName } else { $null }
-  $completedKeys = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-  if ($priorCheckpoint -and $priorCheckpoint.Source -eq $source -and $priorCheckpoint.ScopeSignature -eq $scopeSignature -and $priorCheckpoint.Completed) {
-    foreach ($ck in $priorCheckpoint.Completed) { $null = $completedKeys.Add([string]$ck) }
-  }
-  $executedSuites = [Collections.Generic.List[string]]::new()
   $reusedSuites = [Collections.Generic.List[string]]::new()
   $failed = $false
 
@@ -169,7 +157,6 @@ try {
             tool = $step.tool
             arguments = @($flags.ToArray()) + @($singleTarget)
             suiteTarget = $singleTarget
-            stepKey = "flutter-test::$singleTarget"
           })
         }
         continue
@@ -178,24 +165,37 @@ try {
         tool = $step.tool
         arguments = $step.arguments
         suiteTarget = ($targets -join ' ')
-        stepKey = "flutter-test::$($targets -join ',')"
       })
     } else {
       $execUnits.Add([pscustomobject]@{
         tool = $step.tool
         arguments = $step.arguments
         suiteTarget = ''
-        stepKey = "$($step.tool)::$($step.arguments -join ' ')"
       })
     }
   }
 
   $receiptPath = Join-Path $logRoot 'result.json'
+  $retryOptions = [ordered]@{
+    Feature=$Feature; ChangedPaths=$ChangedPaths; Tests=$Tests; Platform=$Platform
+    TimeoutSeconds=$TimeoutSeconds; InactivityTimeoutSeconds=$InactivityTimeoutSeconds
+    MaxRetries=$MaxRetries; FreshEvidence=$FreshEvidence; WorktreeReport=$WorktreeReport
+  }
+  if ($Platform -in @('Android', 'All')) {
+    $retryOptions['Device'] = $Device
+    $retryOptions['JavaHome'] = $JavaHome
+    $retryOptions['AndroidSdk'] = $AndroidSdk
+    $retryOptions['GradleUserHome'] = $GradleUserHome
+    $retryOptions['AllowDebugDowngrade'] = $AllowDebugDowngrade
+  }
+  $retryCommand = if ($OuterVerificationRetry) { $OuterVerificationRetry }
+    else { Format-VerificationRetry -Mode $Mode -Options $retryOptions }
   $receipt = [ordered]@{
     schemaVersion=1; source=$source; dirty=$dirty; mode=$Mode; feature=$Feature; platform=$Platform
     plannedStepCount=$execUnits.Count; status='running'; startedAt=[DateTimeOffset]::UtcNow.ToString('o')
     finishedAt=$null; powerShell=$PSVersionTable.PSVersion.ToString()
     os=[Environment]::OSVersion.VersionString; skipped=0; steps=@(); reused=@()
+    recovery=$null; retryCommand=$null
   }
   function Write-Receipt {
     $receipt.steps = @($results.ToArray())
@@ -225,22 +225,21 @@ try {
   }
 
   foreach ($unit in $execUnits) {
-    # 1. Resume checkpoint & evidence check for single Dart suites
+    # Reuse only suites with a verified content/dependency/argument/environment receipt.
+    # Other steps run again even with -Resume because their inputs cannot be fingerprinted reliably.
     $unitFp = $null
     if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$') {
       $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
-      $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments '--no-pub --concurrency=1 --reporter=expanded'
-      $cached = if (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
+      # The test path is fingerprinted separately. Keep the actual test options in order.
+      $testOptions = $unit.arguments[1..($unit.arguments.Count - 2)] -join ' '
+      $unitFp = Get-TestCompositeFingerprint -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Arguments $testOptions
+      $cached = if (-not $FreshEvidence -and -not $unitFp.DependenciesTruncated -and (Test-IsTestEligibleForReuse -TestPath $unit.suiteTarget)) { Get-EvidenceRecord -Fingerprint $unitFp.CompositeFingerprint }
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
         $receipt.skipped++
         Write-Output "[REUSED] $($unit.suiteTarget) ($($unitFp.CompositeFingerprint.Substring(0,8)))"
         continue
       }
-    } elseif ($Resume -and $completedKeys.Contains($unit.stepKey)) {
-      $receipt.skipped++
-      Write-Output "[RESUMED-SKIP] $($unit.stepKey)"
-      continue
     }
 
     $safeSuffix = [IO.Path]::GetFileNameWithoutExtension($unit.tool)
@@ -255,9 +254,17 @@ try {
     $runRes = $null
     do {
       $attempt++
-      $resolvedTool = Resolve-StepExecutable $unit.tool
-      $null = Get-Command $resolvedTool -ErrorAction Stop
-      $runRes = Invoke-BoundedProcess -FilePath $resolvedTool -Arguments @($unit.arguments) -WorkingDirectory $repo -LogFile $log -TimeoutSeconds $unitTimeout -InactivityTimeoutSeconds $unitIdle -RepoRoot $repo
+      try {
+        $resolvedTool = Resolve-StepExecutable $unit.tool
+        $null = Get-Command $resolvedTool -ErrorAction Stop
+        $runRes = Invoke-BoundedProcess -FilePath $resolvedTool -Arguments @($unit.arguments) -WorkingDirectory $repo -LogFile $log -TimeoutSeconds $unitTimeout -InactivityTimeoutSeconds $unitIdle -RepoRoot $repo
+      } catch {
+        $message = $_.Exception.Message
+        Add-Content -LiteralPath $log -Value $message
+        $runRes = [pscustomobject]@{
+          Status='BLOCKED'; ExitCode=1; Output=$message; DurationSeconds=$null; Diagnostics=$null
+        }
+      }
 
       # Bounded single retry strictly on recoverable repo worker lock (e.g., sqlite3.dll held by crashed dart/flutter_tester)
       $isLockRetryable = ($runRes.ExitCode -ne 0) -and ($runRes.Output -match 'Failed to delete file at .*sqlite3\.dll|used by another process')
@@ -282,30 +289,20 @@ try {
       exitCode = $code
       seconds = $runRes.DurationSeconds
       attempts = $attempt
+      timeoutSeconds = $unitTimeout
+      inactivityTimeoutSeconds = $unitIdle
       log = $log
       diagnostics = $runRes.Diagnostics
     })
 
     if ($code -eq 0) {
-      $null = $completedKeys.Add($unit.stepKey)
       if ($unit.suiteTarget -and $unit.suiteTarget -match '\.dart$' -and $unitFp) {
-        $executedSuites.Add($unit.suiteTarget)
-        $srcPaths = @($ChangedPaths | Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $repo ($_.Replace('/','\')))) -and $_ -notmatch '\.md$' -and $_ -notmatch '^docs/' })
-        $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments '--no-pub --concurrency=1 --reporter=expanded' -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
-      }
-      if ($Mode -ne 'Governance') {
-        $null = Save-VerificationCheckpoint -Name $checkpointName -Checkpoint ([pscustomobject]@{
-          Timestamp = (Get-Date -Format 'o')
-          Source = $source
-          ScopeSignature = $scopeSignature
-          Mode = $Mode
-          Feature = $Feature
-          Platform = $Platform
-          Completed = @($completedKeys)
-        })
+        $null = Save-EvidenceRecord -TestPath $unit.suiteTarget -SourcePaths $srcPaths -Outcome 'PASS' -DurationSeconds $runRes.DurationSeconds -Arguments $testOptions -PreRunFingerprint $unitFp.CompositeFingerprint -LogPath $log
       }
     } else {
-      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo })
+      $receipt.recovery = Get-VerificationRecovery -Status $runRes.Status -Output $runRes.Output
+      $receipt.retryCommand = $retryCommand
+      $null = Save-FailureRecord -TestPath $(if ($unit.suiteTarget) { $unit.suiteTarget } else { $unit.tool }) -Command "$($unit.tool) $($unit.arguments -join ' ')" -RawLog $runRes.Output -LogFile $log -Status $runRes.Status -Diagnostics $(if ($runRes.Diagnostics) { $runRes.Diagnostics } else { Get-RepoWorkerDiagnostics -RepoRoot $repo }) -ExitCode $runRes.ExitCode -VerificationRetry $retryCommand -Recovery $receipt.recovery
     }
 
     Write-Receipt
@@ -316,10 +313,7 @@ try {
   $receipt.status = if ($failed) { 'failed' } else { 'passed' }
   $receipt.finishedAt = [DateTimeOffset]::UtcNow.ToString('o')
   Write-Receipt
-  if (-not $failed -and $Mode -ne 'Governance') { Clear-VerificationCheckpoint -Name $checkpointName }
   if ($failed) {
-    $retry = if ($Mode -eq 'Governance') { 'rerun Governance after fixing the failure' }
-      else { 're-run with -Resume after fixing to reuse passed checkpoints' }
-    throw "Verification failed. Evidence: $receiptPath ($retry)"
+    throw "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
   }
 } finally { Pop-Location }

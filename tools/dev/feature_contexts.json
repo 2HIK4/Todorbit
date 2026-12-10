@@ -1,4 +1,32 @@
 {
+  "tdat": {
+    "summary": "Shared developer automation, persistent execution state, task lifecycle, context, evidence, diagnostics and safe repository orchestration.",
+    "primaryRequirements": [
+      "Reuse existing TDAT modules rather than duplicating automation systems.",
+      "Persist resumable task and execution state atomically.",
+      "Never finish a task without verified evidence.",
+      "Preserve Windows, non-interactive process and worktree safety."
+    ],
+    "entryPoints": {
+      "command": ["tools/dev/dev.ps1", "tools/dev/verify.ps1"],
+      "modules": ["tools/dev/check-capability-routes.ps1", "tools/dev/repository_context.py", "tools/dev/context_capabilities.json", "tools/dev/modules/Orchestration.psm1", "tools/dev/modules/Memory.psm1", "tools/dev/modules/Release.psm1", "tools/dev/modules/Worktree.psm1", "tools/dev/modules/Harness.psm1", "tools/dev/modules/Diagnostics.psm1", "tools/dev/modules/Evidence.psm1", "tools/dev/modules/Session.psm1"],
+      "tests": ["tools/dev/test_session_locking_safety.py", "tools/dev/test_evidence_cache_safety.py", "tools/dev/test_impact_behavior.py", "tools/dev/test_task_orchestration.py", "tools/dev/test_engineering_memory.py", "tools/dev/test_release_worktree.py", "tools/dev/test_public_launcher_contracts.py", "tools/dev/test_repository_context.py"]
+    },
+    "architectureBoundaries": [
+      "All persistent orchestration state belongs under .buildlog/tdat.",
+      "Atomic writes and stale-lock recovery are mandatory.",
+      "Machine-readable JSON remains the source for resume and reporting.",
+      "Governance, release and cleanup protections cannot be bypassed."
+    ],
+    "historicalInvariants": [
+      "A passing status requires matching verification evidence.",
+      "Task state must survive process interruption and resume on exact or changed source honestly.",
+      "Only repository-scoped disposable state may be cleaned automatically."
+    ],
+    "applicableSkills": [".agents/skills/todorbit-engineering-quality/SKILL.md", ".agents/skills/todorbit-regression/SKILL.md"],
+    "documentation": ["docs/DEVELOPER_AUTOMATION_TOOLKIT.md", "docs/TODORBIT_ENGINEERING_PROTOCOL.md", "docs/TESTING.md"],
+    "fixtures": ["dev task start TDAT context validation", "dev task status", "dev task checkpoint"]
+  },
   "smart-import": {
     "summary": "Opt-in .todorbit v1 intake and one foreground draft with List, Calendar, recovery and create-only Apply.",
     "primaryRequirements": [
@@ -230,6 +258,7 @@
       "sharedPresentation": [
         "lib/features/shared/app_task_row.dart",
         "lib/features/shared/task_list_presentation.dart",
+        "lib/features/shared/app_spacing.dart",
         "lib/features/shared/item_filters.dart",
         "lib/features/search/advanced_search_dialog.dart"
       ],

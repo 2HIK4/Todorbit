@@ -1,0 +1,14 @@
+{
+  "SchemaVersion": 1,
+  "ProductionPublicationEnabled": false,
+  "PrivateSigningEnabled": false,
+  "StablePromotionEnabled": false,
+  "MandatoryGates": [
+    "Governance",
+    "Changed verification",
+    "Package configuration",
+    "Signing prerequisites",
+    "Owner approval",
+    "Stable-promotion compatibility"
+  ]
+}

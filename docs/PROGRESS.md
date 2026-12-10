@@ -1,5 +1,81 @@
 # Progress
 
+## Desktop responsive task-list width (2026-12-09)
+
+On `fix/desktop-responsive-layout`, based on Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`, removed the shared 1120 dp
+maximum-width wrapper from Windows task-list views. Today, All Tasks, Anytime,
+Categories, Projects and saved views now use the available workspace width;
+Calendar already expands independently. Kept bounded forms and the Android
+mobile shell unchanged. Updated the design-system guidance and added geometry
+coverage for 800, 1440, 1920 and 3440 logical-pixel widths.
+
+Verification: the responsive workspace widget file passed (3 tests); the
+mobile workspace file passed (27 tests); TDAT governance passed (34 tests);
+test registry validation passed (258 entries); Dart LSP reported no errors.
+The initial TDAT analyzer stalled after 120 seconds; the retry with a 300-second
+inactivity timeout passed analysis, formatting and the responsive widget tests.
+The Windows Dev Debug build then succeeded and launched as PID 28516 with a
+fresh isolated profile. Its executable and source hashes, profile path, and
+owner checklist are in [Manual acceptance](MANUAL_ACCEPTANCE.md#desktop-task-list-responsive-layout).
+The owner reported visual acceptance passed on 2026-12-09; no screenshots were
+attached. No unrelated process was stopped.
+
+## TDAT Repository Intelligence Lite review corrections (2026-12-09)
+
+The existing `feature/tdat-repository-intelligence-lite` worktree retains
+reviewed commit `f19f41f6d9303e5ed68ee36b23be0150fb152724` and its receipts.
+Corrections cover resume evidence, PowerShell retry quoting, repository
+metadata rendering, and capability governance. Retain the worktree for
+independent re-review. See the [verification ledger](TEST_RUN_LEDGER.md).
+The final governance follow-up uses the PowerShell AST to detect literal
+routes regardless of their quoting or layout within the documented dispatch.
+
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+Branch `feature/tdat-repository-intelligence-lite` starts at Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`. It adds a worktree-local lexical
+index, bounded context search, command discovery and scoped verification retry
+receipts. The desktop responsive workspace benchmark used this checkout.
+Keep the implementation worktree for independent review. See the
+[toolkit guide](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context) and
+[verification ledger](TEST_RUN_LEDGER.md).
+
+## TDAT trust correction checkpoint (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review corrections (2026-12-08)
+
+- Applied P0/P1 corrections on `codex/tdat-expansion` after independent review.
+- Added 57-test correction suite covering task/evidence integrity, pointer locking, memory trust, release/worktree safety and public launcher contracts.
+- Committed correction set as `e24693f`.
+- Remaining limitation: release gate evidence-binding and full CI/artifact reconciliation remain incomplete and explicitly blocked.
+
+## TDAT expansion continuation (2026-12-08)
+
+- Final evidence and failure-signature hardening passed with `46` TDAT tests and `34` governance tests.
+- Added `TDAT_CODEX_REVIEW.md` for independent Codex review and preserved `codex/tdat-expansion`.
+- Added conservative worktree planning via `dev worktree status|plan`; cleanup remains disabled and dirty/protected work is preserved.
+- Added non-production release planning via `dev release plan|preflight|status|simulate|doctor` and centralized `release_policy.json`; private signing and publication are disabled.
+- Verified remote Experimental remains at `origin/feature/todorbit-beta27-refinement` (`2c64927`); the existing isolated branch `codex/tdat-expansion` remains based on that tip.
+- Added persistent engineering memory with `dev memory list|search|add`, provenance and kind classification.
+- Added compact, changes and architecture context command surfaces while preserving existing feature context behavior.
+- Added execution-step dependency guards and bounded retry attempts.
+- Integrated active task state and verification evidence into agent handoff.
+- Added primary-error, exit-code and operational/implementation classification fields to failure records.
+
+## TDAT expansion first vertical slice (2026-12-08)
+
+- Established isolated worktree `codex/tdat-expansion` from verified Experimental `2c64927639e175342077bd7ed312f5a061dd205a`.
+- Added shared persistent execution/task orchestration in `tools/dev/modules/Orchestration.psm1` and `dev task` commands for start, status, checkpoint, pause, resume, verify, finish and report.
+- Persisted machine-readable execution/task state atomically under `.buildlog/tdat/`.
+- Added TDAT context registration with Git baseline and context-freshness metadata.
+- Recorded the capability audit in `docs/TDAT_CAPABILITY_MATRIX.md` and updated the TDAT command reference.
+- Baseline worktree package configuration was repaired with `dev doctor --repair`.
+- Verification: `41` focused TDAT tests passed; governance passed `34` tests; registry validation passed `255` tests.
+- Remaining work: complete execution dependencies/retries/cancellation/concurrency, diagnostics classification, engineering memory, broader worktree/task integration and release simulation foundations.
+
 ## Theme `info` token & Customize Theme dialog layout fix (2026-12-08)
 
 Completed the two theme and dialog refinements on `feature/todorbit-beta27-refinement`:

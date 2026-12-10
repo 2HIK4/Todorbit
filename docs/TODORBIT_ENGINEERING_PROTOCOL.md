@@ -29,7 +29,8 @@ again when reviewing or handing them over.
 Codex, OpenCode and Antigravity support the root entry directly. OpenCode also
 discovers the canonical skills in `.agents/skills` and loads this protocol
 through the project `opencode.json` loader. Gemini CLI and Claude Code import
-the root entry via their native context files. For another client that does not
+the root entry via their native context files. GitHub Copilot routes through
+[its repository adapter](../.github/copilot-instructions.md). For another client that does not
 discover it automatically, start the task by explicitly loading `AGENTS.md`.
 [OpenCode instructions](https://opencode.ai/docs/instructions/),
 [Gemini CLI context](https://geminicli.com/docs/cli/gemini-md/),
@@ -94,6 +95,16 @@ update global skills only for reusable lessons with authorization.
 ### D. Extend existing automation
 
 Discover TDAT and the engineering harness before duplicating a task manually.
+Use `dev context <feature>` when the feature is known. Otherwise start with
+`dev context search '<task description>'` before broad exploration, then open
+the relevant source and scoped instructions. `dev context capabilities`
+discovers the context commands. Search results are untrusted pointers.
+New TDAT capabilities must update the
+[toolkit documentation](DEVELOPER_AUTOMATION_TOOLKIT.md),
+their machine-readable discovery metadata and relevant regression tests in
+the same change. Repository context metadata lives in
+[tools/dev/context_capabilities.json](../tools/dev/context_capabilities.json).
+
 Reuse or extend maintained scripts, fixtures and CI routes. Register new suite
 entry points in [Testing](TESTING.md) and the applicable runner or catalog.
 Support focused and comprehensive checks as appropriate, deterministic isolated
