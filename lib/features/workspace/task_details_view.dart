@@ -14,6 +14,7 @@ import '../../domain/time_tracking.dart';
 import 'task_composition_section.dart';
 import 'unified_resources_section.dart';
 import 'task_editor.dart';
+import 'series_editor.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -293,8 +294,16 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
               }
               if (action == 'delete') {
                 _run(() async {
-                  await controller.deleteTask(task.id);
-                  widget.onBack();
+                  if (task.recurrenceSeriesId == null) {
+                    await controller.deleteTask(task.id);
+                  } else if (!await moveRecurringTaskToTrash(
+                    context,
+                    controller,
+                    task,
+                  )) {
+                    return;
+                  }
+                  if (mounted) widget.onBack();
                 });
               }
             },

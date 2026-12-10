@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[1] / "docs" / "import-protocol"
 SCHEMA = ROOT / "schemas" / "todorbit-import-v1.schema.json"
+SCHEMA_V2 = ROOT / "schemas" / "todorbit-import-v2.schema.json"
 
 
 class SmartImportSchemaTest(unittest.TestCase):
@@ -19,15 +20,22 @@ class SmartImportSchemaTest(unittest.TestCase):
     def setUpClass(cls):
         cls.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
         cls.validator = Draft202012Validator(cls.schema, format_checker=FormatChecker())
+        cls.schema_v2 = json.loads(SCHEMA_V2.read_text(encoding="utf-8"))
+        cls.validator_v2 = Draft202012Validator(cls.schema_v2, format_checker=FormatChecker())
         cls.example = json.loads((ROOT / "examples/minimal.todorbit").read_text(encoding="utf-8"))
 
     def test_public_schema_and_examples(self):
         Draft202012Validator.check_schema(self.schema)
+        Draft202012Validator.check_schema(self.schema_v2)
         examples = sorted((ROOT / "examples").glob("*.todorbit"))
-        self.assertGreaterEqual(len(examples), 8)
+        self.assertGreaterEqual(len(examples), 9)
         for example in examples:
             with self.subTest(fixture=example.name):
-                self.validator.validate(json.loads(example.read_text(encoding="utf-8")))
+                payload = json.loads(example.read_text(encoding="utf-8"))
+                validator = (
+                    self.validator_v2 if payload.get("version") == 2 else self.validator
+                )
+                validator.validate(payload)
 
     def test_schema_negative_controls_reject_the_expected_keyword(self):
         for key, value, keyword in [

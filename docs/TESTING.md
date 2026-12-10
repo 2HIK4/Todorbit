@@ -4,6 +4,24 @@ Run commands from the repository root in PowerShell. Resolve dependencies with
 `flutter pub get` after checkout/dependency changes. `--no-pub` below assumes that
 has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 
+## TDAT and fallback verification
+
+Use TDAT as the primary automated route. Reuse eligible evidence and run the
+smallest checks that cover the affected boundaries. Extend TDAT where the
+capability is useful beyond the current check and reasonably efficient to
+implement.
+
+If TDAT cannot reasonably cover a mandatory verification, use the minimum
+external check needed to determine whether release can proceed safely. For
+every such invocation, record the TDAT gap, the release requirement that makes
+the check necessary, and the actual command, result and evidence in the test
+ledger. Defer optional checks outside TDAT.
+
+Usage limits can suspend work at a safe checkpoint. Record outstanding
+mandatory checks as release blockers. Preserve security, data integrity,
+migration, compatibility and all mandatory gates. Record owner manual
+acceptance separately from automated results.
+
 ## Choose checks by changed boundary
 
 Before testing, read the repository instructions and relevant feature guidance,
@@ -160,6 +178,13 @@ schema, backup, data-preservation or release-integrity gates to save resources.
 
 ## Governance checks
 
+To check a saved Markdown task report, run
+`./tools/dev/verify.ps1 -Mode Governance -WorktreeReport <path>`.
+The existing docs step checks the closure block for each reported checkout,
+including required fields, commit format and disposition. Verify commit
+reachability, preservation and checkout status during task closure.
+See the [canonical worktree policy](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle).
+
 Run these commands from the repository root with Git, Python and PowerShell.
 
 ```powershell
@@ -167,13 +192,23 @@ Run these commands from the repository root with Git, Python and PowerShell.
 .\dev verify governance
 ```
 
+Governance also checks that TDAT repository context commands and examples match
+their [machine-readable metadata](../tools/dev/context_capabilities.json).
+Run `.\dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py`
+for the focused index, ranking, caching and worktree-isolation tests.
+
 The same mode runs in the always-on Docs, Contracts and Security Hygiene job before the dependent Flutter checks. Full includes those
 checks and the on-demand `all-host` workflow includes the validator and Python
 tests. Governance mode covers these deterministic contracts:
 
-- Native Claude and Gemini imports, root links to the protocol and canonical
-  skills, scoped Git-discoverable instructions, and basic repository skill
-  metadata and reference paths.
+- Native Claude and Gemini imports, root links to the protocol, OpenCode guide
+  and canonical skills, scoped Git-discoverable instructions, and basic
+  repository skill metadata and reference paths.
+- The OpenCode project loader, its protocol instruction, canonical skill routes,
+  required approval rules and last-match ordering. Duplicate `.opencode` skill
+  copies or a conflicting nested loader fail the check.
+- The loaded protocol still owns the agent task contract, task-status vocabulary
+  and Definition of Done.
 - Inline local link destinations in maintained routing documents and the
   architecture map's path references. External URLs, Markdown heading anchors
   and reference-style links are outside this lightweight check.
@@ -184,6 +219,16 @@ tests. Governance mode covers these deterministic contracts:
   temporary repositories and synthetic inputs.
 - Local Git diff whitespace checks. On a clean CI checkout the local diff
   is empty. CI runs the repository contract checks against the checkout.
+
+`python tools/dev/check-opencode.py --require-cli` is a read-only local check of
+the running OpenCode service. It confirms that the project loader and protocol
+instruction are active, the canonical skills resolve to this repository, the
+built-in `build` agent has every project approval rule, `plan` is registered, and
+the read-only `reviewer` subagent carries the expected effective denials. It
+evaluates 46 representative permission cases without invoking a model. It skips
+with an explicit message when no OpenCode CLI is installed; Governance does not
+depend on the desktop client. Run it after an OpenCode upgrade, a skill ID change
+or a loader change.
 
 Register Flutter test groups in [the feature catalog](../tools/dev/features.json).
 Register a new independent tool suite in the applicable runner/CI route and in

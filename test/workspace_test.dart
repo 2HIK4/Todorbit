@@ -264,6 +264,55 @@ void main() {
         tasks.where((task) => task.title == 'Daily reading').length,
         greaterThan(1),
       );
+
+      controller.navigate(WorkspaceView.all);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Recurring series actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit series'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SeriesEditorDialog), findsOneWidget);
+      expect(find.byType(TaskEditor), findsNothing);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Daily reading').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Task actions').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to Trash…'));
+      await tester.pumpAndSettle();
+      expect(find.text('This occurrence only'), findsOneWidget);
+      expect(
+        find.text('This occurrence and all future occurrences'),
+        findsOneWidget,
+      );
+      expect(find.text('Entire recurring series'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Recurring series actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move entire series to Trash'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('past and future occurrences'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        (await repository.tasks()).map((task) => task.id),
+        unorderedEquals(tasks.map((task) => task.id)),
+      );
+
+      await tester.tap(find.byTooltip('Recurring series actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move entire series to Trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move series to Trash'));
+      await tester.pumpAndSettle();
+      expect(await repository.tasks(), isEmpty);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await database.close();

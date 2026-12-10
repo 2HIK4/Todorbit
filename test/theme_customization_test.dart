@@ -11,6 +11,7 @@ import 'package:life_manager/data/appearance_preference_store.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/domain/appearance.dart';
 import 'package:life_manager/features/settings/theme_dialog.dart';
+import 'package:life_manager/features/shared/app_theme_tokens.dart';
 
 void main() {
   testWidgets(
@@ -287,6 +288,98 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    },
+  );
+
+  test('info token orders after border, defaults legacy themes, and drives import tokens', () {
+    final borderIdx = ThemePalette.keys.indexOf('border');
+    final infoIdx = ThemePalette.keys.indexOf('info');
+    final successIdx = ThemePalette.keys.indexOf('success');
+    expect(infoIdx, borderIdx + 1);
+    expect(successIdx, infoIdx + 1);
+
+    final fullJson = const ThemeCustomization().toJson();
+    final legacyLight = Map<String, dynamic>.from(fullJson['light'] as Map)
+      ..remove('info');
+    final legacyDark = Map<String, dynamic>.from(fullJson['dark'] as Map)
+      ..remove('info');
+    final legacyPreset = Map<String, dynamic>.from(legacyLight);
+    final legacyTheme = {
+      ...fullJson,
+      'light': legacyLight,
+      'dark': legacyDark,
+      'presets': {'Legacy Light': legacyPreset},
+    };
+
+    final restored = ThemeCustomization.fromJson(legacyTheme);
+    expect(restored.light['info'], ThemePalette.light['info']);
+    expect(restored.dark['info'], ThemePalette.dark['info']);
+    expect(
+      restored.presets['Legacy Light']!['info'],
+      ThemePalette.light['info'],
+    );
+
+    final customPalette = ThemePalette.light.withColor(
+      'info',
+      const Color(0xFF7C3AED),
+    );
+    final customTokens = TodorbitThemeTokens.fromPalette(
+      Brightness.light,
+      customPalette,
+    );
+    expect(customTokens.importProposedAccent, const Color(0xFF7C3AED));
+    expect(
+      customTokens.importProposedFill,
+      isNot(TodorbitThemeTokens.light().importProposedFill),
+    );
+  });
+
+  testWidgets(
+    'Customize Theme shows Information between Border and Success and clips scroll above footer',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final controller = AppController(LifeRepository(database));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appControllerProvider.overrideWith((ref) => controller)],
+          child: const MaterialApp(home: Scaffold(body: ThemeDialog())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Border'),
+        50,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      final borderY = tester.getTopLeft(find.text('Border')).dy;
+      final infoY = tester.getTopLeft(find.text('Information')).dy;
+      final successY = tester.getTopLeft(find.text('Success')).dy;
+      expect(infoY, greaterThan(borderY));
+      expect(successY, greaterThan(infoY));
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('theme-info-preview-card')),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      final previewRect = tester.getRect(
+        find.byKey(const ValueKey('theme-info-preview-card')),
+      );
+      final saveRect = tester.getRect(find.text('Save changes'));
+      final clipRect = tester.getRect(find.byType(ClipRect).first);
+      expect(previewRect.bottom, lessThanOrEqualTo(clipRect.bottom + 0.1));
+      expect(previewRect.bottom, lessThan(saveRect.top));
+      expect(find.text('Customize Theme'), findsOneWidget);
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      expect(find.text('Save changes').hitTestable(), findsOneWidget);
     },
   );
 }

@@ -637,46 +637,76 @@ class _CalendarWeekViewState extends State<CalendarWeekView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in visible)
-          SizedBox(
-            height: lineHeight,
-            child: Tooltip(
-              message:
-                  '${item.allDay ? 'All day' : item.subtitle ?? 'Planned task'} · ${item.displayTitle}',
-              child: InkWell(
-                onTap: item.readOnly ? null : () => widget.onItemTap(item),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.small,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        item.allDay
-                            ? iconForKey(item.iconName, Icons.event_outlined)
-                            : item.subtitle == 'Deadline'
-                            ? Icons.flag_outlined
-                            : Icons.task_alt_outlined,
-                        size: 14,
-                        color: scheme.onSurfaceVariant,
+          Builder(
+            builder: (context) {
+              final importStyle = resolveCalendarImportStyle(context, item);
+              return SizedBox(
+                height: lineHeight,
+                child: Tooltip(
+                  message:
+                      '${item.allDay ? 'All day' : item.subtitle ?? 'Planned task'} · ${item.semanticSummary}',
+                  child: InkWell(
+                    onTap: item.readOnly ? null : () => widget.onItemTap(item),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 1,
                       ),
-                      const SizedBox(width: AppSpacing.small),
-                      Expanded(
-                        child: Text(
-                          item.displayTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            decoration: item.isCancelled
-                                ? TextDecoration.lineThrough
-                                : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.small,
+                      ),
+                      decoration: importStyle == null
+                          ? null
+                          : BoxDecoration(
+                              color: importStyle.fill,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: importStyle.border,
+                                width: item.readOnly ? 0.8 : 1.2,
+                              ),
+                            ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            importStyle?.icon ??
+                                (item.allDay
+                                    ? iconForKey(
+                                        item.iconName,
+                                        Icons.event_outlined,
+                                      )
+                                    : item.subtitle == 'Deadline'
+                                    ? Icons.flag_outlined
+                                    : Icons.task_alt_outlined),
+                            size: 13,
+                            color:
+                                importStyle?.foreground ??
+                                scheme.onSurfaceVariant,
                           ),
-                        ),
+                          const SizedBox(width: AppSpacing.small),
+                          Expanded(
+                            child: Text(
+                              item.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: importStyle?.foreground,
+                                fontWeight:
+                                    importStyle != null && !item.readOnly
+                                    ? FontWeight.w600
+                                    : null,
+                                decoration: item.isCancelled
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         if (items.length > 2)
           SizedBox(

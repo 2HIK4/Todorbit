@@ -7,12 +7,93 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
 import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/life_repository.dart';
+import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/features/calendar/event_editor.dart';
 import 'package:life_manager/features/shared/anchored_select_field.dart';
 import 'package:life_manager/features/shared/event_color_picker.dart';
 import 'package:life_manager/features/shared/weekdays.dart';
 
 void main() {
+  testWidgets('future event edits preserve the repeat interval', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 700));
+    final db = AppDatabase(NativeDatabase.memory());
+    final repo = LifeRepository(db);
+    final controller = AppController(repo);
+    try {
+      final first = await repo.addEvent(
+        EventDraft(
+          title: 'Seminar',
+          startsAt: DateTime(2026, 10, 19, 9),
+          endsAt: DateTime(2026, 10, 19, 10),
+          repeat: const EventRepeat(kind: EventRepeatKind.daily, interval: 3),
+        ),
+      );
+      final occurrence = (await repo.eventOccurrences(
+        '2026-10-22',
+        '2026-10-23',
+      )).single;
+      await controller.refresh();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appControllerProvider.overrideWith((ref) => controller)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: EventEditor(
+                event: occurrence,
+                initialDay: occurrence.startsAt.toLocal(),
+                onClose: () {},
+                protectUnsavedEdits: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final title = find.widgetWithText(TextField, 'Title *');
+      await tester.enterText(title, 'Unsaved occurrence title');
+      await tester.tap(find.text('This + future'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(title).controller!.text,
+        'Unsaved occurrence title',
+      );
+      await tester.enterText(title, 'Seminar');
+      await tester.tap(find.text('This + future'));
+      await tester.pumpAndSettle();
+      await tester.enterText(title, 'Updated seminar');
+      await tester.tap(find.text('Save event'));
+      await tester.pumpAndSettle();
+      final generations = await repo.events();
+      expect(
+        generations.singleWhere((event) => event.id == first.id).title,
+        'Seminar',
+      );
+      expect(
+        generations
+            .singleWhere((event) => event.id != first.id)
+            .repeat
+            ?.interval,
+        3,
+      );
+      expect(
+        (await repo.eventOccurrences(
+          '2026-10-22',
+          '2026-10-27',
+        )).map((event) => event.nominalDate),
+        ['2026-10-22', '2026-10-25'],
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await db.close();
+      await tester.binding.setSurfaceSize(null);
+    }
+  });
+
   testWidgets(
     'event form keeps focused title label inside dialog and opens category below',
     (tester) async {

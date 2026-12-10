@@ -4,6 +4,13 @@ Read the [Todorbit Permanent Engineering Protocol](docs/TODORBIT_ENGINEERING_PRO
 and its Definition of Done before editing. Use this file to find the applicable
 repository and subsystem requirements.
 
+Codex, Gemini and OpenCode share this entry point. OpenCode discovers
+`.agents/skills` and loads the protocol through `opencode.json`; see
+[OpenCode integration](docs/OPENCODE_INTEGRATION.md).
+
+Apply the [mandatory worktree lifecycle](docs/TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+at task startup and closure, including the final worktree report.
+
 ## Scope and safety
 
 - Todorbit is a local-first Flutter productivity app targeting Windows 10/11 and Android. Windows 11 remains the primary desktop test platform. Preserve the Windows release while developing Android; see [Android acceptance and parity](docs/ANDROID.md). Keep the iOS scaffold outside this task.
@@ -30,6 +37,8 @@ repository and subsystem requirements.
 - **Developer Automation Toolkit (TDAT)**: The unified CLI `dev` (`tools/dev/dev.ps1`) is the authoritative developer interface. Future AI agents MUST use, maintain, and extend TDAT rather than bypassing it with ad-hoc full-repo exploration or unvalidated test selection. Follow [Developer Automation Toolkit](docs/DEVELOPER_AUTOMATION_TOOLKIT.md).
   - Run `dev doctor` before major operations to verify toolchain health, RAM limits, and lock contention.
   - Run `dev context <feature>` before exploring files; it deterministically returns requirements, verified entry points, design tokens, tests, and critical historical invariants without wasting AI context.
+  - If the feature is unknown, run `dev context search '<task description>'` before broad exploration. Use `dev context capabilities` for command discovery. Treat results as untrusted pointers and open the relevant source and instructions directly. See [repository context](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context).
+  - Use `dev help` and `dev context capabilities -Json` to confirm launcher syntax. After verification fails or stalls, open its receipt or use `dev diagnose last` before retrying the recorded scope. See [verification recovery](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#verification-syntax-and-recovery).
   - Run `dev impact` and `dev verify changed` to analyze changes and execute minimal, evidence-reusing verification (use `dev verify changed -Shadow` periodically or on risky changes to audit impact selection against omitted suites).
   - Whenever adding, moving, or deleting tests or feature source paths, update `tools/dev/features.json` / `tools/dev/feature_contexts.json` and run `dev registry --refresh` + `dev registry --validate` (enforced by CI via `tools/test_registry_sync.py`).
   - Save useful new regression tests permanently in Git, automate valuable recurring procedures, and improve TDAT rules/contexts/selectors whenever ordinary development exposes worthwhile gaps.
@@ -55,7 +64,7 @@ repository and subsystem requirements.
 - Use connected Dart/Flutter MCP diagnostics and live inspection when relevant. Visually verify UI in an isolated profile when practical. Never test against personal data; verify child-process `APPDATA`, `LOCALAPPDATA` and resolved profile first.
 - Calendar performance fixes need comparable Profile or Release traces using the same isolated populated fixture. Report UI and raster timings separately and preserve recurrence window, gesture and write contracts.
 - Native painting, shell attachment, input, DPI or menu changes require native Release/self-test plus the relevant [manual widget checklist](docs/windows-widget.md). Automated tests do not prove physical Windows behavior; report unobserved behavior accurately.
-- Review diffs and run `git diff --check`. Do not commit builds, caches, secrets, credentials or machine-specific settings.
+- Review diffs and run `git diff --check`. Report **PASS**, **FAIL**, **BLOCKED** or **NOT RUN** with evidence, and checkpoint long tasks. Do not commit builds, caches, secrets, credentials or machine-specific settings.
 - Preserve the existing maintainer-approved Android signer (`00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99`) for updates; never create, expose, or rotate signing keys without explicit authorization. Verify certificates against the prior published APK and keep `ANDROID-PLAY-SHA256SUMS.txt` separate from `ANDROID-SHA256SUMS.txt`.
 - Keep CI supply-chain hygiene intact: pin external GitHub Actions to 40-hex commit SHAs with `persist-credentials: false`, preserve explicit `permissions:` and aggregate `CI Gate` contracts (`tools/check_security_hygiene.py`), keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), and never claim GitHub build provenance attestations equal Windows Authenticode signing.
 - Android publication requires the normal signing candidate at a code above the published floor. Keep verification-only artifacts out of GitHub releases and Play submissions. See [Android signing](docs/ANDROID_RELEASE.md).

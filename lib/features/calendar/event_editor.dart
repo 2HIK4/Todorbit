@@ -92,6 +92,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
   ];
   late final TextEditingController title;
   late final TextEditingController notes;
+  final repeatInterval = TextEditingController(text: '1');
   List<EventDetail> details = [];
   List<EventDetailType> detailTypes = [];
   late DateTime start;
@@ -112,6 +113,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
   AlarmRule? initialAlarmRule;
   _EventEditScope editScope = _EventEditScope.occurrence;
   bool busy = false;
+  bool choosingScope = false;
   final exitGuard = GlobalKey<UnsavedEditorGuardState>();
   late String initialDraft;
   String get draftKey => jsonEncode([
@@ -121,6 +123,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
     end.toIso8601String(),
     allDay,
     repeatKind?.name,
+    repeatInterval.text,
     weekdays.toList()..sort(),
     repeatUntil?.toIso8601String(),
     categoryId,
@@ -221,16 +224,24 @@ class _EventEditorState extends ConsumerState<EventEditor> {
           ) ??
           !widget.protectUnsavedEdits);
 
+  void _loadRepeat(EventRepeat? repeat) {
+    repeatKind = repeat?.kind;
+    repeatInterval.text = (repeat?.interval ?? 1).toString();
+    weekdays = {...?repeat?.weekdays};
+    repeatUntil = repeat?.untilDate == null
+        ? null
+        : DateTime.parse(repeat!.untilDate!);
+  }
+
   void _initFromEvent() {
+    editScope = _EventEditScope.occurrence;
+    endEdited = false;
+    suggestedEnd = null;
     title.text = widget.event?.title ?? '';
     notes.text = widget.event?.notes ?? '';
     details = List.of(widget.event?.details ?? const []);
     allDay = widget.event?.allDay ?? false;
-    repeatKind = widget.event?.repeat?.kind;
-    weekdays = {...?widget.event?.repeat?.weekdays};
-    repeatUntil = widget.event?.repeat?.untilDate == null
-        ? null
-        : DateTime.parse(widget.event!.repeat!.untilDate!);
+    _loadRepeat(widget.event?.repeat);
     categoryId = widget.event?.categoryId;
     projectId = widget.event?.projectId;
     colorValue = widget.event?.colorValue;
@@ -295,6 +306,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
     widget.navigationController?.detach(confirmLeave);
     title.dispose();
     notes.dispose();
+    repeatInterval.dispose();
     super.dispose();
   }
 
@@ -613,6 +625,15 @@ class _EventEditorState extends ConsumerState<EventEditor> {
     }
     setState(() => busy = true);
     try {
+      final editsRepeat =
+          widget.event?.nominalDate == null ||
+          editScope != _EventEditScope.occurrence;
+      final interval = int.tryParse(repeatInterval.text.trim());
+      if (editsRepeat &&
+          repeatKind != null &&
+          (interval == null || interval < 1)) {
+        throw const FormatException('Enter a positive repeat interval.');
+      }
       final draft = EventDraft(
         title: title.text,
         notes: notes.text,
@@ -641,14 +662,14 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                 initialAlarmRule != null
             ? initialAlarmRule!.updatedAt
             : 'new',
-        repeat:
-            (widget.event?.nominalDate != null &&
-                    editScope == _EventEditScope.occurrence) ||
-                repeatKind == null
+        repeat: !editsRepeat || repeatKind == null
             ? null
             : EventRepeat(
                 kind: repeatKind!,
-                weekdays: weekdays,
+                interval: interval!,
+                weekdays: repeatKind == EventRepeatKind.weekdays
+                    ? weekdays
+                    : const {},
                 untilDate: repeatUntil == null ? null : localDate(repeatUntil!),
               ),
       );
@@ -807,7 +828,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
             title: const Text('End this event series?'),
             content: Text(
               'End "${event!.title}" before ${event.nominalDate}? '
-              'Earlier lectures will remain in the calendar.',
+              'Earlier occurrences will remain in the calendar.',
             ),
             actions: [
               TextButton(
@@ -875,53 +896,62 @@ class _EventEditorState extends ConsumerState<EventEditor> {
   }
 
   Future<void> _chooseScope(_EventEditScope value) async {
-    if (value != _EventEditScope.series) {
-      final occurrence = widget.event!;
+    final occurrence = widget.event;
+    if (value == editScope || occurrence == null || choosingScope) return;
+    choosingScope = true;
+    final reviewedDraft = draftKey;
+    try {
+      if (reviewedDraft != initialDraft) {
+        final decision = await askUnsavedEditorDecision(
+          context,
+          canSave: false,
+        );
+        if (decision != UnsavedEditorDecision.discard) return;
+      }
+      if (!mounted || widget.event != occurrence || draftKey != reviewedDraft) {
+        return;
+      }
+      final controller = ref.read(appControllerProvider);
+      final source = value == _EventEditScope.series
+          ? (await controller.repository.events()).firstWhere(
+              (event) => event.id == occurrence.id,
+            )
+          : occurrence;
+      if (!mounted || widget.event != occurrence || draftKey != reviewedDraft) {
+        return;
+      }
       setState(() {
         editScope = value;
-        title.text = occurrence.title;
-        notes.text = occurrence.notes;
-        details = List.of(occurrence.details);
-        start = occurrence.startsAt.toLocal();
-        end = occurrence.endsAt.toLocal();
+        title.text = source.title;
+        notes.text = source.notes;
+        details = List.of(source.details);
+        start = source.startsAt.toLocal();
+        end = source.endsAt.toLocal();
         endEdited = false;
         suggestedEnd = null;
-        allDay = occurrence.allDay;
-        repeatKind = occurrence.repeat?.kind;
-        weekdays = {...?occurrence.repeat?.weekdays};
-        repeatUntil = occurrence.repeat?.untilDate == null
-            ? null
-            : DateTime.parse(occurrence.repeat!.untilDate!);
-        categoryId = occurrence.categoryId;
-        colorValue = occurrence.colorValue;
-        iconName = occurrence.iconName;
-        reminderMinutes = occurrence.reminderMinutes;
+        allDay = source.allDay;
+        _loadRepeat(source.repeat);
+        if (categoryId != source.categoryId || projectId != source.projectId) {
+          organizationPickerRevision++;
+        }
+        categoryId = source.categoryId;
+        projectId = source.projectId;
+        colorValue = source.colorValue;
+        iconName = source.iconName;
+        reminderMinutes = source.reminderMinutes;
+        initialAlarmRule = eventAlarmRule(source, controller.alarmRules);
+        alarm = initialAlarm = initialAlarmRule?.config ?? const AlarmConfig();
+        initialDraft = draftKey;
       });
-      return;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open the event series: $error')),
+        );
+      }
+    } finally {
+      choosingScope = false;
     }
-    final original = (await ref.read(appControllerProvider).repository.events())
-        .firstWhere((event) => event.id == widget.event!.id);
-    if (!mounted) return;
-    setState(() {
-      editScope = value;
-      title.text = original.title;
-      notes.text = original.notes;
-      details = List.of(original.details);
-      start = original.startsAt.toLocal();
-      end = original.endsAt.toLocal();
-      endEdited = false;
-      suggestedEnd = null;
-      allDay = original.allDay;
-      repeatKind = original.repeat?.kind;
-      weekdays = {...?original.repeat?.weekdays};
-      repeatUntil = original.repeat?.untilDate == null
-          ? null
-          : DateTime.parse(original.repeat!.untilDate!);
-      categoryId = original.categoryId;
-      colorValue = original.colorValue;
-      iconName = original.iconName;
-      reminderMinutes = original.reminderMinutes;
-    });
   }
 
   @override
@@ -985,7 +1015,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                             segments: const [
                               ButtonSegment(
                                 value: _EventEditScope.occurrence,
-                                label: Text('This date'),
+                                label: Text('This occurrence'),
                               ),
                               ButtonSegment(
                                 value: _EventEditScope.future,
@@ -993,7 +1023,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                               ),
                               ButtonSegment(
                                 value: _EventEditScope.series,
-                                label: Text('Remaining series'),
+                                label: Text('Entire series'),
                               ),
                             ],
                             selected: {editScope},
@@ -1414,6 +1444,21 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                       ],
                       if (repeatKind != null) ...[
                         const SizedBox(height: 8),
+                        TextField(
+                          controller: repeatInterval,
+                          decoration: const InputDecoration(
+                            labelText: 'Repeat interval',
+                          ),
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          enabled:
+                              widget.event?.nominalDate == null ||
+                              editScope != _EventEditScope.occurrence,
+                          onChanged: (_) => changed(),
+                        ),
+                        const SizedBox(height: 8),
                         AnchoredSelectField<bool>(
                           key: ValueKey(
                             'recurrence-ends-${repeatUntil != null}',
@@ -1501,7 +1546,7 @@ class _EventEditorState extends ConsumerState<EventEditor> {
                       if (widget.event?.nominalDate != null)
                         const PopupMenuItem(
                           value: 'end',
-                          child: Text('End series from this date'),
+                          child: Text('End this and future occurrences'),
                         ),
                       const PopupMenuItem(
                         value: 'duplicate',

@@ -15,6 +15,7 @@ import '../../domain/smart_import/import_draft.dart';
 import '../../domain/smart_import/import_plan.dart';
 import '../calendar/calendar_models.dart';
 import '../shared/app_spacing.dart';
+import '../shared/app_theme_tokens.dart';
 import '../shared/status_notice.dart';
 import 'import_calendar_preview.dart';
 import 'import_list_preview.dart';
@@ -676,52 +677,335 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
     );
   }
 
-  Future<void> _issues(ImportPlan plan) async {
+  String? _matchingLiveDestinationId(ImportReviewRow row, ImportPlan plan) {
+    if (row.kind == ImportKind.category) {
+      return widget.app.categories
+          .where((c) => c.name.toLowerCase() == row.title.toLowerCase())
+          .firstOrNull
+          ?.id;
+    }
+    if (row.kind == ImportKind.project) {
+      final catId = row.text('categoryId');
+      final mappedCat = catId == null ? null : plan.content.destinations[catId];
+      return widget.app.projects
+          .where(
+            (p) =>
+                p.name == row.title &&
+                (mappedCat == null || p.categoryId == mappedCat),
+          )
+          .firstOrNull
+          ?.id;
+    }
+    return null;
+  }
+
+  Future<void> _issues(ImportPlan initialPlan) async {
     if (!_allowed) return;
-    final issue = await showDialog<ImportDiagnostic>(
+    final actionResult = await showDialog<({ImportDiagnostic? focus, bool apply})>(
       context: context,
       useRootNavigator: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Review issues'),
-        content: SizedBox(
-          width: AppLayout.dialogWideWidth,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: plan.diagnostics.length,
-            itemBuilder: (context, index) {
-              final issue = plan.diagnostics[index];
-              final row = issue.row == null ? null : plan.rows[issue.row!];
-              return ListTile(
-                leading: Icon(switch (issue.severity) {
-                  ImportSeverity.error => Icons.error_outline,
-                  ImportSeverity.warning => Icons.warning_amber,
-                  ImportSeverity.info => Icons.info_outline,
-                }),
-                title: Text(importIssueText(issue)),
-                subtitle: row == null ? null : Text(importRowLabel(row, plan)),
-                onTap: row != null || issue.code.startsWith('document.')
-                    ? () => Navigator.pop(context, issue)
-                    : null,
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
-        ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setModalState) {
+          final currentPlan = view.plan ?? initialPlan;
+          final currentDraft = view.draft;
+          final errors = currentPlan.diagnostics
+              .where((d) => d.severity == ImportSeverity.error)
+              .toList();
+          final warnings = currentPlan.diagnostics
+              .where((d) => d.severity == ImportSeverity.warning)
+              .toList();
+          final infos = currentPlan.diagnostics
+              .where((d) => d.severity == ImportSeverity.info)
+              .toList();
+
+          Future<void> resolveInline(Future<void> Function() fn) async {
+            await fn();
+            if (dialogContext.mounted) setModalState(() {});
+          }
+
+          Widget buildIssueCard(ImportDiagnostic issue) {
+            final row = issue.row == null ? null : currentPlan.rows[issue.row!];
+            final canUseExisting =
+                row != null &&
+                issue.code == 'destination.name_taken' &&
+                currentDraft != null &&
+                _matchingLiveDestinationId(row, currentPlan) != null;
+            final canExclude =
+                row != null &&
+                row.included &&
+                currentDraft != null &&
+                issue.severity != ImportSeverity.info;
+            final color = switch (issue.severity) {
+              ImportSeverity.error => Theme.of(dialogContext).colorScheme.error,
+              ImportSeverity.warning => Theme.of(
+                dialogContext,
+              ).colorScheme.tertiary,
+              ImportSeverity.info => Theme.of(
+                dialogContext,
+              ).colorScheme.primary,
+            };
+            return Card(
+              elevation: 0,
+              margin: const EdgeInsets.only(bottom: AppSpacing.gap),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: color.withValues(alpha: 0.45)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.related),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          switch (issue.severity) {
+                            ImportSeverity.error => Icons.error_outline,
+                            ImportSeverity.warning =>
+                              Icons.warning_amber_rounded,
+                            ImportSeverity.info => Icons.info_outline,
+                          },
+                          size: 20,
+                          color: color,
+                        ),
+                        const SizedBox(width: AppSpacing.gap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                importIssueText(issue),
+                                style: Theme.of(dialogContext)
+                                    .textTheme
+                                    .titleSmall,
+                              ),
+                              if (row != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    '${importKindLabel(row.kind)}: ${importRowLabel(row, currentPlan)}',
+                                    style: Theme.of(dialogContext)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: Theme.of(dialogContext)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  importIssueDetail(issue),
+                                  style: Theme.of(dialogContext)
+                                      .textTheme
+                                      .bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (row != null || issue.code.startsWith('document.')) ...[
+                      const SizedBox(height: AppSpacing.gap),
+                      Wrap(
+                        spacing: AppSpacing.gap,
+                        runSpacing: AppSpacing.small,
+                        children: [
+                          if (canUseExisting)
+                            FilledButton.tonal(
+                              onPressed: working
+                                  ? null
+                                  : () => resolveInline(() async {
+                                      final liveId = _matchingLiveDestinationId(
+                                        row,
+                                        currentPlan,
+                                      );
+                                      if (liveId == null) return;
+                                      await _edit(
+                                        currentDraft,
+                                        (change) => change.mapDestination(
+                                          row.id,
+                                          liveId,
+                                        ),
+                                      );
+                                    }),
+                              child: const Text('Use existing'),
+                            ),
+                          if (row != null && currentDraft != null)
+                            OutlinedButton(
+                              onPressed: working
+                                  ? null
+                                  : () => resolveInline(() async {
+                                      await _editor(
+                                        currentDraft,
+                                        currentPlan,
+                                        row: row,
+                                        kind: row.kind,
+                                      );
+                                    }),
+                              child: Text(
+                                issue.code == 'destination.name_taken'
+                                    ? 'Rename'
+                                    : 'Edit item',
+                              ),
+                            ),
+                          if (canExclude)
+                            OutlinedButton(
+                              onPressed: working
+                                  ? null
+                                  : () => resolveInline(() async {
+                                      await _changeInclusion(
+                                        currentDraft,
+                                        currentPlan,
+                                        [row],
+                                        include: false,
+                                      );
+                                    }),
+                              child: Text(
+                                issue.code.startsWith('duplicate.')
+                                    ? 'Skip duplicate'
+                                    : 'Exclude',
+                              ),
+                            ),
+                          if (row != null)
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext, (
+                                focus: issue,
+                                apply: false,
+                              )),
+                              child: const Text('Show in list'),
+                            ),
+                          if (issue.code.startsWith('document.') &&
+                              currentDraft != null)
+                            OutlinedButton(
+                              onPressed: working
+                                  ? null
+                                  : () => resolveInline(
+                                      () => _metadata(currentDraft),
+                                    ),
+                              child: const Text('Edit import details'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return AlertDialog(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Review issues'),
+                const SizedBox(height: 4),
+                Text(
+                  errors.isEmpty
+                      ? 'Ready to apply · ${warnings.length} ${warnings.length == 1 ? 'warning' : 'warnings'}'
+                      : '${errors.length} blocking ${errors.length == 1 ? 'error' : 'errors'} · ${warnings.length} ${warnings.length == 1 ? 'warning' : 'warnings'}',
+                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: errors.isEmpty
+                        ? Theme.of(dialogContext).colorScheme.primary
+                        : Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: AppLayout.dialogWideWidth,
+              child: currentPlan.diagnostics.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(
+                        vertical: AppSpacing.content,
+                      ),
+                      child: Text(
+                        'All issues are resolved. You can apply this import now.',
+                      ),
+                    )
+                  : ListView(
+                      shrinkWrap: true,
+                      children: [
+                        if (errors.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.gap,
+                            ),
+                            child: Text(
+                              'Blocking errors (${errors.length})',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleSmall,
+                            ),
+                          ),
+                          for (final item in errors) buildIssueCard(item),
+                        ],
+                        if (warnings.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.gap,
+                              bottom: AppSpacing.gap,
+                            ),
+                            child: Text(
+                              'Decisions & warnings (${warnings.length})',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleSmall,
+                            ),
+                          ),
+                          for (final item in warnings) buildIssueCard(item),
+                        ],
+                        if (infos.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AppSpacing.gap,
+                              bottom: AppSpacing.gap,
+                            ),
+                            child: Text(
+                              'Notices (${infos.length})',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleSmall,
+                            ),
+                          ),
+                          for (final item in infos) buildIssueCard(item),
+                        ],
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Done'),
+              ),
+              if (currentPlan.canApply)
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(dialogContext, (focus: null, apply: true)),
+                  child: const Text('Review and apply'),
+                ),
+            ],
+          );
+        },
       ),
     );
-    if (issue == null || !_allowed) return;
-    if (issue.row case final int index) {
+    if (actionResult == null || !_allowed) return;
+    if (actionResult.apply) {
+      await _review();
+      return;
+    }
+    if (actionResult.focus?.row case final int index) {
       setState(() {
         focusIndex = index;
         mode = _PreviewMode.list;
       });
-    } else if (view.draft case final ImportDraft draft) {
-      await _metadata(draft);
+    } else if (actionResult.focus != null && view.draft != null) {
+      await _metadata(view.draft!);
     }
   }
 
@@ -799,7 +1083,12 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
         confirmation,
         requireAccess: widget.requireAccess,
       );
-      if (_allowed) setState(() => result = applied);
+      if (!_allowed) return;
+      if (!applied.refreshPending) {
+        widget.close(applied.receipt);
+      } else {
+        setState(() => result = applied);
+      }
     });
   }
 
@@ -1012,6 +1301,195 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
     );
   }
 
+  String _planSummaryText(ImportPlan plan) {
+    final rows = plan.creates;
+    final totalTasks = rows[ImportKind.task] ?? 0;
+    final subtasks = plan.included
+        .where((r) => r.kind == ImportKind.task && r.text('parentId') != null)
+        .length;
+    final tasks = totalTasks - subtasks;
+    final events = rows[ImportKind.event] ?? 0;
+    final sessions = rows[ImportKind.session] ?? 0;
+    final errors = plan.diagnostics
+        .where((d) => d.severity == ImportSeverity.error)
+        .length;
+    final warnings = plan.diagnostics
+        .where((d) => d.severity == ImportSeverity.warning)
+        .length;
+    final parts = <String>[
+      if (tasks > 0) '$tasks new ${tasks == 1 ? 'task' : 'tasks'}',
+      if (subtasks > 0) '$subtasks ${subtasks == 1 ? 'subtask' : 'subtasks'}',
+      if (events > 0) '$events new ${events == 1 ? 'event' : 'events'}',
+      if (sessions > 0) '$sessions ${sessions == 1 ? 'session' : 'sessions'}',
+      if (plan.skipped > 0) '${plan.skipped} skipped',
+      if (errors > 0)
+        '$errors blocking ${errors == 1 ? 'error' : 'errors'}'
+      else if (warnings > 0)
+        '$warnings ${warnings == 1 ? 'warning' : 'warnings'}'
+      else
+        'No issues',
+    ];
+    return parts.join(' · ');
+  }
+
+  Widget _buildWorkspaceHeader(
+    BuildContext context,
+    ImportDraft draft,
+    ImportPlan plan,
+  ) {
+    final tokens = TodorbitThemeTokens.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final errors = plan.diagnostics
+        .where((d) => d.severity == ImportSeverity.error)
+        .length;
+    final warnings = plan.diagnostics
+        .where((d) => d.severity == ImportSeverity.warning)
+        .length;
+
+    final readinessPill = InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: plan.diagnostics.isEmpty || working ? null : () => _issues(plan),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: errors > 0
+              ? tokens.importErrorFill
+              : warnings > 0
+              ? tokens.importWarningFill
+              : tokens.importProposedFill,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: errors > 0
+                ? tokens.importErrorAccent
+                : warnings > 0
+                ? tokens.importWarningAccent
+                : tokens.importProposedBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              errors > 0
+                  ? Icons.error_outline
+                  : warnings > 0
+                  ? Icons.warning_amber_rounded
+                  : Icons.check_circle_outline,
+              size: 14,
+              color: errors > 0
+                  ? tokens.importErrorAccent
+                  : warnings > 0
+                  ? tokens.importWarningAccent
+                  : tokens.importProposedForeground,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              errors > 0
+                  ? '$errors blocking'
+                  : warnings > 0
+                  ? '$warnings ${warnings == 1 ? 'warning' : 'warnings'}'
+                  : 'Ready to apply',
+              style: textTheme.labelSmall?.copyWith(
+                color: errors > 0 || warnings > 0
+                    ? scheme.onSurface
+                    : tokens.importProposedForeground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Container(
+      width: double.infinity,
+      color: scheme.surfaceContainerLow,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.content,
+              vertical: AppSpacing.gap,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: AppSpacing.related,
+                runSpacing: AppSpacing.gap,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Wrap(
+                    spacing: AppSpacing.gap,
+                    runSpacing: AppSpacing.small,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        working
+                            ? 'Draft · Working…'
+                            : 'Draft · Saved on this device',
+                        style: textTheme.bodySmall,
+                      ),
+                      readinessPill,
+                    ],
+                  ),
+                  Wrap(
+                    spacing: AppSpacing.gap,
+                    runSpacing: AppSpacing.small,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final value in _PreviewMode.values)
+                        Semantics(
+                          identifier: 'smart_import.preview.${value.name}',
+                          child: ChoiceChip(
+                            showCheckmark: false,
+                            avatar: Icon(
+                              value == _PreviewMode.list
+                                  ? Icons.view_list_outlined
+                                  : Icons.calendar_today_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              value == _PreviewMode.list ? 'List' : 'Calendar',
+                            ),
+                            selected: mode == value,
+                            onSelected: (_) => setState(() {
+                              mode = value;
+                              if (value == _PreviewMode.calendar) {
+                                calendarUsed = true;
+                                liveRevision = widget.app.stateRevision;
+                              }
+                            }),
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: 'Undo draft edit',
+                        onPressed: !working && draft.undo.isNotEmpty
+                            ? () => _history(true)
+                            : null,
+                        icon: const Icon(Icons.undo),
+                      ),
+                      IconButton(
+                        tooltip: 'Redo draft edit',
+                        onPressed: !working && draft.redo.isNotEmpty
+                            ? () => _history(false)
+                            : null,
+                        icon: const Icon(Icons.redo),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = view.draft;
@@ -1083,57 +1561,7 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
               ),
             ),
           if (editing) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.content,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Wrap(
-                  spacing: AppSpacing.gap,
-                  runSpacing: AppSpacing.small,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      working
-                          ? 'Draft · Working'
-                          : 'Draft · Saved on this device',
-                    ),
-                    for (final value in _PreviewMode.values)
-                      Semantics(
-                        identifier: 'smart_import.preview.${value.name}',
-                        child: ChoiceChip(
-                          label: Text(
-                            value == _PreviewMode.list ? 'List' : 'Calendar',
-                          ),
-                          selected: mode == value,
-                          onSelected: (_) => setState(() {
-                            mode = value;
-                            if (value == _PreviewMode.calendar) {
-                              calendarUsed = true;
-                              liveRevision = widget.app.stateRevision;
-                            }
-                          }),
-                        ),
-                      ),
-                    IconButton(
-                      tooltip: 'Undo draft edit',
-                      onPressed: !working && draft.undo.isNotEmpty
-                          ? () => _history(true)
-                          : null,
-                      icon: const Icon(Icons.undo),
-                    ),
-                    IconButton(
-                      tooltip: 'Redo draft edit',
-                      onPressed: !working && draft.redo.isNotEmpty
-                          ? () => _history(false)
-                          : null,
-                      icon: const Icon(Icons.redo),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            _buildWorkspaceHeader(context, draft, plan),
             if (incoming != null)
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -1168,6 +1596,7 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
                     busy: working,
                     focusIndex: focusIndex,
                     onClearFocus: () => setState(() => focusIndex = null),
+                    onBackToIssues: () => _issues(plan),
                     onEdit: (row) =>
                         _editor(draft, plan, row: row, kind: row.kind),
                     onAdd: (kind) => _editor(draft, plan, kind: kind),
@@ -1268,27 +1697,67 @@ class _SmartImportWorkspaceState extends State<_SmartImportWorkspace> {
         ],
       ),
       bottomNavigationBar: editing
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.gap),
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: AppSpacing.gap,
-                  runSpacing: AppSpacing.small,
+          ? Material(
+              elevation: 2,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (plan.diagnostics.isNotEmpty)
-                      TextButton.icon(
-                        icon: const Icon(Icons.info_outline),
-                        onPressed: working ? null : () => _issues(plan),
-                        label: Text(
-                          'Issues (${plan.diagnostics.where((issue) => issue.severity != ImportSeverity.info).length})',
+                    const Divider(height: 1),
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1040),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.content,
+                            vertical: AppSpacing.related,
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: AppSpacing.related,
+                              runSpacing: AppSpacing.gap,
+                              children: [
+                                Text(
+                                  _planSummaryText(plan),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(fontWeight: FontWeight.w500),
+                                ),
+                                Wrap(
+                                  spacing: AppSpacing.gap,
+                                  runSpacing: AppSpacing.small,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (plan.diagnostics.isNotEmpty)
+                                      OutlinedButton.icon(
+                                        icon: const Icon(
+                                          Icons.info_outline,
+                                          size: 18,
+                                        ),
+                                        onPressed: working
+                                            ? null
+                                            : () => _issues(plan),
+                                        label: Text(
+                                          'Issues (${plan.diagnostics.where((issue) => issue.severity != ImportSeverity.info).length})',
+                                        ),
+                                      ),
+                                    Semantics(
+                                      identifier: 'smart_import.review',
+                                      child: FilledButton(
+                                        onPressed: working ? null : _review,
+                                        child: const Text('Review and apply'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    Semantics(
-                      identifier: 'smart_import.review',
-                      child: FilledButton(
-                        onPressed: working ? null : _review,
-                        child: const Text('Review and apply'),
                       ),
                     ),
                   ],

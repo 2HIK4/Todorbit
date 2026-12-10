@@ -12,6 +12,7 @@ import '../shared/item_filters.dart';
 import '../shared/scroll_edge_fade.dart';
 import '../../domain/task_list_projection.dart';
 import '../shared/task_list_group.dart';
+import '../shared/event_list_group.dart';
 import '../shared/task_list_presentation.dart';
 import '../shared/task_date_label.dart';
 
@@ -71,6 +72,7 @@ import '../shared/event_color_picker.dart';
 import '../shared/sidebar_items.dart';
 import '../shared/today_event_row.dart';
 import '../widget/native_widget_service.dart';
+import 'series_editor.dart';
 import 'task_editor.dart';
 import 'sequence_dialog.dart';
 import 'trash_dialog.dart';
@@ -2140,12 +2142,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
     final roots = projectTaskList(
       items,
       controller.taskParents,
-      groupRecurrence: controller.view == WorkspaceView.all,
-      relatedOccurrences:
-          controller.view == WorkspaceView.all &&
-              !controller.activeFilter.isActive
-          ? controller.tasks
-          : const [],
+      groupRecurrence: true,
     );
     final groupByPlannedDay =
         controller.view == WorkspaceView.upcoming &&
@@ -2160,6 +2157,13 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         : <FixedEvent>[];
     final isToday = controller.view == WorkspaceView.today;
     final now = DateTime.now();
+    final eventGroups = groupListEvents(scopedEvents);
+    final currentEventGroups = eventGroups
+        .where((group) => !group.isPastAt(now))
+        .toList();
+    final pastEventGroups = eventGroups
+        .where((group) => group.isPastAt(now))
+        .toList();
     final today = localDate(now);
     final dayStart = DateUtils.dateOnly(now);
     final dayEnd = DateTime(now.year, now.month, now.day + 1);
@@ -2459,30 +2463,60 @@ class _WorkspaceState extends ConsumerState<Workspace> {
             ),
           ),
           if (todayEvents.isNotEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppLayout.pageInsetH,
-              ),
-              sliver: SliverList.builder(
-                itemCount: todayEvents.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return const AppSectionHeading('On your calendar');
-                  }
-                  final event = todayEvents[index - 1];
-                  return TodayEventRow(
-                    event: event,
-                    hasAlarm:
-                        eventAlarmRule(
-                          event,
-                          controller.alarmRules,
-                        )?.config.enabled ==
-                        true,
-                    onOpen: () => _openEventDetails(event),
-                  );
-                },
-              ),
-            ),
+            ...() {
+              final now = DateTime.now();
+              final currentToday = todayEvents
+                  .where((event) => event.endsAt.isAfter(now))
+                  .toList();
+              final pastToday = todayEvents
+                  .where((event) => !event.endsAt.isAfter(now))
+                  .toList();
+              final itemCount =
+                  (currentToday.isEmpty ? 0 : currentToday.length + 1) +
+                  (pastToday.isEmpty ? 0 : 1) +
+                  (controller.pastEventsExpanded ? pastToday.length : 0);
+              return [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppLayout.pageInsetH,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: itemCount,
+                    itemBuilder: (context, index) {
+                      final currentEnd = currentToday.isEmpty
+                          ? 0
+                          : currentToday.length + 1;
+                      if (index == 0 && currentEnd != 0) {
+                        return const AppSectionHeading('On your calendar');
+                      }
+                      if (index == currentEnd) {
+                        return PastEventsHeading(
+                          expanded: controller.pastEventsExpanded,
+                          onToggle: () => _run(
+                            () => controller.setPastEventsExpanded(
+                              !controller.pastEventsExpanded,
+                            ),
+                          ),
+                        );
+                      }
+                      final event = index < currentEnd
+                          ? currentToday[index - 1]
+                          : pastToday[index - currentEnd - 1];
+                      return TodayEventRow(
+                        event: event,
+                        hasAlarm:
+                            eventAlarmRule(
+                              event,
+                              controller.alarmRules,
+                            )?.config.enabled ==
+                            true,
+                        onOpen: () => _openEventDetails(event),
+                      );
+                    },
+                  ),
+                ),
+              ];
+            }(),
           if (isToday && items.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -2504,20 +2538,75 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                 horizontal: AppLayout.pageInsetH,
               ),
               sliver: SliverList.builder(
-                itemCount: scopedEvents.length + 1,
+                itemCount:
+                    currentEventGroups.length +
+                    (currentEventGroups.isEmpty ? 0 : 1) +
+                    (pastEventGroups.isEmpty ? 0 : 1) +
+                    (controller.pastEventsExpanded
+                        ? pastEventGroups.length
+                        : 0),
                 itemBuilder: (context, index) {
-                  if (index == 0) return const AppSectionHeading('Events');
-                  final event = scopedEvents[index - 1];
-                  return TodayEventRow(
-                    event: event,
-                    showDate: true,
-                    hasAlarm:
-                        eventAlarmRule(
-                          event,
-                          controller.alarmRules,
-                        )?.config.enabled ==
-                        true,
-                    onOpen: () => _openEventDetails(event),
+                  final currentEnd = currentEventGroups.isEmpty
+                      ? 0
+                      : currentEventGroups.length + 1;
+                  if (index == 0 && currentEnd != 0) {
+                    return const AppSectionHeading(
+                      'Current and Upcoming Events',
+                    );
+                  }
+                  if (index == currentEnd) {
+                    return PastEventsHeading(
+                      expanded: controller.pastEventsExpanded,
+                      onToggle: () => _run(
+                        () => controller.setPastEventsExpanded(
+                          !controller.pastEventsExpanded,
+                        ),
+                      ),
+                    );
+                  }
+                  final group = index < currentEnd
+                      ? currentEventGroups[index - 1]
+                      : pastEventGroups[index - currentEnd - 1];
+                  return EventListGroupView(
+                    key: ValueKey(group.key),
+                    group: group,
+                    onEditSeries: (event) => _openEventDetails(event),
+                    onTrashSeries: (event) async {
+                      if (!await _prepareEditorChange() || !mounted) return;
+                      final ok = await showDialog<bool>(
+                        context: this.context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Move entire series to Trash?'),
+                          content: Text(
+                            'Move all occurrences of "${event.title}" to Trash?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Move to Trash'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        await _run(() => controller.deleteEventFamily(event));
+                      }
+                    },
+                    row: (event) => TodayEventRow(
+                      event: event,
+                      showDate: true,
+                      hasAlarm:
+                          eventAlarmRule(
+                            event,
+                            controller.alarmRules,
+                          )?.config.enabled ==
+                          true,
+                      onOpen: () => _openEventDetails(event),
+                    ),
                   );
                 },
               ),
@@ -2583,6 +2672,10 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                         group: group,
                         items: items,
                         parents: controller.taskParents,
+                        seriesActions: (task) => TaskSeriesActions(
+                          task: task,
+                          beforeMutation: _prepareEditorChange,
+                        ),
                         row: (task) => _taskRow(
                           controller,
                           task,
@@ -2610,13 +2703,7 @@ class _WorkspaceState extends ConsumerState<Workspace> {
         ],
       ),
     );
-    return Align(
-      alignment: AlignmentDirectional.topStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppLayout.taskListMaxWidth),
-        child: content,
-      ),
-    );
+    return content;
   }
 
   Widget _taskRow(
@@ -2724,16 +2811,9 @@ class _WorkspaceState extends ConsumerState<Workspace> {
           PopupMenuItem(
             value: 'delete',
             child: Text(
-              task.recurrenceSeriesId == null
-                  ? 'Delete'
-                  : 'Move occurrence to Trash',
+              task.recurrenceSeriesId == null ? 'Delete' : 'Move to Trash…',
             ),
           ),
-          if (task.recurrenceSeriesId != null)
-            const PopupMenuItem(
-              value: 'deleteSeries',
-              child: Text('Move entire series to Trash'),
-            ),
         ],
         onSelected: (action) async {
           if (action == 'edit') {
@@ -2752,13 +2832,15 @@ class _WorkspaceState extends ConsumerState<Workspace> {
             )) {
               _run(() => controller.archiveSeries(task));
             }
-          } else if (action == 'deleteSeries') {
-            if (await _confirm(
-              'Move entire series to Trash?',
-              'Every occurrence will be hidden. Restoring the series preserves its history.',
-            )) {
-              _run(() => controller.deleteSeries(task));
-            }
+          } else if (task.recurrenceSeriesId != null) {
+            await _run(() async {
+              await moveRecurringTaskToTrash(
+                context,
+                controller,
+                task,
+                beforeMutation: _prepareEditorChange,
+              );
+            });
           } else if (await _confirm(
             'Delete task?',
             'Move “${task.title}” to Trash? It can be restored with its history.',

@@ -91,8 +91,9 @@ Todorbit retains its own schedule, timer and navigation contracts.
 ## Batch 2 task-list presentation
 
 - Inbox, All tasks, date and status views, categories, projects and saved
-  views share the task list presentation. Use a start-aligned, bounded 1120 dp content area on
-  Windows and a scrollable list with the existing app bar on Android.
+  views share the task list presentation. On Windows, let task-list content use
+  the available workspace width with the existing page insets; on Android, use
+  a scrollable list with the existing app bar.
   Keep header, filters, section labels and rows on the same leading inset.
   In Upcoming, start each contiguous planned day with its heading when
   Schedule sort is active. Let the heading carry the visual Planned date
@@ -102,10 +103,18 @@ Todorbit retains its own schedule, timer and navigation contracts.
 - Use shared sort labels and show a specific empty message for search or
   filter results. In scoped views, give events their own heading and keep
   task completion controls in the task section.
-- Keep recurring series as expandable rows. Place the subtask disclosure
+- Keep recurring series as expandable rows. Keep the disclosure and series
+  actions separate. A family Trash confirmation identifies the dates and
+  completed history affected. Place the subtask disclosure
   below its parent so it does not take space from the title. Show category
   and project metadata where it adds context. Keep the existing density
   preference and separate task opening from completion.
+- On Android keep pinned destinations in the bottom bar and the full
+  navigation drawer in the top-right menu. On tablet keep the existing
+  navigation rail. Leave all pins unselected in unpinned views.
+- Scoped event lists keep ended events in a collapsed Past Events section,
+  with profile-local disclosure state. Mixed series keep their historical
+  dates inside their group.
 - Move Android's New task action into the toolbar when compact navigation
   is active. Where the floating button is used, reserve trailing space so
   the last row can scroll above it. Check the editor's final explanatory

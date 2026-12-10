@@ -1,5 +1,320 @@
 # Persistent test run ledger
 
+## TDAT literal capability governance correction (2026-12-09)
+
+The scanner at `e0d82cbf57adc2b1982acb73d127c986d0bb75f8` accepted all four
+independent probes without metadata. The PowerShell AST check rejects them,
+including digit-bearing routes and double-quoted labels, without evaluating
+the launcher. All three capability tests passed with both PowerShell editions.
+
+- **PASS** mandatory governance, including 34 governance tests, three
+  capability checks, documentation routes and diff verification.
+  `.buildlog/verify/20261209-142434-0739/result.json`.
+- **PASS** registry validation of 259 entries and all five registry sync tests.
+  `.buildlog/verify/20261209-142455-5194/result.json`.
+
+Independent acceptance remains pending. Verification covered the affected
+governance and registry checks.
+
+## TDAT targeted review corrections (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Repository context and public launcher | **PASS**, 10 context/capability tests and 9 launcher tests. The resume, Windows quoting, and metadata regressions failed against the reviewed implementation before correction. `.buildlog/verify/20261209-141300-7608/result.json`. |
+| Verification helper and evidence safety | **PASS**, 13 verifier tests and 15 evidence safety tests. `.buildlog/verify/20261209-141300-7708/result.json`. |
+| Governance and registry | **PASS**, 34 governance tests, 2 capability checks, documentation and diff checks, and 259 registry entries. `.buildlog/verify/20261209-141300-3084/result.json`. |
+| Desktop retrieval benchmark | **PASS**, the same query returned the Workspace renderer, shared layout definitions, rendering test and design guide. The repeat lookup hit the result cache with 966 reused entries and 2,437 JSON characters. |
+
+Independent re-review is pending. Verification for this correction used the
+focused host suites and governance. Full impact execution and app runtime
+checks were **NOT RUN** for the correction.
+
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+| Check | Result and receipt |
+| --- | --- |
+| Index and public launcher | **PASS**, 8 index/capability tests and 7 launcher tests. Both stages passed in `.buildlog/verify/20261209-134150-0942/result.json`. The same receipt also records a Windows nested-path expectation failure in the verifier suite, corrected by using portable paths in verification plans. |
+| Verification helper | **PASS**, all 13 verifier tests after normalizing nested Python suite paths. `.buildlog/verify/20261209-134451-1744/result.json`. |
+| Governance | **PASS**, 34 governance tests, the capability consistency test, docs and diff checks. `.buildlog/verify/20261209-134605-2384/result.json`. |
+| Registry | **PASS**, 259 entries and 5 consistency tests, including the executable discovery path for nested Python suites. `.buildlog/verify/20261209-134425-8855/result.json`. |
+| Impact verification | **PASS**, all 19 Python checks selected by `dev verify changed -Resume`. Step logs are under `.buildlog/verify/bounded-logs/`. |
+| Desktop responsive workspace retrieval | Query `desktop responsive workspace renderer layout breakpoints` used the public launcher on the Experimental-based checkout. First and second source hits were `workspace.dart` and `app_spacing.dart`; symbol hits included `Workspace` and `AppLayout`. The 15 results also included `lab_render_test.dart`, `refinement_visual_test.dart` and `UI_DESIGN_SYSTEM.md`. Cold: 8.43 s and 2,436 JSON characters. Warm: 4.80 s and 2,437 characters, with all 966 entries reused. Timings include launcher overhead. |
+
+The benchmark measures retrieval only. App runtimes and release packaging were
+outside this tooling change. Independent review is pending.
+
+## TDAT authoritative trust correction (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review correction verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| P0/P1 correction suite | **PASS** (`57` tests): task, execution, lock, evidence, memory, release/worktree and public launcher contracts. |
+| Registry refresh and validation | **PASS**: `258` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-233017-9008/result.json`; `34` governance tests, docs and `git diff --check`. |
+| Final correction package governance | **PASS**: `.buildlog/verify/20261208-233335-7912/result.json`; `34` governance tests and docs. |
+
+## TDAT expansion continuation verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Engineering memory, task orchestration and release suites | **PASS** (`46` tests): task orchestration, engineering memory, release/worktree safety, session locking, evidence cache and impact behavior suites. |
+| Release and worktree safety suites | **PASS** (`2` tests): isolated release simulation, no production authority, and no worktree deletion proposal. |
+| Registry refresh and validation | **PASS**: `256` tests registered and validated. |
+| Governance and diff checks | **PASS**: `.buildlog/verify/20261208-221645-5401/result.json`, `34` governance tests, docs and `git diff --check`. |
+| Final evidence and governance pass | **PASS**: `46` focused TDAT tests plus `34` governance tests. `.buildlog/verify/20261208-222044-4780/result.json`; evidence lookup returned a conservative miss for an unknown fingerprint. |
+
+## TDAT expansion first vertical slice verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| Baseline TDAT governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214328-7782/result.json` and its three-step execution directory. |
+| Focused TDAT orchestration, lock, evidence and impact suites | **PASS** (`41` tests): `tools.dev.test_task_orchestration`, `tools.dev.test_session_locking_safety`, `tools.dev.test_evidence_cache_safety`, `tools.dev.test_impact_behavior`. |
+| TDAT post-change governance | **PASS** (`34` governance tests). `.buildlog/verify/20261208-214833-9038/result.json`; docs, governance and `git diff --check` passed. |
+| Test registry | **PASS**; `255` tests registered and validated after adding the TDAT feature and orchestration suite. |
+
+## Theme `info` token & Customize Theme dialog fix verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| `dart format` + `flutter analyze --no-pub` on 6 modified Dart files | **PASS** (`0` issues found). |
+| Focused Flutter suite (`theme_customization_test.dart`, `app_theme_test.dart`, `window_theme_test.dart`, `appearance_preference_store_test.dart`, `settings_transfer_test.dart`, `smart_import_preview_test.dart`) | **PASS**, `32` tests passed (including legacy 9-key theme fallback, `Information` ordering after `Border`, custom `info` token derivation, and `ClipRect` footer clearance). |
+| Rendered `ThemeDialog` captures (top, middle, bottom scroll positions) | **PASS**, visually inspected offscreen PNG captures confirming opaque sticky header/footer, clean 1px dividers, bright blue `Information preview` card, and zero footer overlap or fade shadow. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261208-094238-9540/result.json` (`0` doc errors, `34` governance tests, `254` registered tests). |
+
+## Smart Import 2.0 final visual refinement verification (2026-12-08)
+
+| Check | Result and receipt |
+| --- | --- |
+| `.\dev screenshot smart-import` (Graphite Neutral Silver + Compact Dark + Wide Light) | **PASS**, `.buildlog/lab/screenshots/smart-import-0e420e4cd444449c91c8abb952024493/result.json` (`12` PNGs captured, including `1440x900` Day/Week/Month/List, `900x700` compact desktop, and `320x700` 150%-text mobile; preserved under `D:\AI_Projects\TodorbitDevVerification\dev-8-visual`). |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `smart_import_preview_test.dart`, `smart_import_performance_benchmark_test.dart`) | **PASS**, `.buildlog/verify/20261208-002747-5960/result.json`. Passed `dart format`, `flutter analyze`, `6` v2 tests, `6` preview/Graphite tests, `12` large-import benchmark tests, and `git diff --check`. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261208-002928-0856/result.json` (0 doc errors, 34 governance tests, 254 registered tests). |
+
+## Smart Import 2.0 UX refinement verification (2026-12-07)
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `smart_import_preview_test.dart`) | **PASS**, `.buildlog/verify/20261207-233047-0887/result.json`. Passed `dart format`, `flutter analyze`, `6` v2 tests (including reimport add-new-only), `5` preview/UX tests (clean vs dirty editor close, `CalendarItem.semanticSummary`, global drop overlay, inactive-window drop open, stable guidance selector/copy), and `git diff --check`. |
+| `verify.ps1 -Mode Quick` (`task_resources_widget_test.dart`, `uiux03_resources_widget_test.dart`) | **PASS**, `.buildlog/verify/20261207-233231-4411/result.json`. Passed `3` + `4` resource drop tests. |
+| `.\dev verify governance`, `.\dev registry --validate`, `tools/check_security_hygiene.py` | **PASS**, `.buildlog/verify/20261207-233242-7298/result.json` (0 doc errors, 34 governance tests, 254 registered tests). |
+
+## Final repository cleanup and closure (2026-12-07)
+
+Scope is final worktree cleanup and primary checkout reconciliation on
+`D:/AI_Projects/life_manager` (`feature/todorbit-beta27-refinement`, based on
+merged Experimental PR #46 at `d5a1916`). Repository and documentation only.
+
+| Check | Result and receipt |
+| --- | --- |
+| `primary-reconciliation.json` hash and blob check | **PASS**, all 19 previously pending paths in `D:/AI_Projects/life_manager` matched `raw_hash`, `ccf71c8` (`recovery/phase2-primary-20261207`), and `d5a1916`. |
+| `python tools/dev/check-opencode.py --require-cli` on reconciled primary checkout | **PASS**, `4` canonical skills, `build`/`plan` agents, `99` project permission rules, read-only `reviewer` subagent, and `46` permission cases active. |
+| `archive-integrity.json` and `preserved-receipts.json` | **PASS**, `18` offline packages, `307` archived evidence files, and `46` maintenance/Smart Import receipt files verified by size and SHA-256. |
+| `git fsck --full --no-dangling`, `git diff --check`, `git worktree prune --dry-run --verbose --expire now` | **PASS**, zero corruption, zero whitespace errors across all 7 remaining worktrees, and zero stale worktree registrations. |
+| `.\dev doctor` on `D:/AI_Projects/life_manager` | **PASS** for branch isolation (`feature/todorbit-beta27-refinement` at `d5a1916`) and portable path hygiene; reported expected missing `.dart_tool/package_config.json` / Windows plugin links in the freshly switched primary tree (not built/tested in this docs-only closure). |
+| `verify.ps1 -Mode Governance -WorktreeReport` | **PASS** after committing closure docs; validates all developer routes, catalog, Governance unit tests, whitespace, and `## Worktree closure` blocks. |
+| Application builds, native runtime, and unfinished feature tests | **NOT RUN**, cleanup and documentation closure only. |
+
+## Smart Import 2.0 implementation verification (2026-12-07)
+
+Scope is Smart Import 2.0 implementation on `codex/smart-import-2` after
+merging Experimental `d5a1916`.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Quick` (`smart_import_v2_test.dart`, `todorbit_protocol_test.dart`) | **PASS**, `.buildlog/verify/20261207-190406-1644/result.json`. Passed `dart format`, `flutter analyze`, `5` v2 tests (>250 subtasks, resources, recurrence, allDay, history, rollback, file recovery, event series header menu), `5` protocol tests, and `git diff --check`. |
+| `verify.ps1 -Mode Quick` (`smart_import_safety_test.dart`, `smart_import_intake_test.dart`, `smart_import_preview_test.dart`, `smart_import_migration_test.dart`) | **PASS**, `.buildlog/verify/20261207-190521-9691/result.json`. Passed `10` safety, `2` intake, `2` preview, and `1` migration test, plus formatting and analysis. |
+| `verify.ps1 -Mode Quick` (`workspace_test.dart`, `mobile_workspace_test.dart`) | **PASS**, `.buildlog/verify/20261207-190727-5461/result.json`. Passed `16` desktop and `27` mobile workspace tests, plus formatting and analysis. |
+| Private Windows/Android candidate builds & hosted CI | **PENDING**, tracked for release acceptance and owner review. |
+
+## Smart Import 2.0 audit and checklist correction (2026-12-07)
+
+- **FAIL reproduced**, TDAT Quick `.buildlog/verify/20261207-180611-1507/result.json`.
+  Formatting and analysis passed. The saved checklist field lost focus on the
+  next sequential edit after Done. The draft subtask case passed.
+- **PASS**, TDAT Quick `.buildlog/verify/20261207-180922-1347/result.json`.
+  Formatting and analysis passed. Both checklist widget cases and all five
+  v1 protocol cases passed, including enforcement of the current row limit.
+  The regression fixture was kept intact.
+- **NOT RUN**, hot reload and native/platform acceptance. DTD discovery had
+  no running debug target. No private or release build was prepared.
+
+## Smart Import 2.0 checklist baseline before usage checkpoint (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-224730-5808/result.json`
+  reproduced focus loss after the first checklist Done action. Format,
+  scoped analysis and the draft-subtask case passed. The uncommitted
+  regression stays available for the resumed implementation.
+- Five-hour account allowance reported 32% remaining at the stop decision.
+  Mandatory outstanding release checks remain blockers. No non-TDAT
+  tests were performed.
+
+## Smart Import 2.0 past events and Android navigation (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223857-4369/result.json`
+  completed the appearance-store (6) and desktop workspace (16) cases.
+  **FAIL** in the mobile step because the IME test assumed the result was
+  already built in the lazy list. Updated the test to scroll to it.
+- **FAIL** `.buildlog/verify/20261205-224252-8080/result.json` identified
+  an unavailable token. **FAIL** `.buildlog/verify/20261205-224329-7953/result.json`
+  identified a duplicate compact menu and remaining left-drawer test calls.
+- **PASS** `.buildlog/verify/20261205-224526-3838/result.json` passed format,
+  scoped analysis, 27 mobile workspace cases, the Shared Files navigation
+  test and diff check. Reused earlier unrelated desktop/preference steps.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 scoped recurring lists (2026-12-05)
+
+- **PASS** TDAT registry refresh and validation (253 entries).
+- **PASS** format, scoped analysis and 16 desktop cases in
+  `.buildlog/verify/20261205-223316-2777/result.json`. **FAIL** mobile test
+  tapped a valid control below the viewport. **PASS** mobile-only TDAT
+  retry `.buildlog/verify/20261205-223507-6995/result.json` (27 cases)
+  after correcting the widget test interaction. Desktop checks were reused.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurring event editor (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222846-8985/result.json`
+  showed the edited generation's interval change from 3 to 1.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-223002-7186/result.json`
+  passed 5 event editor widget cases, format, analysis and diff check after
+  preserving the interval and guarding unsaved scope changes.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 scoped recurring task Trash (2026-12-05)
+
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222541-3470/result.json`
+  ran `test/series_edit_repository_test.dart` (12),
+  `test/workspace_test.dart` (16), `test/mobile_workspace_test.dart` (27),
+  format, scoped analysis and diff check. Changed repository and action
+  routing invalidated the earlier results. The fixture verified rollback
+  with an active timer, preserved history and checked restoration.
+  No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurrence edit data guard (2026-12-05)
+
+- **FAIL** TDAT Quick `.buildlog/verify/20261205-222044-0399/result.json`
+  reproduced the preview's incorrect exclusion of records with checklists,
+  links, time entries, Archive and Trash state.
+- **FAIL** `.buildlog/verify/20261205-222152-8345/result.json` identified a
+  Dart string escaping error before tests. Corrected and reran the affected
+  check.
+- **PASS** TDAT Quick `.buildlog/verify/20261205-222205-6782/result.json`
+  passed format, analysis, all 11 cases in
+  `test/series_edit_repository_test.dart`, and diff check. The fix changed a
+  destructive repository boundary, so the previous receipt was ineligible
+  for reuse. No non-TDAT tests were performed.
+
+## Smart Import 2.0 recurring task group routes (2026-12-05)
+
+- **FAIL** TDAT Quick before the fix
+  (`.buildlog/verify/20261205-221542-2299/result.json`). The new desktop
+  assertion found no series menu. The first attempt reached the analyzer
+  idle threshold (`.buildlog/verify/20261205-221312-6078/result.json`).
+- **PASS** TDAT Quick after production changes
+  (`.buildlog/verify/20261205-221805-7316/result.json`). Scoped format
+  and analysis, `test/workspace_test.dart` (16),
+  `test/mobile_workspace_test.dart` (27), and diff check passed. New
+  source invalidated the baseline widget check. Native evidence remains
+  outstanding. No non-TDAT tests were used.
+
+## Smart Import 2.0 baseline and test policy (2026-12-05)
+
+- **PASS** TDAT context for `smart-import`, `calendar`, `task-lists` and
+  `tasks` at base `051b490`. **FAIL** `./dev context recurrence` because
+  there is no separate alias. The existing packs cover those boundaries.
+- **FAIL** Initial `./dev doctor` reported missing package configuration
+  and warned of 556 MB free RAM. Lockfile-enforced dependency preparation
+  completed. This is workspace setup evidence. No app tests ran.
+- The owner clarified that TDAT is primary. Reuse valid evidence and use
+  focused checks. For every mandatory non-TDAT check, record the missing TDAT
+  capability, why the release requires the check, and its actual result.
+  No non-TDAT tests were performed at this checkpoint. Outstanding mandatory
+  checks stay release blockers, including when the account usage threshold
+  requires deferral. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md).
+
+## Hosted governance reconciliation (2026-12-07)
+
+[Experimental PR #46](https://github.com/2HIK4/Todorbit/pull/46) initially
+failed workspace path hygiene in [Lightweight CI](https://github.com/2HIK4/Todorbit/actions/runs/47849773319).
+The shared OpenCode settings and validators carried a host-only external
+worktree path. Removed those allowances from project config so other
+external checkouts use the existing approval rules. Extended the existing
+path-hygiene scan to the root loader. Local path-hygiene/OpenCode tests
+passed (16 cases), and live discovery passed for four project skills,
+99 project rules and 46 cases. Hosted checks run again on the corrected SHA.
+
+## Mandatory worktree lifecycle (2026-12-07)
+
+Scope is repository policy and TDAT Governance on
+`maintenance/opencode-governance-and-cleanup`, based on fetched Experimental
+`051b49058a`. The [Progress checkpoint](PROGRESS.md#mandatory-worktree-lifecycle-2026-12-07)
+records the preserved dirty work and disposition.
+
+| Check | Result |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs, Governance tests and whitespace check. |
+| `verify.ps1 -Mode Governance` | **PASS**, zero docs/catalog errors, 34 tests and whitespace check. Receipt `.buildlog/verify/20261207-175429-4352/result.json` in the maintenance checkout. |
+| `python -m unittest tools.test_dev_governance.WorktreeReportTests` | **PASS**, four focused cases. Covers all three dispositions and rejects incomplete, example-only or invalid reports. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**, four project skills and 47 live permission cases. The native Gemini and Claude imports are covered by Governance. |
+| Inventory and prune dry-run | **PASS**, original 19 files match saved hashes. Smart Import 2 and TVPT still match their recorded Git path status at the same heads. No staged changes in the three checkouts. No stale registrations found. |
+| Application or release verification | **NOT RUN**, no application or release code changed. |
+
+## Phase 2 repository cleanup (2026-12-07)
+
+Windows 11, Git linked worktrees, PowerShell 7 and Python 3.14. Source for
+Governance `1478d67` on `maintenance/opencode-governance-and-cleanup`,
+based on Experimental `051b49058a`. Repository and documentation only.
+
+| Check | Result and receipt |
+| --- | --- |
+| `verify.ps1 -Mode Governance -Plan` | **PASS**, docs validator, governance unit tests and `git diff --check HEAD`. |
+| Interrupted working tree, `verify.ps1 -Mode Governance` | **FAIL**, seven valid Python test registrations rejected. Receipt `.buildlog/verify/20261207-173137-2304/result.json`. The first fixture correction exposed another setup mismatch in `20261207-173538-8454/result.json`. Both are superseded by the following result. |
+| `verify.ps1 -Mode Governance` after restoring Experimental checks | **PASS**, 0 route/catalog errors, 30 tests, and Git diff check passed. Receipt `.buildlog/verify/20261207-174422-4635/result.json` in the maintenance checkout. |
+| `python tools/dev/check-docs.py` for the maintenance, storage, progress and audit documents | **PASS**, 0 errors. |
+| `python tools/dev/check-opencode.py --require-cli` with OpenCode 2.4.5 | **PASS**, four repository skills, build/plan, 102 project rules, the read-only reviewer, and 47 permission cases. |
+| `git fetch --no-tags origin`, `git ls-remote`, ancestry, stable patch IDs and both `git merge-tree --write-tree` simulations | **PASS**, upstream refs matched, all 74 reported removed branches and 16 standalone clone heads accounted for, 18 retained branches inventoried. |
+| Recovery, worktree and archive receipts | **PASS**, source snapshots verified against 19 files in each original checkout, six accessible recovery branches, 15 formerly unreferenced commits anchored, 18 manifest entries, 10 ZIP/APK CRCs and 307 readable archived evidence files. See [cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md). |
+| App builds, native device tests, release runs and interactive client acceptance | **NOT RUN**, repository-only task. [Deferred verification](DEFERRED_VERIFICATION.md). |
+
+## Local OpenCode optimization (2026-12-06)
+
+OpenCode Desktop and CLI 2.4.5 on branch `codex/todorbit-engineering-protocol`
+at `9517ce6` with existing uncommitted integration work. The project change
+is limited to Governance and its documentation. Local model and environment
+experiments have separate receipts under `D:\LocalLLM\Optimization\results`.
+
+| Check | Result |
+| --- | --- |
+| `./tools/dev/verify.ps1 -Mode Governance` | **PASS**. Static route validation, 29 tests and `git diff --check HEAD` exited 0. Receipt `.buildlog/verify/20261206-160526-1017/result.json`. |
+| `python tools/dev/check-opencode.py --require-cli` | **PASS**. Three canonical skills, 102 project rules and 47 effective permission cases. |
+| `permission_probe.py` | **PASS**. Six disposable OpenCode runtime cases for source read, scratch write, two protected credential reads, reviewer write and unauthorized tag. No production credential was accessed. |
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode on branch `codex/todorbit-engineering-protocol` at
+`9517ce6`. Three pre-existing untracked storage and architecture-audit documents
+were preserved. Host: Windows 11 10.0.26200, OpenCode 2.4.5, Flutter 3.47.7,
+Dart 3.13.5, Python 3.14.5, Windows PowerShell 5.1.26100. The changed
+boundaries are developer instructions, OpenCode configuration and governance
+tooling; no application source, build output, profile or device was touched.
+
+| Invocation and purpose | Result and necessity |
+| --- | --- |
+| `python tools/dev/check-docs.py` | **Passed**, 0 developer instruction, link, map, protocol-contract and catalog errors. |
+| `python -m unittest tools.test_dev_governance -v` during implementation | **27 passed**. Added loader, protocol-contract, required-rule, last-match, bare-shell, legacy-field and duplicate-skill fixtures. |
+| `python tools/dev/check-opencode.py --require-cli` | **Passed.** The active project document loaded `docs/TODORBIT_ENGINEERING_PROTOCOL.md`; all 94 project permission rules reached the built-in `build` agent; `plan` and the read-only `reviewer` subagent were registered; the three canonical skills resolved from `.agents/skills` with loadable bodies; 43 permission cases passed. |
+| `./tools/dev/verify.ps1 -Mode Governance` | **Passed.** All 3 steps exited 0: validator, 27 governance tests and `git diff --check HEAD`. Receipt at `.buildlog/verify/20261205-191555-1943/result.json`. |
+| `opencode debug config`, `opencode debug agents`, `opencode api skill.list` | **Passed.** Used as the live source for the dedicated check and to confirm global plus project configuration merge order. |
+| Harmless permission fixtures | **Passed runtime boundary.** Writes to `.buildlog/oc-permission-fixture.env` and `.buildlog/oc-permission-fixture/key.properties` were rejected with `permission.rejected`, `shutdown /?` was rejected as a denied shell command, and a `.env.example` fixture was created, read and deleted. No fixture remained; the interactive ask prompt was not exercised. |
+
+Codex CLI was not installed; Gemini CLI 0.45.0 was version-checked but no
+session was started. Desktop skill-selector interaction and native Codex/Gemini
+context loading are tracked in [Deferred verification](DEFERRED_VERIFICATION.md).
+No push, publication or release was performed.
+
 ## Beta 32 hosted timer regression and repair (2026-12-05)
 
 - **FAIL, protected workflow Windows prerequisite.**

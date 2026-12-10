@@ -46,7 +46,7 @@ function Invoke-ScreenshotCapture {
 
     $completeCapture = $true
     if ($isSmartImport) {
-        $completeCapture = ($capturedFiles.Count -eq 7) -and -not @(
+        $completeCapture = ($capturedFiles.Count -ge 12) -and -not @(
             $capturedFiles | Where-Object { -not (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($_.FullName, '.json'))) }
         ).Count
     }

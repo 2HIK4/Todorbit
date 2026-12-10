@@ -39,6 +39,8 @@ param(
     [string]$AndroidSigningProperties,
     [string]$AndroidSdk = $env:ANDROID_HOME,
     [string]$JavaHome = $env:JAVA_HOME,
+    [string]$GradleUserHome = $env:GRADLE_USER_HOME,
+    [switch]$AllowDebugDowngrade,
     [string]$InstallerCompiler,
     [switch]$SmartImport,
     [string]$ApplicationBinary,
@@ -56,14 +58,23 @@ param(
     [string]$FixtureApk,
     [string]$FixtureSha256,
     [string]$Feature,
+    [ValidateRange(1, 20)][int]$Limit = 3,
+    [ValidateRange(512, 20000)][int]$MaxChars = 4000,
     [string[]]$ChangedPaths = @(),
     [string[]]$Tests = @(),
+    [ValidateRange(1, 86400)][int]$TimeoutSeconds = 180,
+    [ValidateRange(1, 86400)][int]$InactivityTimeoutSeconds = 120,
+    [ValidateRange(0, 1)][int]$MaxRetries = 1,
+    [switch]$FreshEvidence,
+    [string]$WorktreeReport,
     [string]$Platform = 'None',
     [string]$Scenario,
     [string]$Fixture,
     [int]$Seed = 42,
     [Nullable[int]]$Items,
     [string]$FailureId,
+    [int]$ExpectedRevision,
+    [string]$CheckpointNote,
     [Alias('baseline-ref')][string]$BaselineRef,
     [switch]$Shadow,
     [Alias('shadow-scope')][ValidateSet('Critical', 'Sample', 'Full')][string]$ShadowScope = 'Critical',
@@ -81,6 +92,10 @@ $repoRoot = (Resolve-Path (Join-Path $scriptDir '..\..')).Path
 Import-Module (Join-Path $scriptDir 'modules\Doctor.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Session.psm1') -Global -DisableNameChecking -Force
 Import-Module (Join-Path $scriptDir 'modules\Registry.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Orchestration.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Memory.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Release.psm1') -Global -DisableNameChecking -Force
+Import-Module (Join-Path $scriptDir 'modules\Worktree.psm1') -Global -DisableNameChecking -Force
 
 # Optional lazy modules
 $impactModule = Join-Path $scriptDir 'modules\Impact.psm1'
@@ -124,6 +139,8 @@ function Show-Help {
     Write-Host "  dev registry [--validate|--refresh]    Query or validate test and tool registry." -ForegroundColor Gray
     Write-Host "  dev cleanup [--dry-run|--force]        Safely clean old logs and disposable profiles." -ForegroundColor Gray
     Write-Host "  dev context <feature>                  Generate concise AI feature context pack." -ForegroundColor Gray
+    Write-Host "  dev context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]" -ForegroundColor Gray
+    Write-Host "  dev context capabilities [-Json]       Discover context and verification recovery commands." -ForegroundColor Gray
     Write-Host "  dev repomap                            Generate compact repository architecture map." -ForegroundColor Gray
     Write-Host "  dev impact                             Perform conservative impact analysis on changes." -ForegroundColor Gray
     Write-Host ""
@@ -135,6 +152,10 @@ function Show-Help {
     Write-Host "  dev verify governance                         Check engineering governance and record a receipt." -ForegroundColor Gray
     Write-Host "  dev verify full                               Run full repository verification suite." -ForegroundColor Gray
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
+    Write-Host "  -Plan previews verification; -Resume reuses matching eligible Dart evidence outside governance."
+    Write-Host "  -TimeoutSeconds 180 -InactivityTimeoutSeconds 120 -MaxRetries 1 (defaults; see guide for step-specific limits)."
+    Write-Host "  Example: dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan"
+    Write-Host "  See dev diagnose last and dev context capabilities -Json for recovery and syntax."
     Write-Host ""
     Write-Host "Laboratory & Diagnostics:" -ForegroundColor Yellow
     Write-Host "  dev fixture <name>                     Generate a synthetic workspace." -ForegroundColor Gray
@@ -150,6 +171,12 @@ function Show-Help {
     Write-Host "  dev reproduce <failure-id>             Generate self-contained reproduction script." -ForegroundColor Gray
     Write-Host "  dev benchmark <scenario>               Measure startup, memory, and calendar performance." -ForegroundColor Gray
     Write-Host "  dev handoff [--resume]                 Create or resume durable engineering handoff." -ForegroundColor Gray
+    Write-Host "  dev task start|status|checkpoint|pause|resume|finish|report [task-id] [note]  Manage persistent engineering tasks." -ForegroundColor Gray
+    Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
+    Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
+    Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
+    Write-Host "  dev release plan|preflight|status|simulate|doctor [release-id]" -ForegroundColor Gray
+    Write-Host "  dev evidence lookup <fingerprint>      Explain evidence acceptance or rejection." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
 }
@@ -262,6 +289,14 @@ try {
         if ($sub -eq 'release' -and $Platform -eq 'None') {
             $Platform = 'Windows'
         }
+        $verifyOptions = @{
+            TimeoutSeconds = $TimeoutSeconds
+            InactivityTimeoutSeconds = $InactivityTimeoutSeconds
+            MaxRetries = $MaxRetries
+        }
+        foreach ($name in @('Device', 'JavaHome', 'AndroidSdk', 'GradleUserHome', 'AllowDebugDowngrade', 'WorktreeReport', 'FreshEvidence')) {
+            if ($PSBoundParameters.ContainsKey($name)) { $verifyOptions[$name] = $PSBoundParameters[$name] }
+        }
 
         # If verify changed is requested, use impact analysis, real evidence reuse/save, and optional shadow execution
         if ($sub -eq 'changed') {
@@ -269,12 +304,20 @@ try {
                 throw "Impact analyzer module not loaded. Run 'dev verify quick -ChangedPaths ... -Tests ...' instead."
             }
             $impactArgs = @{}
+            $retryOptions = [ordered]@{ Platform = $Platform }
+            foreach ($name in @('BaselineRef', 'TimeoutSeconds', 'InactivityTimeoutSeconds', 'MaxRetries',
+                                'Device', 'JavaHome', 'AndroidSdk', 'GradleUserHome', 'AllowDebugDowngrade',
+                                'Shadow', 'ShadowScope', 'ShadowLimit', 'FreshEvidence', 'Force')) {
+                if ($PSBoundParameters.ContainsKey($name)) { $retryOptions[$name] = $PSBoundParameters[$name] }
+            }
+            $changedRetry = Format-VerificationRetry -Mode 'changed' -Options $retryOptions
             if ($BaselineRef) { $impactArgs['BaselineRef'] = $BaselineRef }
             $impact = Invoke-ImpactAnalysis @impactArgs
             if ($impact.SelectedTests.Count -eq 0) {
                 Write-Host "No affected tests detected by impact analysis." -ForegroundColor Green
                 $receipt = New-VerificationReceipt -Scope 'Changed' -SelectionRationale 'No source changes detected'
-                if ($Json) { $receipt | ConvertTo-Json -Depth 4 }
+                $receipt.OverallOutcome = 'BLOCKED'
+                if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
                 return
             }
 
@@ -296,8 +339,10 @@ try {
                     continue
                 }
                 $fp = Get-TestCompositeFingerprint -TestPath $t -SourcePaths $nonDocChanged -Arguments $execArgsString
-                $cached = Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:$Force
-                if ($cached -and -not $Force) {
+                $cached = if (-not $fp.DependenciesTruncated) {
+                    Get-EvidenceRecord -Fingerprint $fp.CompositeFingerprint -ForceFresh:($Force -or $FreshEvidence)
+                }
+                if ($cached -and -not ($Force -or $FreshEvidence)) {
                     $reusedTests.Add($t)
                     Write-Host " [REUSED] $t (Saved $([math]::Round($cached.DurationSeconds, 1))s from cached evidence: $($fp.CompositeFingerprint.Substring(0,8)))" -ForegroundColor Cyan
                 } else {
@@ -317,51 +362,31 @@ try {
                 Write-Host "Impact analysis: $($reusedTests.Count) reused, $($dartTestsToRun.Count) Dart suite(s) + $($pythonTestsToRun.Count) Python check(s) to execute." -ForegroundColor White
             }
 
-            # Run Python checks first (bounded static/tooling gates)
+            # Python dependencies are not fingerprinted. Run these gates again on resume.
             if ($pythonTestsToRun.Count -gt 0 -and -not $Plan) {
                 $pyExe = Resolve-TodorbitTool 'python'
-                $pySource = (& git -C $repoRoot rev-parse HEAD).Trim()
-                $pyDiff = (& git -C $repoRoot status --porcelain) -join ';'
-                $pyDiffBody = (& git -C $repoRoot diff HEAD --) -join "`n"
-                $pyScopeRaw = "$pySource|$((@($existingChanged) | Sort-Object) -join ',')|$pyDiff|$pyDiffBody"
-                $pySha = [Security.Cryptography.SHA256]::Create()
-                try {
-                    $pyScopeSig = ([BitConverter]::ToString($pySha.ComputeHash([Text.UTF8Encoding]::new($false).GetBytes($pyScopeRaw)))).Replace('-', '').ToLowerInvariant()
-                } finally {
-                    $pySha.Dispose()
-                }
-                $pyCheckpoint = if ($Resume) { Get-VerificationCheckpoint -Name 'changed_python_checkpoint.json' } else { $null }
-                $pyCompleted = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                if ($pyCheckpoint -and $pyCheckpoint.Source -eq $pySource -and $pyCheckpoint.ScopeSignature -eq $pyScopeSig -and $pyCheckpoint.Completed) {
-                    foreach ($ck in $pyCheckpoint.Completed) { $null = $pyCompleted.Add([string]$ck) }
-                }
+                $pyTimeout = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 120 }
+                $pyIdle = if ($PSBoundParameters.ContainsKey('InactivityTimeoutSeconds')) { $InactivityTimeoutSeconds } else { 90 }
                 foreach ($pyTest in $pythonTestsToRun) {
-                    if ($Resume -and $pyCompleted.Contains($pyTest)) {
-                        $reusedTests.Add($pyTest)
-                        Write-Host " [RESUMED-SKIP] $pyTest" -ForegroundColor Cyan
-                        continue
-                    }
                     Write-Host "Running Python check: $pyTest" -ForegroundColor Cyan
                     $pyArgs = if ($pyTest -match 'check-docs\.py$') { @($pyTest) } else { @('-m', 'unittest', 'discover', '-s', (Split-Path -Parent $pyTest), '-p', (Split-Path -Leaf $pyTest)) }
-                    $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds 120 -InactivityTimeoutSeconds 90 -RepoRoot $repoRoot
+                    $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds $pyTimeout -InactivityTimeoutSeconds ([math]::Min($pyTimeout, $pyIdle)) -RepoRoot $repoRoot
                     $executedChecks.Add($pyTest)
                     if ($pyRes.ExitCode -ne 0) {
                         $failedChecks.Add($pyTest)
                         Write-Host $pyRes.Output -ForegroundColor Red
-                        if (Get-Command 'Save-FailureRecord' -ErrorAction SilentlyContinue) {
-                            $null = Save-FailureRecord -TestPath $pyTest -Command "python $pyTest" -RawLog $pyRes.Output -LogFile $pyRes.LogFile -Status $pyRes.Status -Diagnostics $pyRes.Diagnostics
-                        }
-                        throw "Python verification $($pyRes.Status) for $pyTest (exit $($pyRes.ExitCode))."
+                        $recovery = Get-VerificationRecovery -Status $pyRes.Status -Output $pyRes.Output
+                        $null = Save-FailureRecord -TestPath $pyTest -Command "python $($pyArgs -join ' ')" -RawLog $pyRes.Output -LogFile $pyRes.LogFile -Status $pyRes.Status -Diagnostics $pyRes.Diagnostics -ExitCode $pyRes.ExitCode -VerificationRetry $changedRetry -Recovery $recovery
+                        throw "Python verification $($recovery.Kind) for $pyTest (exit $($pyRes.ExitCode)). Log: $($pyRes.LogFile). $($recovery.Action) Retry: $changedRetry"
                     }
-                    $null = $pyCompleted.Add($pyTest)
-                    $null = Save-VerificationCheckpoint -Name 'changed_python_checkpoint.json' -Checkpoint ([pscustomobject]@{
-                        Timestamp = (Get-Date -Format 'o')
-                        Source = $pySource
-                        ScopeSignature = $pyScopeSig
-                        Completed = @($pyCompleted)
-                    })
+                    if (($Force -or $FreshEvidence) -and $pyTest -notmatch 'check-docs\.py$') {
+                        $ran = [regex]::Match($pyRes.Output, '(?m)^Ran (\d+) tests? in ')
+                        $skipped = [regex]::Match($pyRes.Output, '(?m)^OK \(skipped=(\d+)\)')
+                        if (-not $ran.Success -or [int]$ran.Groups[1].Value -le [int]$skipped.Groups[1].Value) {
+                            throw "Fresh verification found no executed Python tests for $pyTest."
+                        }
+                    }
                 }
-                Clear-VerificationCheckpoint -Name 'changed_python_checkpoint.json'
             }
 
             # Run Dart checks via bounded, checkpointed verify.ps1 and persist passing receipts
@@ -373,10 +398,11 @@ try {
                     ChangedPaths = $verifyChangedPaths
                     Tests = @($dartTestsToRun.ToArray())
                     Platform = $Platform
-                    TimeoutSeconds = 180
-                    InactivityTimeoutSeconds = 120
-                    MaxRetries = 1
                 }
+                foreach ($name in $verifyOptions.Keys) { $verifyArgs[$name] = $verifyOptions[$name] }
+                if ($Force) { $verifyArgs['FreshEvidence'] = $true }
+                $verifyArgs['OuterVerificationRetry'] = $changedRetry
+                if ($Force) { $verifyArgs['FreshEvidence'] = $true }
                 if ($Plan) { $verifyArgs['Plan'] = $true }
                 if ($Resume) { $verifyArgs['Resume'] = $true }
                 $dartSw = [Diagnostics.Stopwatch]::StartNew()
@@ -410,7 +436,7 @@ try {
 
             $totalSw.Stop()
             $receipt = New-VerificationReceipt -Scope 'Changed' -RequiredChecks $selected -ExecutedChecks $executedChecks.ToArray() -ReusedChecks $reusedTests.ToArray() -FailedChecks $failedChecks.ToArray() -TotalDurationSeconds $totalSw.Elapsed.TotalSeconds -SelectionRationale 'Impact analysis with 4-fingerprint evidence verification'
-            if ($Json) { $receipt | ConvertTo-Json -Depth 4 }
+            if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
             return
         }
 
@@ -420,6 +446,7 @@ try {
             Tests = $Tests
             Platform = $Platform
         }
+        foreach ($name in $verifyOptions.Keys) { $verifyArgs[$name] = $verifyOptions[$name] }
         if ($Feature) { $verifyArgs['Feature'] = $Feature }
         if ($Plan) { $verifyArgs['Plan'] = $true }
         if ($Resume) { $verifyArgs['Resume'] = $true }
@@ -439,7 +466,9 @@ try {
             Write-Host "                 LAST FAILURE DIAGNOSTICS                       " -ForegroundColor Red
             Write-Host "=================================================================" -ForegroundColor Red
             Write-Host "Failure ID: $($lastFail.FailureId) (Recorded: $($lastFail.Timestamp))" -ForegroundColor White
-            Write-Host "Test Path: $($lastFail.TestPath)" -ForegroundColor Yellow
+            Write-Host "Status: $($lastFail.Status) | Check: $($lastFail.TestPath) | Log: $($lastFail.LogFile)" -ForegroundColor Yellow
+            if ($lastFail.Recovery) { Write-Host "  $($lastFail.Recovery.Kind): $($lastFail.Recovery.Action)" }
+            if ($lastFail.VerificationRetry) { Write-Host "  Verification retry: $($lastFail.VerificationRetry)" }
             Write-Host "Reproduction Command:" -ForegroundColor White
             Write-Host "  $($lastFail.ReproductionCommand)" -ForegroundColor Cyan
             Write-Host ""
@@ -471,10 +500,60 @@ try {
         Write-Host "  $($lastFail.ReproductionCommand)" -ForegroundColor White
     }
     'context' {
-        if (-not $Subcommand -and -not $Feature) {
-            throw "Feature name required. Example: .\dev context calendar"
+        $mode = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { '' }
+        if ($mode -in @('search', 'capabilities')) {
+            $python = Resolve-TodorbitTool 'python'
+            $contextArgs = @((Join-Path $scriptDir 'repository_context.py'), '--root', $repoRoot)
+            if ($mode -eq 'search') {
+                if (-not $Target) { throw "Query required. Example: .\dev context search 'desktop responsive layout'" }
+                $contextArgs += @("--query=$Target", '--limit', "$Limit", '--max-chars', "$MaxChars")
+            }
+            if ($Json) { $contextArgs += '--json' }
+            $result = Invoke-BoundedProcess -FilePath $python -Arguments $contextArgs -WorkingDirectory $repoRoot -RepoRoot $repoRoot -TimeoutSeconds 30 -InactivityTimeoutSeconds 25
+            if ($result.ExitCode -ne 0) { throw "Repository context $($result.Status): $($result.Output)" }
+            $result.Output.TrimEnd()
+            break
         }
-        $targetFeature = if ($Feature) { $Feature } else { $Subcommand }
+        if ($mode -eq 'compact') {
+            $targetFeature = if ($Target) { $Target } elseif ($Feature) { $Feature } else { 'tdat' }
+            if (Get-Command 'Get-FeatureContextPack' -ErrorAction SilentlyContinue) {
+                $pack = Get-FeatureContextPack -Feature $targetFeature -Json | ConvertFrom-Json
+                $compact = [pscustomobject]@{
+                    Feature = $pack.Feature
+                    Objective = $pack.TaskObjective
+                    GitBaseline = $pack.GitBaseline
+                    EntryPoints = $pack.EntryPoints
+                    Tests = @($pack.Tests)
+                    RecommendedVerification = $pack.RecommendedVerification
+                    OutstandingRisks = @($pack.HistoricalInvariants)
+                }
+                if ($Json) { $compact | ConvertTo-Json -Depth 5 } else {
+                    Write-Host "Context: $($compact.Feature) @ $($compact.GitBaseline.Commit.Substring(0,8))"
+                    Write-Host "Objective: $($compact.Objective)"
+                    Write-Host "Verification: $($compact.RecommendedVerification)"
+                }
+            } else { throw "Harness module not loaded." }
+            break
+        }
+        if ($mode -eq 'changes') {
+            if (Get-Command 'Invoke-ImpactAnalysis' -ErrorAction SilentlyContinue) {
+                if ($Json) { Invoke-ImpactAnalysis -Json } else { Invoke-ImpactAnalysis }
+            } else { throw "Impact module not loaded." }
+            break
+        }
+        if ($mode -eq 'architecture') {
+            if (Get-Command 'Get-RepositoryMap' -ErrorAction SilentlyContinue) {
+                Get-RepositoryMap -Json:$Json
+            } else { throw "Harness module not loaded." }
+            break
+        }
+        if ($mode -eq 'module') {
+            $targetFeature = if ($Target) { $Target } elseif ($Feature) { $Feature } else { '' }
+            if (-not $targetFeature) { throw "Module name required. Example: .\dev context module calendar" }
+        } else {
+            $targetFeature = if ($Feature) { $Feature } elseif ($Subcommand) { $Subcommand } else { '' }
+        }
+        if (-not $targetFeature) { throw "Feature name required. Example: .\dev context calendar" }
         if (Get-Command 'Get-FeatureContextPack' -ErrorAction SilentlyContinue) {
             Get-FeatureContextPack -Feature $targetFeature -Json:$Json
         } else {
@@ -629,6 +708,191 @@ try {
             }
         }
     }
+    'task' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        $taskId = if ($Target) { $Target } else { $null }
+        $snapshot = Get-DevelopmentTask -TaskId $taskId
+        $revision = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { $snapshot.Revision }
+        if (-not $taskId) { $taskId = $snapshot.Id }
+        switch ($sub) {
+            'start' {
+                $objective = if ($Target) { $Target } else { 'Todorbit engineering task' }
+                $task = New-DevelopmentTask -Objective $objective
+                $pointerWarning = $task.PointerWarning
+                $task = Set-DevelopmentTaskStatus -TaskId $task.Id -Status 'Running' -Note 'Task started' -ExpectedRevision $task.Revision
+                if ($pointerWarning) { $task | Add-Member -NotePropertyName PointerWarning -NotePropertyValue $pointerWarning }
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else {
+                    Write-Host "Started task: $($task.Id)" -ForegroundColor Green
+                    Write-Host "Objective: $objective"
+                    Write-Host "Branch: $($task.Branch)"
+                    Write-Host "Starting commit: $($task.StartingCommit)"
+                    if ($pointerWarning) { Write-Warning $pointerWarning }
+                }
+            }
+            'status' {
+                $task = Get-DevelopmentTask -TaskId $(if ($taskId) { $taskId } else { 'latest' })
+                if ($Json) {
+                    if ($task) { $task | ConvertTo-Json -Depth 8 }
+                    else { [pscustomobject]@{Error='TASK_NOT_FOUND';Status='Failed';TaskId=if($taskId){$taskId}else{'latest'}}|ConvertTo-Json -Depth 4; exit 1 }
+                }
+                elseif ($task) {
+                    Write-Host "Task: $($task.Id)" -ForegroundColor Cyan
+                    Write-Host "Status: $($task.Status) | Objective: $($task.Objective)"
+                    Write-Host "Branch: $($task.Branch) | Commit: $($task.StartingCommit)"
+                    Write-Host "Outstanding failures: $(@($task.OutstandingFailures).Count)"
+                } else { throw 'No active development task found.' }
+            }
+            'checkpoint' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $note = if ($CheckpointNote) { $CheckpointNote } else { 'Progress checkpoint' }
+                $task = Save-DevelopmentTaskCheckpoint -TaskId $taskId -Note $note -ExpectedRevision $revision
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Checkpoint saved for $taskId." -ForegroundColor Green }
+            }
+            'pause' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Paused' -Note 'Task paused' -ExpectedRevision $revision
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Paused task: $taskId" }
+            }
+            'resume' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Set-DevelopmentTaskStatus -TaskId $taskId -Status 'Running' -Note 'Task resumed' -ExpectedRevision $revision
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Resumed task: $taskId" }
+            }
+            'finish' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Complete-DevelopmentTask -TaskId $taskId -ExpectedRevision $revision -Note $(if ($Target) { $Target } else { 'Implementation finished' })
+                if ($Json) { $task | ConvertTo-Json -Depth 8 } else { Write-Host "Finished task: $taskId" }
+            }
+            'zero-policy' { throw 'Zero-check exceptions are disabled.' }
+            'report' {
+                if (-not $taskId) { $taskId = (Get-DevelopmentTask).Id }
+                $task = Get-DevelopmentTask -TaskId $taskId
+                if (-not $task) {
+                    if ($Json) { [pscustomobject]@{Error='TASK_NOT_FOUND';Status='Failed';TaskId=$taskId} | ConvertTo-Json; exit 1 }
+                    throw 'Development task not found.'
+                }
+                if ($Json) { $task | ConvertTo-Json -Depth 10 }
+                else {
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                    Write-Host "Task Report: $($task.Id)"
+                    Write-Host "Objective: $($task.Objective)"
+                    Write-Host "Status: $($task.Status)"
+                    Write-Host "Starting commit: $($task.StartingCommit)"
+                    Write-Host "Required verification: $(@($task.RequiredVerification).Count)"
+                    Write-Host "Completed verification: $(@($task.CompletedVerification).Count)"
+                    Write-Host "Outstanding failures: $(@($task.OutstandingFailures).Count)"
+                    Write-Host "Checkpoints: $(@($task.Checkpoints).Count)"
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                }
+            }
+            'verify' {
+                $task = Invoke-DevelopmentTaskVerification -TaskId $taskId -ExpectedRevision $revision
+                if ($Json) { $task | ConvertTo-Json -Depth 10 }
+                else { Write-Host "Task verification: $($task.VerificationStatus)" }
+                if ($task.VerificationStatus -eq 'Blocked') { exit 3 }
+                if ($task.VerificationStatus -ne 'Passed') { exit 1 }
+            }
+            Default { throw 'Use dev task start, status, checkpoint, pause, resume, verify, finish, or report.' }
+        }
+    }
+    'memory' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'list' }
+        switch ($sub) {
+            'list' {
+                $entries = @(Search-EngineeringMemory)
+                if ($Json) { ConvertTo-Json -InputObject @($entries) -Depth 8 } else {
+                    foreach ($entry in $entries) {
+                        $shortCommit = if ($entry.Commit) { $entry.Commit.Substring(0,[Math]::Min(8,$entry.Commit.Length)) } else { 'unknown' }
+                        Write-Host "[$($entry.Kind)] $($entry.Title) ($shortCommit)"
+                        Write-Host "  $($entry.Text)"
+                    }
+                    if ($entries.Count -eq 0) { Write-Host "No engineering memory entries found." -ForegroundColor Yellow }
+                }
+            }
+            'search' {
+                $query = if ($Target) { $Target } elseif ($Feature) { $Feature } else { '' }
+                $entries = @(Search-EngineeringMemory -Query $query)
+                if ($Json) { ConvertTo-Json -InputObject @($entries) -Depth 8 } else {
+                    foreach ($entry in $entries) { Write-Host "[$($entry.Kind)] $($entry.Title): $($entry.Text)" }
+                }
+            }
+            'add' {
+                $title = if ($Target) { $Target } else { 'Engineering memory entry' }
+                $text = if ($Feature) { $Feature } elseif ($Target) { $Target } else { '' }
+                if (-not $text) { throw 'Memory text is required. Use dev memory add "title" -Feature "text".' }
+                $entry = Add-EngineeringMemory -Kind 'hypothesis' -Title $title -Text $text -Source 'manual'
+                if ($Json) { $entry | ConvertTo-Json -Depth 8 } else { Write-Host "Added memory: $($entry.Id)" -ForegroundColor Green }
+            }
+            Default { throw 'Use dev memory add, search, or list.' }
+        }
+    }
+    'evidence' {
+        if ($Subcommand -ne 'lookup') { throw 'Use dev evidence lookup <fingerprint>.' }
+        if (-not $Target) { throw 'Evidence fingerprint required.' }
+        $lookup = Get-EvidenceLookup -Fingerprint $Target
+        if ($Json) { $lookup | ConvertTo-Json -Depth 8 } else {
+            Write-Host "Evidence accepted: $($lookup.Accepted)"
+            Write-Host "Reason: $($lookup.Reason)"
+        }
+    }
+    'worktree' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        if ($sub -notin @('status','plan')) {
+            $errorObj=[pscustomobject]@{Error='INVALID_REQUEST';Message='Use dev worktree status or plan.'}
+            if ($Json) {$errorObj|ConvertTo-Json -Depth 4}
+            else {Write-Error $errorObj.Message}
+            exit 2
+        }
+        $worktreePlan = Get-ConservativeWorktreePlan
+        if ([bool]$Json) {
+            $worktreePlan | ConvertTo-Json -Depth 8
+        } else {
+            Write-Host "Worktree cleanup plan (no mutations)" -ForegroundColor Cyan
+            foreach ($worktree in $worktreePlan.Worktrees) {
+                Write-Host "[$($worktree.CleanupAction)] $($worktree.Branch) $($worktree.Path) (Dirty: $($worktree.Dirty))"
+            }
+            Write-Host $worktreePlan.Rationale -ForegroundColor Yellow
+        }
+    }
+    'release' {
+        $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        switch ($sub) {
+            'plan' {
+                $track = if ($Target) { $Target } else { 'Experimental' }
+                $version = if ($UpdateVersion) { $UpdateVersion } else { '0.0.0-simulation' }
+                $build = if ($UpdateBuild -gt 0) { $UpdateBuild } else { 0 }
+                $releasePlan = New-ReleasePlan -Track $track -Version $version -Build $build
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else {
+                    Write-Host "Created isolated release plan: $($releasePlan.Id)" -ForegroundColor Green
+                    Write-Host "Production publication: DISABLED"
+                }
+            }
+            'preflight' {
+                $id = if ($Target) { $Target } else { $null }
+                $releasePlan = Invoke-ReleasePreflight -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release status: $($releasePlan.Status)" }
+            }
+            'simulate' {
+                $id = if ($Target) { $Target } else { $null }
+                $releasePlan = Invoke-ReleaseSimulation -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release simulation complete; no external operations executed." }
+            }
+            'status' {
+                $releasePlan = Get-ReleasePlan -ReleaseId $(if ($Target) { $Target } else { $null })
+                if (-not $releasePlan) { throw 'No release plan found.' }
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release: $($releasePlan.Id) | $($releasePlan.Status) | $($releasePlan.Track) $($releasePlan.Version)" }
+            }
+            'doctor' {
+                $policy = Get-ReleasePolicy
+                if ($Json) { $policy | ConvertTo-Json -Depth 6 } else {
+                    Write-Host "Production publication: $($policy.ProductionPublicationEnabled)"
+                    Write-Host "Private signing: $($policy.PrivateSigningEnabled)"
+                    Write-Host "Stable promotion: $($policy.StablePromotionEnabled)"
+                }
+            }
+            Default { throw 'Use dev release plan, preflight, status, simulate, or doctor.' }
+        }
+    }
     'self-test' {
         Write-Host "Running Developer Automation Toolkit self-tests..." -ForegroundColor Cyan
         $selfTestScript = Join-Path $PSScriptRoot 'test_toolkit_self.ps1'
@@ -658,7 +922,11 @@ try {
     }
 }
 } catch {
-    Write-Host "CAUGHT ERROR on Line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "Line text: $($_.InvocationInfo.Line)" -ForegroundColor Yellow
+    if ($Json) {
+        [pscustomobject]@{Error='TDAT_ERROR';Message=$_.Exception.Message;Line=$_.InvocationInfo.ScriptLineNumber}|ConvertTo-Json -Depth 4 -Compress
+    } else {
+        Write-Host "CAUGHT ERROR on Line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Line text: $($_.InvocationInfo.Line)" -ForegroundColor Yellow
+    }
     exit 1
 }

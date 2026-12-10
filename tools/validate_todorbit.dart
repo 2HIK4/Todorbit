@@ -35,7 +35,7 @@ Future<void> main(List<String> args) async {
       }
       if (plan.canApply) {
         stdout.writeln(
-          '$label: valid v1 draft (${document.rows.length} items)',
+          '$label: valid v${document.protocolVersion} draft (${document.rows.length} items)',
         );
       } else {
         exitCode = 65;

@@ -145,10 +145,19 @@ void main() {
       expect(await repository.sessions(), hasLength(1));
       expect(refreshes, 1);
       final sameSource = await restarted.create(opened.draft!.content.document);
+      expect(sameSource.draft!.content.destinations, {
+        'study': result.receipt.created['study']!.id,
+        'course': result.receipt.created['course']!.id,
+      });
+      expect(
+        sameSource.draft!.content.excluded,
+        containsAll(['section', 'lecture', 'class']),
+      );
       final repeated = await restarted.review(sameSource.draft!.revision);
+      expect(repeated.plan.canApply, isFalse);
       expect(
         repeated.plan.diagnostics.map((d) => d.code),
-        contains('duplicate.exact_document'),
+        contains('selection.empty'),
       );
     },
   );

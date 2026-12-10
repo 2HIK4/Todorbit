@@ -361,6 +361,7 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
     final cardHeight =
         (hasParent && !isNarrow ? 34.0 : 26.0) * textScale.clamp(1.0, 1.4);
 
+    final importStyle = resolveCalendarImportStyle(context, item);
     final itemWidget = Container(
       width: double.infinity,
       height: cardHeight,
@@ -370,13 +371,14 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
         vertical: 1.5,
       ),
       decoration: BoxDecoration(
-        color: Color.lerp(
-          scheme.surface,
-          accent,
-          item.isCancelled ? 0.08 : 0.13,
-        ),
+        color:
+            importStyle?.fill ??
+            Color.lerp(scheme.surface, accent, item.isCancelled ? 0.08 : 0.16),
         border: Border(
-          left: BorderSide(color: accent, width: isNarrow ? 2.5 : 3.0),
+          left: BorderSide(
+            color: importStyle?.border ?? accent,
+            width: isNarrow ? 2.5 : 3.5,
+          ),
         ),
         borderRadius: BorderRadius.circular(4),
       ),
@@ -384,15 +386,16 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
         children: [
           if (!isVeryNarrow) ...[
             Icon(
-              item.kind == CalendarItemKind.event
-                  ? iconForKey(item.iconName, Icons.event_outlined)
-                  : item.kind == CalendarItemKind.session
-                  ? Icons.schedule_outlined
-                  : item.subtitle == 'Deadline'
-                  ? Icons.flag_outlined
-                  : Icons.task_alt_outlined,
+              importStyle?.icon ??
+                  (item.kind == CalendarItemKind.event
+                      ? iconForKey(item.iconName, Icons.event_outlined)
+                      : item.kind == CalendarItemKind.session
+                      ? Icons.schedule_outlined
+                      : item.subtitle == 'Deadline'
+                      ? Icons.flag_outlined
+                      : Icons.task_alt_outlined),
               size: isNarrow ? 10 : 12,
-              color: scheme.onSurfaceVariant,
+              color: importStyle?.foreground ?? accent,
             ),
             SizedBox(width: isNarrow ? 2 : 4),
           ],
@@ -417,7 +420,9 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10,
-                          color: scheme.onSurfaceVariant,
+                          color:
+                              importStyle?.foreground ??
+                              scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -428,10 +433,12 @@ class _CalendarMonthViewState extends State<CalendarMonthView> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: isNarrow ? 10 : 11,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: importStyle != null && !item.readOnly
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                       color: item.isCancelled
                           ? scheme.onSurfaceVariant
-                          : scheme.onSurface,
+                          : (importStyle?.foreground ?? scheme.onSurface),
                       decoration: item.isCancelled
                           ? TextDecoration.lineThrough
                           : null,

@@ -85,19 +85,27 @@ class ExplorerFileDropTarget final : public IDropTarget {
     FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
     FORMATETC url{static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(L"UniformResourceLocatorW")),
                   nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
-    accepts_ = data != nullptr && (SUCCEEDED(data->QueryGetData(&format)) ||
-                                  SUCCEEDED(data->QueryGetData(&url)));
+    const bool has_files =
+        data != nullptr && SUCCEEDED(data->QueryGetData(&format));
+    const bool has_url =
+        data != nullptr && SUCCEEDED(data->QueryGetData(&url));
+    accepts_ = has_files || has_url;
+    hover_paths_.clear();
+    if (has_files) {
+      hover_paths_ = ExtractDropPaths(data);
+    }
     *effect = accepts_ ? DROPEFFECT_COPY : DROPEFFECT_NONE;
-    if (accepts_) callback_("hover", POINT{position.x, position.y}, {});
+    if (accepts_) callback_("hover", POINT{position.x, position.y}, hover_paths_);
     return S_OK;
   }
   HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL position,
       DWORD* effect) override {
     *effect = accepts_ ? DROPEFFECT_COPY : DROPEFFECT_NONE;
-    if (accepts_) callback_("hover", POINT{position.x, position.y}, {});
+    if (accepts_) callback_("hover", POINT{position.x, position.y}, hover_paths_);
     return S_OK;
   }
   HRESULT STDMETHODCALLTYPE DragLeave() override {
+    hover_paths_.clear();
     callback_("leave", POINT{}, {});
     accepts_ = false;
     return S_OK;
@@ -105,6 +113,7 @@ class ExplorerFileDropTarget final : public IDropTarget {
   HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD,
       POINTL position, DWORD* effect) override {
     *effect = DROPEFFECT_NONE;
+    hover_paths_.clear();
     callback_("leave", POINT{}, {});
     if (!accepts_ || data == nullptr) return S_OK;
     accepts_ = false;
@@ -130,7 +139,21 @@ class ExplorerFileDropTarget final : public IDropTarget {
       }
       return S_OK;
     }
+    const std::vector<std::string> paths = ExtractDropPaths(data);
+    if (!paths.empty()) {
+      callback_("drop", POINT{position.x, position.y}, paths);
+      *effect = DROPEFFECT_COPY;
+    }
+    return S_OK;
+  }
+
+ private:
+  static std::vector<std::string> ExtractDropPaths(IDataObject* data) {
     std::vector<std::string> paths;
+    if (data == nullptr) return paths;
+    FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM medium{};
+    if (FAILED(data->GetData(&format, &medium))) return paths;
     const HDROP files = static_cast<HDROP>(medium.hGlobal);
     const UINT count = ::DragQueryFileW(files, 0xFFFFFFFF, nullptr, 0);
     for (UINT index = 0; index < count && index < 100; ++index) {
@@ -142,18 +165,14 @@ class ExplorerFileDropTarget final : public IDropTarget {
       paths.push_back(Utf8FromUtf16(path.c_str()));
     }
     ::ReleaseStgMedium(&medium);
-    if (!paths.empty()) {
-      callback_("drop", POINT{position.x, position.y}, paths);
-      *effect = DROPEFFECT_COPY;
-    }
-    return S_OK;
+    return paths;
   }
 
- private:
   ~ExplorerFileDropTarget() = default;
   LONG refs_ = 1;
   Callback callback_;
   bool accepts_ = false;
+  std::vector<std::string> hover_paths_;
 };
 
 void ShowFileDialog(

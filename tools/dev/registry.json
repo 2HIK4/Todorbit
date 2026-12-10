@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-04T19:17:03.5972312+03:00",
-    "TotalTests":  253,
+    "GeneratedAt":  "2026-12-09T14:24:20.3287591+03:00",
+    "TotalTests":  259,
     "Metrics":  {
-                    "TotalExecutableSuites":  249,
+                    "TotalExecutableSuites":  255,
                     "DeveloperTools":  4,
-                    "DartUnitAndWidgetSuites":  222,
+                    "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  24,
+                    "ToolTestSuites":  29,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1429
+                    "EstimatedIndividualTestCases":  1516
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -2879,6 +2879,26 @@
                                         ]
                   },
                   {
+                      "Id":  "test:smart_import_v2_test",
+                      "Type":  "flutter_test",
+                      "Path":  "test/smart_import_v2_test.dart",
+                      "Command":  "flutter test --no-pub --reporter=expanded test/smart_import_v2_test.dart",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "smart-import"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Android"
+                                    ],
+                      "EvidenceReuse":  "Eligible",
+                      "Description":  "Automated Flutter test suite: smart_import_v2_test",
+                      "Prerequisites":  [
+                                            "flutter_sdk",
+                                            "pub_get"
+                                        ]
+                  },
+                  {
                       "Id":  "test:smart_reschedule_widget_test",
                       "Type":  "flutter_test",
                       "Path":  "test/smart_reschedule_widget_test.dart",
@@ -4970,10 +4990,30 @@
                                         ]
                   },
                   {
+                      "Id":  "tool:test_engineering_memory",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_engineering_memory.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_engineering_memory.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_engineering_memory",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
                       "Id":  "tool:test_evidence_cache_safety",
                       "Type":  "python_test",
                       "Path":  "tools/dev/test_evidence_cache_safety.py",
-                      "Command":  "python -m unittest discover -s tools -p test_evidence_cache_safety.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_evidence_cache_safety.py",
                       "Tier":  "Level2_Critical",
                       "Features":  [
                                        "architecture",
@@ -4993,7 +5033,7 @@
                       "Id":  "tool:test_impact_behavior",
                       "Type":  "python_test",
                       "Path":  "tools/dev/test_impact_behavior.py",
-                      "Command":  "python -m unittest discover -s tools -p test_impact_behavior.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_impact_behavior.py",
                       "Tier":  "Level1_Fast",
                       "Features":  [
                                        "architecture",
@@ -5010,10 +5050,70 @@
                                         ]
                   },
                   {
+                      "Id":  "tool:test_public_launcher_contracts",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_public_launcher_contracts.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_public_launcher_contracts.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_public_launcher_contracts",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_release_worktree",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_release_worktree.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_release_worktree.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_release_worktree",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_repository_context",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_repository_context.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_repository_context.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_repository_context",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
                       "Id":  "tool:test_session_locking_safety",
                       "Type":  "python_test",
                       "Path":  "tools/dev/test_session_locking_safety.py",
-                      "Command":  "python -m unittest discover -s tools -p test_session_locking_safety.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_session_locking_safety.py",
                       "Tier":  "Level2_Critical",
                       "Features":  [
                                        "architecture",
@@ -5025,6 +5125,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_session_locking_safety",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_task_orchestration",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_task_orchestration.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_task_orchestration.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_task_orchestration",
                       "Prerequisites":  [
                                             "python"
                                         ]

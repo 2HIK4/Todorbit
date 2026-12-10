@@ -318,6 +318,45 @@ function Get-TestCompositeFingerprint {
     }
 }
 
+function Get-EvidenceLookup {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$Fingerprint)
+    if ($Fingerprint -notmatch '^[a-fA-F0-9]{64}$') {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Invalid evidence key format';Record=$null}
+    }
+    $directory = if ($env:TODORBIT_EVIDENCE_DIR) { $env:TODORBIT_EVIDENCE_DIR } else { Join-Path (Get-RepoRoot) '.buildlog\evidence' }
+    $root = [IO.Path]::GetFullPath($directory).TrimEnd('\','/')
+    for ($parent = $root; $parent; $parent = Split-Path -Parent $parent) {
+        if ((Test-Path -LiteralPath $parent) -and ((Get-Item -LiteralPath $parent -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence directory resolves through a filesystem link';Record=$null}
+        }
+    }
+    $file=[IO.Path]::GetFullPath((Join-Path $root "$Fingerprint.json"))
+    if (-not $file.StartsWith($root+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence path escapes canonical cache root';Record=$null}
+    }
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='No matching evidence record found';Record=$null}
+    }
+    $fileItem = Get-Item -LiteralPath $file -Force
+    if (($fileItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Evidence record is a filesystem link or reparse point';Record=$null}
+    }
+    try { $record=Get-Content -LiteralPath $file -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json } catch {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Corrupted evidence JSON';Record=$null}
+    }
+    if ([string]$record.Fingerprint -ne $Fingerprint -or [string]$record.Outcome -ne 'PASS' -or [int]$record.SchemaVersion -ne 2) {
+        return [pscustomobject]@{Accepted=$false;Fingerprint=$Fingerprint;Reason='Historical or mismatched receipt is not current PASS evidence';Record=$null}
+    }
+    return [pscustomobject]@{
+        Accepted=$false
+        HistoricalMatch=$true
+        Fingerprint=$Fingerprint
+        Reason='Historical receipt found; current applicability is established by verification.'
+        Record=$record
+    }
+}
+
 function Get-EvidenceRecord {
     [CmdletBinding()]
     param(
@@ -425,6 +464,14 @@ function Save-EvidenceRecord {
         LogPath = $LogPath
     }
 
+    # A failed or blocked outcome invalidates any prior PASS for the same current fingerprint.
+    if ($Outcome -ne 'PASS') {
+        $existingEvidenceFile = Join-Path (Get-EvidenceDir) "$fingerprint.json"
+        if (Test-Path -LiteralPath $existingEvidenceFile) {
+            Remove-Item -LiteralPath $existingEvidenceFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     # STRICT CACHING RULES:
     # 1. ONLY 'PASS' outcomes are ever saved into the reusable evidence cache.
     # 2. FAIL, FLAKY, BLOCKED, TIMEOUT, and SKIPPED outcomes are NEVER cached as passing evidence.
@@ -464,4 +511,4 @@ function Clear-StaleEvidence {
     return $count
 }
 
-Export-ModuleMember -Function Get-TestCompositeFingerprint, Get-EvidenceRecord, Save-EvidenceRecord, Clear-StaleEvidence, Get-DartImports, Resolve-AllTransitiveDependencies, Test-IsTestEligibleForReuse, Get-RepoRoot, Get-EvidenceDir, Get-VerificationConfigHash, Get-ToolchainHash, Get-EnvironmentFingerprint
+Export-ModuleMember -Function Get-TestCompositeFingerprint, Get-EvidenceLookup, Get-EvidenceRecord, Save-EvidenceRecord, Clear-StaleEvidence, Get-DartImports, Resolve-AllTransitiveDependencies, Test-IsTestEligibleForReuse, Get-RepoRoot, Get-EvidenceDir, Get-VerificationConfigHash, Get-ToolchainHash, Get-EnvironmentFingerprint

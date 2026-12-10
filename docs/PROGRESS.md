@@ -1,5 +1,261 @@
 # Progress
 
+## Desktop responsive task-list width (2026-12-09)
+
+On `fix/desktop-responsive-layout`, based on Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`, removed the shared 1120 dp
+maximum-width wrapper from Windows task-list views. Today, All Tasks, Anytime,
+Categories, Projects and saved views now use the available workspace width;
+Calendar already expands independently. Kept bounded forms and the Android
+mobile shell unchanged. Updated the design-system guidance and added geometry
+coverage for 800, 1440, 1920 and 3440 logical-pixel widths.
+
+Verification: the responsive workspace widget file passed (3 tests); the
+mobile workspace file passed (27 tests); TDAT governance passed (34 tests);
+test registry validation passed (258 entries); Dart LSP reported no errors.
+The initial TDAT analyzer stalled after 120 seconds; the retry with a 300-second
+inactivity timeout passed analysis, formatting and the responsive widget tests.
+The Windows Dev Debug build then succeeded and launched as PID 28516 with a
+fresh isolated profile. Its executable and source hashes, profile path, and
+owner checklist are in [Manual acceptance](MANUAL_ACCEPTANCE.md#desktop-task-list-responsive-layout).
+The owner reported visual acceptance passed on 2026-12-09; no screenshots were
+attached. No unrelated process was stopped.
+
+## TDAT Repository Intelligence Lite review corrections (2026-12-09)
+
+The existing `feature/tdat-repository-intelligence-lite` worktree retains
+reviewed commit `f19f41f6d9303e5ed68ee36b23be0150fb152724` and its receipts.
+Corrections cover resume evidence, PowerShell retry quoting, repository
+metadata rendering, and capability governance. Retain the worktree for
+independent re-review. See the [verification ledger](TEST_RUN_LEDGER.md).
+The final governance follow-up uses the PowerShell AST to detect literal
+routes regardless of their quoting or layout within the documented dispatch.
+
+## TDAT Repository Intelligence Lite (2026-12-09)
+
+Branch `feature/tdat-repository-intelligence-lite` starts at Experimental
+`b05f35d049bd6148dfdfedfb17026e191ec5c10f`. It adds a worktree-local lexical
+index, bounded context search, command discovery and scoped verification retry
+receipts. The desktop responsive workspace benchmark used this checkout.
+Keep the implementation worktree for independent review. See the
+[toolkit guide](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context) and
+[verification ledger](TEST_RUN_LEDGER.md).
+
+## TDAT trust correction checkpoint (2026-12-09)
+
+The focused run executed 31 tests. Its superseded empty-suite assertion failed because the task result exposed only the verifier exit code. The replacement all-skipped launcher regression passed independently after the verifier diagnostic was propagated. The full focused run at the amended checkpoint remains pending. Governance passed 34 tests with the implementation diff before the final diagnostic/test adjustment. Registry validated 258 entries. Independent acceptance remains pending.
+
+## Independent-review corrections (2026-12-08)
+
+- Applied P0/P1 corrections on `codex/tdat-expansion` after independent review.
+- Added 57-test correction suite covering task/evidence integrity, pointer locking, memory trust, release/worktree safety and public launcher contracts.
+- Committed correction set as `e24693f`.
+- Remaining limitation: release gate evidence-binding and full CI/artifact reconciliation remain incomplete and explicitly blocked.
+
+## TDAT expansion continuation (2026-12-08)
+
+- Final evidence and failure-signature hardening passed with `46` TDAT tests and `34` governance tests.
+- Added `TDAT_CODEX_REVIEW.md` for independent Codex review and preserved `codex/tdat-expansion`.
+- Added conservative worktree planning via `dev worktree status|plan`; cleanup remains disabled and dirty/protected work is preserved.
+- Added non-production release planning via `dev release plan|preflight|status|simulate|doctor` and centralized `release_policy.json`; private signing and publication are disabled.
+- Verified remote Experimental remains at `origin/feature/todorbit-beta27-refinement` (`2c64927`); the existing isolated branch `codex/tdat-expansion` remains based on that tip.
+- Added persistent engineering memory with `dev memory list|search|add`, provenance and kind classification.
+- Added compact, changes and architecture context command surfaces while preserving existing feature context behavior.
+- Added execution-step dependency guards and bounded retry attempts.
+- Integrated active task state and verification evidence into agent handoff.
+- Added primary-error, exit-code and operational/implementation classification fields to failure records.
+
+## TDAT expansion first vertical slice (2026-12-08)
+
+- Established isolated worktree `codex/tdat-expansion` from verified Experimental `2c64927639e175342077bd7ed312f5a061dd205a`.
+- Added shared persistent execution/task orchestration in `tools/dev/modules/Orchestration.psm1` and `dev task` commands for start, status, checkpoint, pause, resume, verify, finish and report.
+- Persisted machine-readable execution/task state atomically under `.buildlog/tdat/`.
+- Added TDAT context registration with Git baseline and context-freshness metadata.
+- Recorded the capability audit in `docs/TDAT_CAPABILITY_MATRIX.md` and updated the TDAT command reference.
+- Baseline worktree package configuration was repaired with `dev doctor --repair`.
+- Verification: `41` focused TDAT tests passed; governance passed `34` tests; registry validation passed `255` tests.
+- Remaining work: complete execution dependencies/retries/cancellation/concurrency, diagnostics classification, engineering memory, broader worktree/task integration and release simulation foundations.
+
+## Theme `info` token & Customize Theme dialog layout fix (2026-12-08)
+
+Completed the two theme and dialog refinements on `feature/todorbit-beta27-refinement`:
+
+- **Central `info` ("Information") theme token**: Added `'info'` (`#0E62D0` light / `#56A8FF` dark) to `themePaletteKeys` after `'border'` and before `'success'` in `lib/domain/theme_json.dart` and all preset `ThemePalette` definitions in `lib/domain/appearance.dart`. Updated `normalizeThemePaletteJson` and `normalizeThemeCustomizationJson` so legacy 9-token saved/exported/synced themes default `'info'` gracefully without breaking compatibility.
+- **Smart Import theme integration**: Added `TodorbitThemeTokens.fromPalette(brightness, palette)` in `lib/features/shared/app_theme_tokens.dart` and wired it in `buildAppTheme` (`lib/features/shared/app_theme.dart`), deriving `importProposedAccent`, `importProposedFill`, `importProposedBorder`, and accessible `importProposedForeground` from `palette['info']` across all Smart Import previews and legends.
+- **Customize Theme dialog layout & preview**: Replaced `FadingListView` and `ListTile.tileColor` in `lib/features/settings/theme_dialog.dart` with an opaque sticky header, an `Expanded(child: ClipRect(child: ListView(...)))` scrollable body, and an opaque sticky footer (`Cancel` / `Save changes`) separated by crisp 1px dividers, eliminating footer transparency, gradient shadows, and preview card overlap. Added an `Information preview` card demonstrating the live `info` token.
+- **Skill update**: Added central theme-token integration, legacy theme compatibility, opaque sticky dialog header/footer clipping, and top/middle/bottom scroll-range visual inspection rules to `.agents/skills/ultimate-ui-ux/references/design-standards.md`.
+
+## Smart Import 2.0 final visual refinement (2026-12-08)
+
+Resolved the two remaining Dev 7 visual requirements on `feature/todorbit-beta27-refinement`:
+
+- **Calendar preview color differentiation**: Added dedicated semantic import tokens in `TodorbitThemeTokens` (`importProposedFill`/`Border`/`Accent`/`Foreground`, `importExistingFill`/`Border`/`Foreground`, `importWarning*`, `importError*`, `importExcluded*`) and `resolveCalendarImportStyle` in `calendar_presentation.dart`. Proposed items render with unmistakable cobalt blue across Day, Week (including untimed/all-day pills), Month, TimelineGrid, Agenda, and List preview even under `Graphite Neutral Silver`, while existing live items stay subdued neutral gray and matching legend pills reflect exact card colors.
+- **Smart Import List workspace redesign**: Added a compact header with readiness badge and stable `List`/`Calendar` switcher, a `1040px` desktop content rail keeping search bounded (`300px`) and overflow menus close to items, hierarchical Category -> Project -> Task -> Subtask cards with `24px` indentation and vertical guide lines, attached inline metadata chips (with prerequisite title `After: <title>`), and a sticky bottom summary bar (`<counts> · <issues>` + `Review and apply`).
+- **Canonical skill & TDAT**: Strengthened `.agents/skills/ultimate-ui-ux/SKILL.md` and `references/design-standards.md` with perceptual neutral-theme differentiation, hierarchy/metadata attachment, desktop action proximity, and rendered inspection gates; updated `Lab.psm1` (`smart-import` capture count `>= 12`).
+
+## Smart Import 2.0 Dev 6 UX refinement & skill updates (2026-12-07)
+
+Resolved all 8 owner acceptance UX findings on `feature/todorbit-beta27-refinement`:
+
+- **Global drag-and-drop & immediate receipt**: Extracted `CF_HDROP` hover paths in `windows/runner/flutter_window.cpp`, added `DesktopFileDropCoordinator`, added global drop overlay + processing pill in `SmartImportHost`, and allowed `AppLifecycleState.inactive` (unfocused desktop window during Explorer drag) to open dropped `.todorbit` files immediately without a click or view switch.
+- **Calendar preview semantics**: Removed `'Existing · '` / `'Proposed · '` title prefixes in `CalendarItem`, added neutral vs accent vs issue styling across Day/Week/Month/Agenda, and added a compact persistent legend in `ImportCalendarPreview`.
+- **Confirmation discipline**: Added snapshot dirty-state detection in `_ImportRowEditorState` so clean editors close immediately without confirmation.
+- **Issue resolution & reimport add-new-only**: Added `resolvePriorImportMatches` in `SmartImportRepository` + `SmartImportController.create` to auto-reuse verified prior categories/projects and skip prior live tasks/events; added categorized `_IssuesResolutionDialog` with inline `Use existing`, `Skip duplicate`, `Edit item`, and context-preserving `Back to issues` banner in `ImportListPreview`.
+- **Workflow & instructions dialog**: Closed preview directly on Apply with a concise summary toast, and stabilized `_SmartImportGuidance` (fixed selector chips, left-aligned monospace code containers, constant `Copy document` button).
+- **Canonical skills**: Updated `.agents/skills/ultimate-ui-ux/SKILL.md` and `references/design-standards.md` with permanent UX acceptance standards (A–J).
+
+## Final repository cleanup and closure (2026-12-07)
+
+Completed final worktree closure following PR #46 (`d5a1916`):
+
+- Stopped the authorized test OpenCode CLI (`PID 22496`), its MCP children
+  (`PIDs 3388, 25204, 30288, 22092`), and orphaned Dart MCP (`PID 22816`)
+  after inspecting parent-child ownership; left active Codex/Antigravity,
+  local LLM files, and production Todorbit services untouched.
+- Verified all 19 pending paths in `D:/AI_Projects/life_manager` matched
+  `recovery/phase2-primary-20261207` (`ccf71c8`) and `primary-reconciliation.json`,
+  reconciled them against `d5a1916`, switched the primary checkout to clean
+  `feature/todorbit-beta27-refinement`, and verified live OpenCode discovery
+  (`4` skills, `99` rules, `46` cases).
+- Removed completed worktree `D:/AI_Projects/life_manager_worktrees/_reconcile_opencode`
+  (`ebc644c`, integrated in `d5a1916`, receipts verified under
+  `D:/AI_Projects/archived_buildlogs/final-reconciliation-20261207`) and deleted
+  local branch `maintenance/opencode-governance-and-cleanup`, recovering
+  `13,797,140` bytes (`1,148` files; cumulative `~47.906 GB` / `44.616 GiB`).
+- Preserved Smart Import 2 (`codex/smart-import-2` at `f705ba2`, clean,
+  `9` unpushed commits), Linux support, TDAT Showcase Studio, TVPT (`8` unstaged
+  + `1` untracked), Sync Button Preview, `6` recovery branches, and `15` archive refs.
+
+## Smart Import 2.0 implementation and verification (2026-12-07)
+
+Completed the Smart Import 2.0 implementation on `codex/smart-import-2`
+(reconciled with Experimental `d5a1916` at `3e0518d`):
+
+- **Protocol v2 & scalability**: Added dual v1/v2 reader in `todorbit_v1.dart`
+  and `import_document.dart` (`version: 2` admits up to `10,000` items,
+  `40,000` references, `8 MiB` UTF-8 JSON inside `Isolate.run`), while preserving
+  strict v1 backward compatibility (`250` items, `1 MiB`). Batched SQLite
+  duplicate lookups in chunks of `250` in `smart_import_repository.dart`.
+- **Property parity & recurring series**: Added task/subtask multiple titled
+  HTTP(S) `resources`, task/event `recurrence`, `allDay` civil dates, `icon`,
+  `color`, `sequence`, and `reminderMinutes` in `import_plan.dart` and
+  `smart_import_repository.dart`. Added `Edit series` and
+  `Move entire series to Trash` on recurring `EventListGroupView` headers in
+  desktop and mobile workspaces, plus collapsed `Past Events` in desktop Today.
+- **Import History & selective rollback**: Added `listImportHistory`,
+  `previewImportRollback`, `previewRemoveImportByFile`, and transactional
+  `commitImportRollback` protecting modified, completed, ambiguous, and
+  active-timer records by default; wired UI modals in `smart_import_host.dart`.
+- **v2 docs, schema & tests**: Added `todorbit-import-v2.schema.json`,
+  `v2-features.todorbit`, updated `AI-INSTRUCTIONS.txt`, `AI-GUIDE.md`,
+  `SPECIFICATION.md`, `README.md`, and `pubspec.yaml` assets, and passed
+  `smart_import_v2_test.dart`, `todorbit_protocol_test.dart`,
+  `smart_import_safety_test.dart`, `smart_import_intake_test.dart`,
+  `smart_import_preview_test.dart`, `smart_import_migration_test.dart`,
+  `workspace_test.dart`, and `mobile_workspace_test.dart`.
+- **Remaining**: Private Windows/Android acceptance builds, hosted CI/PR
+  integration into Experimental, and owner manual acceptance before public release.
+
+## Smart Import 2.0 completion audit and checklist checkpoint (2026-12-07)
+
+The [completion matrix](SMART_IMPORT_2_CHECKPOINT.md#completion-audit-2026-12-07)
+shows the shipped v1 path is still the only parser/Apply protocol. The v2
+scope is incomplete. Retain `codex/smart-import-2` for follow-up.
+The saved-checklist fixture reproduced focus loss after Done. The shared
+draft/saved entry now preserves focus, respects active composition, guards
+overlapping submits, and scrolls a still-focused entry into view after rows
+move. Saved text clears only after a successful write when the text still
+matches the submitted draft. See the [test ledger](TEST_RUN_LEDGER.md).
+
+## Smart Import 2.0 usage checkpoint (2026-12-05)
+
+Work paused after reproducing checklist focus loss and reaching 32%
+remaining in the five-hour account window. Read the
+[resume checkpoint](SMART_IMPORT_2_CHECKPOINT.md#usage-checkpoint--phase-4-reproduction-2026-12-05)
+for the isolated branch, the pending test and exact next TDAT check.
+Private acceptance and public release gates remain open.
+
+## Smart Import 2.0 scoped lists and Android navigation (2026-12-05)
+
+Scoped task and event lists group matching series. Past Events is collapsed
+by default and persists its state in the active profile. On Android, the
+top-right menu remains the route to the full drawer and the bottom bar
+contains pinned destinations only. See the
+[checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-2b--past-events-in-scoped-lists)
+for TDAT evidence, remaining work and the resume step.
+
+## Smart Import 2.0 recurring task actions (2026-12-05)
+
+Task series can be edited or moved to Trash directly from expandable group
+headers in the desktop and Android task workspaces. The existing series
+editor and family Trash path remain the owners. TDAT passed 43 widget
+cases. See the [checkpoint](SMART_IMPORT_2_CHECKPOINT.md#phase-1a--recurring-task-group-actions)
+for the verification receipt and outstanding scope work.
+
+## Smart Import 2.0 Phase 0 and verification policy (2026-12-05)
+
+Development is isolated on `codex/smart-import-2` from published 1.0.19 at
+`051b490`. See the [checkpoint and feature coverage matrix](SMART_IMPORT_2_CHECKPOINT.md)
+for prior work, confirmed baseline, remaining requirements and the next step.
+The owner clarified TDAT-first verification, permitted a documented fallback for
+mandatory release blockers and retained manual acceptance and the usage reserve.
+
+## Mandatory worktree lifecycle (2026-12-07)
+
+The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-lifecycle)
+now requires worktree selection at startup, verified preservation and safe
+cleanup at closure, and a final disposition report. Agent instructions, the
+workflow-efficiency reference and storage guidance point to that policy.
+TDAT Governance accepts a saved Markdown closure report for validation.
+
+Reused the maintenance checkout on top of verified Experimental `051b49058a`.
+The primary engineering checkout at `9517ce6` still has 19 pending paths and
+matches the raw file hashes for recovery snapshot `ccf71c8`. Smart Import 2
+at `56132bf` still has the unstaged checklist fixture. TVPT at `5b21956`
+still has eight unstaged files and the untracked channel-covers script.
+All three indexes are clear. The maintenance checkout is retained for
+pending hosted governance verification and integration of the local commits.
+
+## Repository cleanup and Experimental checkout (2026-12-07)
+
+Gemini retired four historical environments and 74 local branch names.
+Codex verified those removals, the retained packages and recovery tips, and
+cleared 736,785 bytes of stranded compiler output plus four orphan plug-in
+junctions. Phase 2 reclaimed about 17.949 GB (16.716 GiB) net logical
+storage, about 47.892 GB (44.603 GiB) across both phases.
+
+Use `C:/Users/User/.codex/worktrees/experimental-baseline/life_manager` on
+`codex/experimental-baseline` at `051b49058a` for new development. A live
+OpenCode child and Dart tools were using `D:/AI_Projects/life_manager`,
+which remains on `codex/todorbit-engineering-protocol` at `9517ce6` with
+19 original pending paths. The two working snapshots are recoverable as
+`ccf71c8` and `179418b`. Reconciled OpenCode governance is `1478d67` on
+`maintenance/opencode-governance-and-cleanup`. See the
+[cleanup receipt](WORKTREE_CLEANUP_2026_12_07.md) for worktree paths, feature
+resume points, recovery refs and package evidence.
+
+## Local OpenCode optimization (2026-12-06)
+
+Local inference tooling and receipts are under `D:\LocalLLM\Optimization`.
+The source at this checkpoint was `9517ce6` with the OpenCode integration
+uncommitted. Governance passed
+29 tests and the Git diff check in `.buildlog/verify/20261206-160526-1017/result.json`,
+and the live OpenCode check passed 47 effective permission cases and six disposable
+runtime cases.
+
+## OpenCode integration (2026-12-05)
+
+Integrated OpenCode as a supported Todorbit coding agent without changing
+application behavior. Added a root `opencode.json` loader for the Permanent
+Engineering Protocol and approval boundaries, a global
+`~/.config/opencode/AGENTS.md` working-preference loader, and a shared guide at
+[OpenCode integration](OPENCODE_INTEGRATION.md). OpenCode discovers the
+canonical `.agents/skills` directly; no OpenCode-specific skill copies or
+commands were added. Extended `tools/dev/check-docs.py`, its governance
+self-tests and `tools/dev/check-opencode.py` for static and live discovery
+checks, including a read-only `reviewer` subagent with independent deny rules.
+The protocol now owns a concise agent task contract and status vocabulary.
+
 ## Todorbit 1.0.19 Stable candidate preparation (2026-12-05)
 
 - Allocate 1.0.19 build 56 for a normal release visible to both old
