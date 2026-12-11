@@ -1,6 +1,6 @@
 # Agent context retrieval benchmark (2026-12-11)
 
-**Decision: DISCARD the excerpt prototype.** It returned identical scoped matches and detected a changed checkpoint, but it read the same files, emitted 94% more text in aggregate, and took 1.9–2.7× as long as targeted search. Keep using the existing [TDAT discovery workflow](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context).
+**Decision: DISCARD the excerpt prototype.** It returned identical scoped matches and detected a changed checkpoint, but it read the same files, emitted roughly twice as much text in aggregate (2,348 versus 1,173 bytes), and took 1.9–2.7× as long as targeted search. Keep using the existing [TDAT discovery workflow](DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context).
 
 ## Current capabilities and gaps
 
