@@ -66,6 +66,26 @@ class TestReleaseWorktreeSafety(TdatFixture):
     def _gates(self, release):
         return {gate["Gate"]: gate for gate in release["GateResults"]}
 
+    def _package_fixture(self, configuration):
+        (self.repo / "pubspec.yaml").write_text("version: 1.2.3+4\n", encoding="utf-8")
+        (self.repo / "tools/verify-windows-artifact.py").write_text(configuration, encoding="utf-8")
+        (self.repo / "tools/prepare-android-release.py").write_text("pass\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Package fixture")
+
+    def test_preflight_invalidates_passes_if_source_changes_during_checks(self):
+        self._package_fixture(
+            "from pathlib import Path\nPath('drift.txt').write_text('changed')\n"
+            "print('{\"passed\": true}')\n"
+        )
+        self._write_governance()
+        release = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
+        result = self.dev("release", "preflight", release["Id"])
+        self.assertTrue((self.repo / "drift.txt").exists())
+        self.assertEqual(result["VerifiedGateCount"], 0)
+        self.assertEqual(self._gates(result)["Governance"]["Status"], "Blocked")
+
     def test_valid_authoritative_evidence_satisfies_only_its_gates(self):
         self._make_changed_receipt()
         self._write_governance()
@@ -314,6 +334,26 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
         checked = self.dev("release", "verify-artifacts", plan["Id"], "-Platform", "Windows", code=3)
         self.assertTrue(any("stale or modified inventory" in issue for issue in checked["Problems"]))
 
+    def test_inventory_rejects_edited_record_with_original_inventory_hash(self):
+        self._package_fixture("print('{\"passed\": true}')\n")
+        plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
+        state = self.repo / ".buildlog/tdat/releases" / plan["Id"]
+        directory = state / "packages/Android"
+        directory.mkdir(parents=True)
+        for arch in ("universal", "arm64", "x64"):
+            (directory / f"Todorbit-1.2.3-android-{arch}.apk").write_bytes(arch.encode())
+        self.assertEqual(self.dev("release", "artifacts", plan["Id"], "-Platform", "Android")["Status"], "Passed")
+        verify = ("release", "verify-artifacts", plan["Id"], "-Platform", "Android")
+        self.assertEqual(self.dev(*verify)["Status"], "Passed")
+        record = state / "Android-inventory.json"
+        inventory = json.loads(record.read_bytes())
+        inventory["Artifacts"][0]["Sha256"] = "0" * 64
+        record.write_text(json.dumps(inventory), encoding="utf-8")
+        before = record.read_bytes()
+        result = self.dev(*verify, code=3)
+        self.assertTrue(any("stale or modified inventory" in issue for issue in result["Problems"]))
+        self.assertEqual(record.read_bytes(), before)
+
     def test_release_audit_and_rollback_preserve_repository(self):
         plan = self.dev("release", "plan", "Experimental")
         branch = self.git("branch", "--show-current")
@@ -456,6 +496,9 @@ class TestReleaseExecution(TdatFixture):
         state = json.loads(self._state_path(release["Id"]).read_text(encoding="utf-8"))
         state["Execution"]["Steps"][1]["Evidence"]["Hash"] = "0" * 64
         self._state_path(release["Id"]).write_text(json.dumps(state), encoding="utf-8")
+        status = self.dev("release", "status", release["Id"])
+        self.assertEqual(status["ExecutionStatus"], "Interrupted")
+        self.assertEqual([step["Id"] for step in status["CompletedSteps"]], ["step-1"])
         repaired = self.dev("release", "resume", release["Id"])
         self.assertEqual(repaired["Execution"]["Status"], "Passed")
         steps = self._steps(repaired)

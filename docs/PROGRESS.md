@@ -1,5 +1,11 @@
 # Progress
 
+## PR #56 independent review corrections (2026-12-11)
+
+- Required [CI Gate passed on 742a91c](https://github.com/2HIK4/Todorbit/actions/runs/48817403510/job/150103995116).
+- The [independent review](AI_REVIEW_HISTORY.md#pr-56-tdat-release-manager-independent-review-2026-12-11) found source-drift, dependent-status and inventory-record defects. The follow-up adds regressions for all three.
+- Review the corrections independently and confirm CI Gate on the corrected head before protected Experimental integration. Retain the worktree and external PR #56 recovery receipts until the merge is reconciled.
+
 ## PR #56 release-manager review follow-up
 
 - Hosted Lightweight CI attempt 2 passed on `c9ad25d`, including the Experimental CI Gate and Android integration. The prior DDS startup failure is resolved for that revision. [Hosted run](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2)

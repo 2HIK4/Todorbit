@@ -350,10 +350,8 @@ function Update-ReleaseGateResults($Plan) {
     $context = Get-ReleaseEvidenceContext
     $bound = -not $context.Dirty -and $context.Head -eq $Plan.SourceCommit -and $context.Branch -eq $Plan.Branch
     $attempt = [int]$Plan.LastAttempt + 1
-    $results = [Collections.Generic.List[object]]::new()
-    $attempts = [Collections.Generic.List[object]]::new()
-    foreach ($gate in @($policy.MandatoryGates)) {
-        $evaluation = if (-not $bound) {
+    $evaluations = foreach ($gate in @($policy.MandatoryGates)) {
+        if (-not $bound) {
             New-ReleaseBlockedEvidence $gate 'Release evidence is stale or unavailable: the plan requires its original clean source and branch.'
         } else { switch ($gate) {
             'Governance' { Get-ReleaseGovernanceEvidence }
@@ -369,6 +367,15 @@ function Update-ReleaseGateResults($Plan) {
                 New-ReleaseBlockedEvidence $gate 'Requires verified candidate-to-Stable compatibility, current published state and approval of this promotion.'
             }
         }
+        }
+    }
+    $inputsChanged = $bound -and (Get-ReleaseEvidenceContext).Fingerprint -ne $context.Fingerprint
+    $results = [Collections.Generic.List[object]]::new()
+    $attempts = [Collections.Generic.List[object]]::new()
+    foreach ($evaluation in $evaluations) {
+        $gate = $evaluation.Gate
+        if ($inputsChanged -and $evaluation.Status -eq 'Passed') {
+            $evaluation = New-ReleaseBlockedEvidence $gate 'Release inputs changed during preflight. Run it again on the original clean source and branch.'
         }
         $result = [pscustomobject]@{
             Trust = $(if ($evaluation.Status -eq 'Passed') { 'Local' } else { 'Unverified' })
@@ -1396,7 +1403,10 @@ function Invoke-ReleaseArtifactInventory {
             if (-not $record -or $record.SchemaVersion -ne 1 -or $record.ReleaseId -ne $plan.Id -or
                 $record.SourceCommit -ne $plan.SourceCommit -or $record.InputFingerprint -ne $context.Fingerprint -or
                 $record.Platform -ne $Platform -or $record.Trust -ne 'LocalAssociation' -or
-                $record.InventoryHash -ne $snapshotHash) {
+                $record.Status -ne 'Passed' -or $record.ExternallyAuthenticated -isnot [bool] -or
+                $record.ExternallyAuthenticated -or $record.Artifacts -isnot [array] -or
+                $record.InventoryHash -ne $snapshotHash -or
+                (Get-ReleaseTextHash (ConvertTo-Json -InputObject $record.Artifacts -Depth 5 -Compress)) -ne $snapshotHash) {
                 $problems.Add('Missing, stale or modified inventory. Preserve the original and use a new release ID for a different candidate.')
             }
         }
@@ -1578,8 +1588,15 @@ function Get-ReleaseExecutionReport {
         $gate.Status = 'Historical'
         $gate.Reason = 'Recorded preflight result. Run preflight to verify current evidence.'
     }
-    $completed = @($steps | Where-Object { $_.Status -eq 'Passed' -and (Test-ReleaseStepEvidence $_ $currentInput) -and (Test-ReleaseStepDependencies $plan $_ $currentInput) })
-    $remaining = @($steps | Where-Object { $_.Id -notin $completed.Id })
+    # The validated workflow orders prerequisites before their dependents.
+    $completedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $completed = @(foreach ($step in $steps) {
+        if ($step.Status -ne 'Passed' -or -not (Test-ReleaseStepEvidence $step $currentInput)) { continue }
+        if (@($step.Dependencies | Where-Object { -not $completedIds.Contains($_) }).Count) { continue }
+        [void]$completedIds.Add($step.Id)
+        $step
+    })
+    $remaining = @($steps | Where-Object { -not $completedIds.Contains($_.Id) })
     $effectiveStatus = if ($execution.Status -eq 'Passed' -and $remaining.Count) { 'Interrupted' }
         elseif ($execution.Status -eq 'Running' -and -not (Test-ReleaseOwnerLive $execution.Owner)) { 'Interrupted' }
         else { $execution.Status }

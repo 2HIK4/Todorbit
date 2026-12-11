@@ -1,5 +1,14 @@
 # Persistent test run ledger
 
+## PR #56 independent review corrections
+
+- **FAIL** on `742a91c` with regression assertions for preflight source drift,
+  transitive simulation evidence, and edited artifact inventory rows.
+- **PASS** after correction in five focused Release Manager tests, including
+  legacy plan migration and the incomplete-policy rejection.
+- **PASS** on `742a91c` for [required CI Gate](https://github.com/2HIK4/Todorbit/actions/runs/48817403510/job/150103995116).
+  The correction requires a separate CI Gate result.
+
 ## PR #56 release-manager compatibility follow-up
 
 - **PASS** on original head `c9ad25d`: [Lightweight CI attempt 2](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2) passed Android integration and required CI Gate.
