@@ -1,5 +1,49 @@
 # Persistent test run ledger
 
+## PR #56 independent review corrections
+
+- **FAIL** on `742a91c` with regression assertions for preflight source drift,
+  transitive simulation evidence, and edited artifact inventory rows.
+- **PASS** after correction in five focused Release Manager tests, including
+  legacy plan migration and the incomplete-policy rejection.
+- **PASS** on `742a91c` for [required CI Gate](https://github.com/2HIK4/Todorbit/actions/runs/48817403510/job/150103995116).
+  The correction requires a separate CI Gate result.
+
+## PR #56 release-manager compatibility follow-up
+
+- **PASS** on original head `c9ad25d`: [Lightweight CI attempt 2](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2) passed Android integration and required CI Gate.
+- **PASS** on the compatibility correction: three focused tests in `TestReleaseWorktreeSafety` for legacy read and migration, malformed state, and mandatory policy. The new legacy fixture reproduced the rejection before the fix.
+
+## TDAT Release Manager continuation (2026-12-11)
+
+Source `8fbc9d9` on `codex/tdat-release-phase-a`. Experimental baseline `83ced9e`.
+
+| Check | Outcome |
+| --- | --- |
+| Governance | **PASS**. Clean-source receipt `.buildlog/verify/20261211-175529-1550/result.json`. Four checks ran fresh. |
+| Registry | **PASS**. 259 registered entries. |
+| Focused tests | The combined 54-test draft run had one stale six-step assertion after expansion to thirteen simulated steps. The corrected handoff test passed on `8fbc9d9`. Separate focused reruns passed for exact Governance/Changed receipt acceptance, in-flight input drift, and audit without a fetched Experimental ref. |
+| Preflight and approval smoke | **PASS**. `release-20261211-175629-c5fb9796` passed Governance and local package configuration and kept readiness blocked. A publication request with missing inventories returned blocked and issued no authorization fingerprint. |
+| TDAT Changed integration | Running with `-Resume -BaselineRef origin/feature/todorbit-beta27-refinement`. The local checkpoint and `.buildlog/release-manager-changed.log` hold the exact run disposition. |
+| Real release operations | **NOT RUN**. Production packaging, signing, Stable promotion, publication, deployment and update-feed mutation require their own approved lifecycle. |
+
+## TDAT release manager Phase A (2026-12-11)
+
+Branch `codex/tdat-release-phase-a`, based on Experimental
+`83ced9eeba9a54c24c2fd47e861c739a7eaae7bd`.
+
+| Check | Result and receipt |
+| --- | --- |
+| Release evidence and state | **PASS**, 10 tests in `tools/dev/test_release_worktree.py`. Valid Governance/Changed evidence satisfies only those two gates; missing, malformed, stale, failed, blocked, forged and mismatched receipts stay blocked. Caller claims, edited verifier fields and source/configuration drift invalidate Changed evidence. Attempt history survives failed preflights, stale revisions conflict without mutation, interrupted temp files and malformed/incompatible state are not overwritten, `status`/`doctor` are read-only, simulation creates no evidence and keeps publication/signing/Stable disabled, and incomplete policy fails closed. TDAT Quick receipt on clean `e599221`: `.buildlog/verify/20261211-161526-3798/result.json` (2 steps, no reuse). The default 180-second attempt timed out; the retry used a 720-second limit. |
+| Public launcher contracts | **PASS**, 9 tests. |
+| Governance | **PASS**, `tools/dev/check-docs.py` (0 errors), 34 governance tests and 3 repository-context capability tests on clean `ad2a670`. `.buildlog/verify/20261211-160126-6138/result.json` (`dirty:false`, zero reused or skipped steps). |
+
+Independent Codex review of receipt trust binding, policy enforcement and the
+readiness transition remains pending. Package configuration, signing
+prerequisites, owner approval and Stable-promotion gates remain blocked by
+design. No packaging, signing, publication, push or worktree cleanup was
+performed.
+
 ## TDAT literal capability governance correction (2026-12-09)
 
 The scanner at `e0d82cbf57adc2b1982acb73d127c986d0bb75f8` accepted all four

@@ -1,5 +1,34 @@
 # Independent AI review history
 
+## PR #56 TDAT Release Manager independent review (2026-12-11)
+
+Reviewed `742a91c3e469aec6681f26896cff09a83803032e` against Experimental.
+Reproduced three local defects: preflight retained an earlier pass after source
+drift, status counted steps downstream of invalid simulation evidence, and
+inventory verification accepted altered artifact rows with the original digest.
+The follow-up rechecks the preflight input fingerprint, requires a valid chain
+of simulated prerequisites in status, and checks the recorded artifact rows
+against the fresh inventory digest. The review of those corrections remains
+queued for a reviewer independent of their author.
+
+Schema-1 reads preserve plan identity and journal history. Per-release locks,
+revision checks and owner identity protect checkpoint writes. Ambiguous steps
+require reconciliation and automatic retries stay bounded. Inventory evidence
+is local and cleanup and rollback only produce plans. P0-06 remains open for
+authenticated approval, verified offline signing and authoritative Stable
+compatibility. Production readiness stays blocked.
+
+## TDAT Phase A independent review (2026-12-11)
+
+Reviewed Phase A at `a38ff80` and corrected it in `c7858a7`. A fabricated
+one-step Governance receipt could satisfy the old self-reported inventory,
+and current receipts could be applied to a plan for another revision. The
+manager now matches the verifier's check identities and original clean plan
+source, reads receipt hashes from the parsed bytes, and keeps verification
+out of the simulation command. Local receipt history has local trust. It
+cannot authorize a production operation. The continuation and hosted
+integration remain in the [review queue](AI_REVIEW_QUEUE.md).
+
 ## Beta 32 signed updater source review (2026-12-05)
 
 The independent release review inspected `b5c5df8..6b24d9a`. It found that

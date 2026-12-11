@@ -538,4 +538,4 @@ function Complete-DevelopmentTask {
     } finally { $lock.Dispose() }
 }
 
-Export-ModuleMember -Function Get-OrchestrationRoot,New-ExecutionPlan,Get-ExecutionPlan,Invoke-ExecutionStep,Set-ExecutionStepDependencies,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Invoke-DevelopmentTaskVerification,Complete-DevelopmentTask
+Export-ModuleMember -Function Get-OrchestrationRoot,New-ExecutionPlan,Get-ExecutionPlan,Invoke-ExecutionStep,Set-ExecutionStepDependencies,New-DevelopmentTask,Get-DevelopmentTask,Set-DevelopmentTaskStatus,Save-DevelopmentTaskCheckpoint,Invoke-DevelopmentTaskVerification,Complete-DevelopmentTask,Get-TaskInputFingerprint,Test-ChangedReceipt

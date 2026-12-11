@@ -155,6 +155,12 @@ as needed. Follow branch, PR and CI rules. Review the diff and use understandabl
 commits. Publication and Experimental-to-Stable promotion require explicit
 authorization and the applicable release gates. Preserve branch protections.
 
+Use [TDAT Release Manager](DEVELOPER_AUTOMATION_TOOLKIT.md#release-manager)
+for deterministic planning, evidence inspection, simulation, artifact inventory
+and handoff. Apply production authority and approvals through the existing
+release owners. A TDAT simulation or local inventory carries no production
+authority.
+
 ### J. Review independently when warranted
 
 Use independent implementation, review, testing or architecture roles according

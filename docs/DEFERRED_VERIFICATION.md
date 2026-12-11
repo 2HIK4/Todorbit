@@ -1,5 +1,27 @@
 # Deferred Verification Backlog
 
+## TDAT Release Manager continuation (2026-12-11)
+
+- **BLOCKED** for automatic production operations until a trusted producer can attest the exact source, artifact digests and authorized action. Offline signing and independent signer validation remain with the existing release owners.
+- **NOT RUN** for actual production packaging, signing, promotion, publication, website changes and feed mutation. Verify those only through the approved release lifecycle.
+- Independent review of the PR #56 corrections and the required CI Gate on that
+  head remain integration gates. See the [review queue](AI_REVIEW_QUEUE.md).
+
+## TDAT release manager Phase A (2026-12-11)
+
+- **PASS (local).** Verifier-receipt-bound Governance and Changed-verification
+  gates, release-state revisions/attempts and read-only inspection are covered
+  by `tools/dev/test_release_worktree.py` and launcher contracts. See the
+  [test run ledger](TEST_RUN_LEDGER.md#tdat-release-manager-phase-a-2026-12-11).
+- **BLOCKED by design.** Package configuration, Signing prerequisites, Owner
+  approval and Stable-promotion compatibility have no evidence-bound evaluator
+  yet. Phase B+ must implement their receipt contracts before any release
+  readiness claim.
+- **NOT RUN.** Independent Codex review of receipt trust binding, policy
+  enforcement, readiness transition and signing/publication isolation.
+- **NOT RUN.** Real Windows/Android packaging, signing, updater, feed or
+  publication checks; explicitly outside Phase A scope.
+
 ## Smart Import 2.0
 
 **NOT RUN** for private acceptance and new release gates. Completed

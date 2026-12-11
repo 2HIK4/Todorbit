@@ -102,9 +102,71 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev task` | `start\|status\|checkpoint\|pause\|resume\|verify\|finish\|report [task-id] [note]` | Manages persistent resumable task state under `.buildlog/tdat/tasks/`. |
 | `dev memory` | `list\|search\|add [title/query]` | Stores and searches lightweight provenance-bound engineering memory under `.buildlog/tdat/memory/`. |
 | `dev worktree` | `status\|plan [--json]` | Reports worktree ownership, dirty state and conservative cleanup recommendations without deletion. |
-| `dev release` | `plan\|preflight\|status\|simulate\|doctor [release-id]` | Plans and simulates isolated release state with production publication and private signing disabled. |
+| `dev release` | `plan\|preflight\|start\|pause\|resume\|status\|report\|artifacts\|verify-artifacts\|audit\|rollback-plan [release-id]` | Records local preflight evidence, runs a checkpointed simulation, checks staged artifact inventories and prepares read-only recovery reports. |
 | `dev evidence` | `lookup <fingerprint> [--json]` | Reports whether verification evidence is accepted and why. |
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
+
+### Release Manager
+
+1. Create a plan on the exact source revision with
+   `dev release plan Experimental -UpdateVersion 1.2.3-beta.1 -UpdateBuild 58`.
+   The version and build must match `pubspec.yaml` for package checks. Omit the
+   version and build for a simulation-only fixture.
+2. Run Governance and the TDAT task Changed verifier on the same clean source.
+   `dev release preflight <id>` evaluates local evidence from those checks and
+   runs package configuration validation. Use a new plan after the source revision
+   or branch changes. A previous result displayed by `report` is historical.
+3. Exercise the operational sequence with `dev release start <id>`. Use
+   `pause` to request a checkpoint at the next boundary and `resume` to reuse
+   valid simulated results. For an ambiguous simulated attempt, inspect the
+   checkpoint and use `reconcile <id> -Step <step-id> -Outcome Passed|Failed`
+   before resuming. The legacy `simulate` command only records an isolation
+   check in the plan journal. It leaves gate evidence untouched.
+4. Use `status <id>` or `report <id> -Detailed -Json` for handoff. Give the
+   next agent the ID, revision, source, last checkpoint and any outstanding
+   reconciliation. Supply `-ExpectedRevision` for compare-and-swap mutations.
+   State lives in `.buildlog/tdat/releases`. A missing latest pointer can be
+   bypassed by using the explicit release ID.
+5. Stage the exact Windows setup and portable files or the three Android APKs
+   in `.buildlog/tdat/releases/<id>/packages/<Platform>/`. Use
+   `dev release artifacts <id> -Platform Windows|Android` to record an inventory
+   and `verify-artifacts` with the same ID and platform to recheck it. Keep
+   manifests, logs and Play artifacts in their separate established locations.
+   The inventory records SHA-256, package identity checks and local source
+   association. The package build service or signed provenance must establish
+   the source that actually produced those bytes.
+6. Use `dev release audit -Detailed` to inspect local branch/worktree state
+   and open Experimental PRs. Without `-Detailed`, audit uses local Git data
+   only. `dev cleanup release -DryRun` and `dev release rollback-plan <id>`
+   produce preservation and recovery plans. Removal and corrective release
+   operations follow the engineering protocol and storage maintenance procedures.
+
+Existing schema-1 plans are read in place. Their next successful mutation
+saves the current format and preserves the plan identity and journal.
+
+The simulator checkpoints under an exclusive per-release lock and tracks the
+owner process and its start time. A changed input fingerprint or invalid
+completion invalidates dependent simulated work. A simulated transient failure
+gets at most one automatic retry on a safe step. An interrupted sensitive
+operation can require reconciliation. Synthetic scenarios are read from
+`.buildlog/tdat/release-simulation.json` as schema 1 with a `Steps` mapping
+from step IDs to `Mode`, optional `Failures` and optional `DelayMilliseconds`.
+Status and report are read-only. Local verification records and simulated
+results carry no publication authority.
+
+Use `dev release approval-request <id> -Operation Publish -Json` to inspect
+an operation-specific request fingerprint after both local inventories verify.
+The command returns a blocked authorization result. The fingerprint changes
+with source, policy, inventory or operation. It can identify a handoff but
+cannot authenticate owner approval.
+
+TDAT keeps signing prerequisites, owner approval and Stable-promotion
+compatibility blocked. There is no authenticated TDAT approval producer for
+the exact candidate and each authorized operation, nor an authoritative
+candidate-to-Stable compatibility receipt. Run approved signing, protected
+integration, publication, Pages deployment and update-feed procedures through
+their existing owners. See [Release](RELEASE.md). `dev release doctor`
+validates the policy that keeps those adapters disabled.
 
 ---
 

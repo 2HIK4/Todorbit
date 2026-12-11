@@ -186,9 +186,48 @@ def main():
         action="store_true",
         help="Exit 0 when config passes and zero artifacts are present (unless any present artifact failed).",
     )
+    parser.add_argument("--configuration", action="store_true",
+                        help="Check release configuration without reading build outputs.")
+    parser.add_argument("--portable", help="Check one staged portable archive.")
     args = parser.parse_args()
 
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    if args.portable:
+        result = verify_portable_archive(args.portable)
+        if result.get("passed"):
+            with zipfile.ZipFile(args.portable) as archive:
+                runners = [entry for entry in archive.infolist()
+                           if entry.filename.rsplit("/", 1)[-1].lower() == "todorbit.exe"]
+                is_x64 = False
+                if len(runners) == 1:
+                    with archive.open(runners[0]) as stream:
+                        header = stream.read(64)
+                        if len(header) == 64 and header[:2] == b"MZ":
+                            pe_offset = int.from_bytes(header[60:64], "little")
+                            if 64 <= pe_offset <= 65536:
+                                stream.seek(pe_offset)
+                                is_x64 = stream.read(6) == b"PE\x00\x00\x64\x86"
+                result["runner_x64"] = is_x64
+                result["passed"] = is_x64
+        print(json.dumps(result))
+        return 0 if result.get("passed") else 1
+    if args.configuration:
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+
+        source = Path(repo_root)
+        installer = verify_inno_setup_script(str(source / "installer/life_manager.iss"), repo_root)
+        manifest = source / "android/app/src/main/AndroidManifest.xml"
+        gradle = (source / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+        android = (ET.parse(manifest).getroot().find("application/activity") is not None
+                   and 'applicationId = "io.github.hik4.todorbit"' in gradle
+                   and "minSdk = 26" in gradle
+                   and (source / "tools/verify-android-artifact.py").is_file())
+        windows = bool(installer.get("passed"))
+        passed = windows and android
+        print(json.dumps({"passed": passed, "windows": windows, "android": android}))
+        return 0 if passed else 1
+
     iss_path = os.path.join(repo_root, "installer", "life_manager.iss")
 
     inno_setup = verify_inno_setup_script(iss_path, repo_root)
@@ -236,4 +275,4 @@ def main():
     sys.exit(0 if ok else 1)
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

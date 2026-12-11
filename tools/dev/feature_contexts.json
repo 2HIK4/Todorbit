@@ -10,13 +10,15 @@
     "entryPoints": {
       "command": ["tools/dev/dev.ps1", "tools/dev/verify.ps1"],
       "modules": ["tools/dev/check-capability-routes.ps1", "tools/dev/repository_context.py", "tools/dev/context_capabilities.json", "tools/dev/modules/Orchestration.psm1", "tools/dev/modules/Memory.psm1", "tools/dev/modules/Release.psm1", "tools/dev/modules/Worktree.psm1", "tools/dev/modules/Harness.psm1", "tools/dev/modules/Diagnostics.psm1", "tools/dev/modules/Evidence.psm1", "tools/dev/modules/Session.psm1"],
+      "releaseValidators": ["tools/verify-windows-artifact.py", "tools/verify-android-artifact.py", "tools/prepare-android-release.py"],
       "tests": ["tools/dev/test_session_locking_safety.py", "tools/dev/test_evidence_cache_safety.py", "tools/dev/test_impact_behavior.py", "tools/dev/test_task_orchestration.py", "tools/dev/test_engineering_memory.py", "tools/dev/test_release_worktree.py", "tools/dev/test_public_launcher_contracts.py", "tools/dev/test_repository_context.py"]
     },
     "architectureBoundaries": [
       "All persistent orchestration state belongs under .buildlog/tdat.",
       "Atomic writes and stale-lock recovery are mandatory.",
       "Machine-readable JSON remains the source for resume and reporting.",
-      "Governance, release and cleanup protections cannot be bypassed."
+      "Governance, release and cleanup protections cannot be bypassed.",
+      "Local release receipts and simulation state carry no production authorization."
     ],
     "historicalInvariants": [
       "A passing status requires matching verification evidence.",

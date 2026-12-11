@@ -1,5 +1,76 @@
 # Progress
 
+## PR #56 independent review corrections (2026-12-11)
+
+- Required [CI Gate passed on 742a91c](https://github.com/2HIK4/Todorbit/actions/runs/48817403510/job/150103995116).
+- The [independent review](AI_REVIEW_HISTORY.md#pr-56-tdat-release-manager-independent-review-2026-12-11) found source-drift, dependent-status and inventory-record defects. The follow-up adds regressions for all three.
+- Review the corrections independently and confirm CI Gate on the corrected head before protected Experimental integration. Retain the worktree and external PR #56 recovery receipts until the merge is reconciled.
+
+## PR #56 release-manager review follow-up
+
+- Hosted Lightweight CI attempt 2 passed on `c9ad25d`, including the Experimental CI Gate and Android integration. The prior DDS startup failure is resolved for that revision. [Hosted run](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2)
+- A separate review pass in the implementation chat found that valid schema-1 release plans and the legacy latest pointer were rejected. The fix hydrates legacy records without writing during reads and preserves their IDs, journals and blocked production policy when saved. The focused regression failed on the original reader and passed with the fix alongside malformed-state and policy tests.
+- Required independent sign-off remains outstanding because this chat implemented the continuation. The corrected head requires its own passing CI Gate before protected merge. Preserve the worktree and receipts until Experimental contains the reviewed fix.
+
+## TDAT Release Manager continuation (2026-12-11)
+
+- Recovered the Phase B draft on `codex/tdat-release-phase-a` at `a38ff80` and confirmed the remote Experimental baseline `83ced9e`.
+- Tightened local receipt inventory and source binding. Continued the resumable simulation and added package configuration, artifact inventory, repository audit and recovery planning. See [TDAT Release Manager](DEVELOPER_AUTOMATION_TOOLKIT.md#release-manager).
+- Production operations remain disabled. P0-06 stays open for authenticated signing, exact-operation owner approval and Stable compatibility evidence. Required independent review and protected integration remain open.
+- Resume with `dev verify changed -Resume` and the release/worktree tests. Review the exact diff and preserve repository-local receipts before retiring the worktree.
+
+## TDAT Release Manager Phase A evidence gates (2026-12-11)
+
+Started from Experimental `83ced9eeba9a54c24c2fd47e861c739a7eaae7bd` on
+`codex/tdat-release-phase-a` in the isolated worktree
+`D:/AI_Projects/life_manager.worktrees/tdat-release-phase-a`. Phase A adds
+verifier-receipt-bound Governance and Changed-verification gates to
+`tools/dev/modules/Release.psm1`. The gates compute repository, source,
+cleanliness, configuration and policy fingerprints internally, discover
+canonical verifier receipts only, and reject missing, stale, malformed, failed,
+blocked, forged or mismatched evidence. No caller-supplied outcome or receipt
+path is accepted.
+
+Release state uses schema version 2, a per-release exclusive lock, monotonic
+revisions, atomic replacement, `-ExpectedRevision` conflict checks, and retained
+per-gate attempt history. `status` and `doctor` no longer create release or lock
+directories, and malformed or unsupported-schema state is reported without being
+overwritten. Simulation reads evidence only, keeps every unimplemented policy
+gate blocked, records `External=false` journal entries, and leaves production
+publication, private signing and Stable promotion disabled.
+
+Changed files: `tools/dev/modules/Release.psm1`, `tools/dev/dev.ps1`,
+`tools/dev/modules/Orchestration.psm1` (exported task fingerprint/receipt
+helpers), `tools/dev/test_release_worktree.py`, and the TDAT capability,
+traceability, toolkit, review, deferred-verification, AI-review-queue and ledger
+docs.
+
+Verification: `tools/dev/test_release_worktree.py` (10 tests) and
+`tools/dev/test_public_launcher_contracts.py` (9 tests) pass. A TDAT Quick
+receipt for the release suite on clean `e599221` is
+`.buildlog/verify/20261211-161526-3798/result.json`; the default 180-second
+attempt timed out and the retry used a 720-second limit. Governance passed on
+clean `ad2a670` with 0 doc errors, 34 governance tests and 3 capability tests;
+receipt `.buildlog/verify/20261211-160126-6138/result.json`. See the
+[verification ledger](TEST_RUN_LEDGER.md#tdat-release-manager-phase-a-2026-12-11).
+
+Security decisions: receipts are discovered only from canonical `.buildlog`
+roots and are revalidated against the current HEAD, clean worktree, verifier
+step inventory, task/branch identity, stored hash and task input fingerprint.
+Callers cannot pass an outcome or receipt path. Malformed or unsupported state
+fails closed and is never overwritten. Simulation is non-authoritative.
+Receipts remain same-account files without a cryptographic signature.
+
+Next step: independent Codex review of receipt trust binding, policy enforcement
+and the readiness transition, followed by Phase B receipt contracts for package
+configuration, signing prerequisites, owner approval and Stable-promotion
+compatibility.
+
+Limitations: Package configuration, Signing prerequisites, Owner approval and
+Stable-promotion compatibility remain unimplemented and blocked. No packaging,
+signing, publication, push, merge, Stable promotion or worktree cleanup
+occurred.
+
 ## Desktop responsive task-list width (2026-12-09)
 
 On `fix/desktop-responsive-layout`, based on Experimental

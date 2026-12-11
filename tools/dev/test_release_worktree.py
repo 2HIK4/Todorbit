@@ -1,16 +1,304 @@
-"""Release and preservation planning tests using disposable Git worktrees."""
+"""Release evidence, state integrity and preservation tests using disposable Git worktrees."""
+import hashlib
 import json
+import subprocess
+import time
 
 from tools.dev.test_task_orchestration import TdatFixture
 
 
 class TestReleaseWorktreeSafety(TdatFixture):
-    def test_release_simulation_stays_blocked_for_every_policy_gate(self):
+    def _write_governance(self, source=None, dirty=False, mode="Governance", status="passed", steps=None):
+        self._receipt_seq = getattr(self, "_receipt_seq", 0) + 1
+        receipt_id = f"20261211-120000-{self._receipt_seq:04d}"
+        folder = self.repo / ".buildlog/verify" / receipt_id
+        folder.mkdir(parents=True, exist_ok=True)
+        if steps is None:
+            steps = json.loads(self.run_ps("./tools/dev/verify.ps1 -Mode Governance -Plan"))
+            for step in steps:
+                step.update(status="PASS", exitCode=0, seconds=0.1, attempts=1, log="fixture")
+        payload = {
+            "schemaVersion": 1,
+            "source": source or self.git("rev-parse", "HEAD"),
+            "dirty": dirty,
+            "mode": mode,
+            "feature": "",
+            "platform": "None",
+            "plannedStepCount": 1 if steps is None else len(steps),
+            "status": status,
+            "startedAt": "2026-12-11T12:00:00Z",
+            "finishedAt": "2026-12-11T12:00:01Z",
+            "powerShell": "5.1",
+            "os": "fixture",
+            "skipped": 0,
+            "steps": steps,
+            "reused": [],
+        }
+        (folder / "result.json").write_text(json.dumps(payload), encoding="utf-8")
+        return folder / "result.json"
+
+    def _make_changed_receipt(self):
+        self._candidate_seq = getattr(self, "_candidate_seq", 0) + 1
+        task = self.dev("task", "start", "Release candidate")
+        source = self.repo / "tools/test_tdat_release_synthetic.py"
+        source.write_text(
+            "import unittest\nclass T(unittest.TestCase):\n def test_true(self): self.assertTrue(True)\n"
+            f"# candidate {self._candidate_seq}\n",
+            encoding="utf-8",
+        )
+        self.git("add", "tools/test_tdat_release_synthetic.py")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Candidate change")
+        verified = self.dev("task", "verify", task["Id"])
+        self.assertEqual(verified["VerificationStatus"], "Passed")
+        return verified
+
+    def _snapshot(self, *roots):
+        snapshot = {}
+        for root in roots:
+            if not root.exists():
+                continue
+            for path in sorted(root.rglob("*")):
+                if path.is_file():
+                    snapshot[str(path.relative_to(self.repo))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return snapshot
+
+    def _gates(self, release):
+        return {gate["Gate"]: gate for gate in release["GateResults"]}
+
+    def _package_fixture(self, configuration):
+        (self.repo / "pubspec.yaml").write_text("version: 1.2.3+4\n", encoding="utf-8")
+        (self.repo / "tools/verify-windows-artifact.py").write_text(configuration, encoding="utf-8")
+        (self.repo / "tools/prepare-android-release.py").write_text("pass\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Package fixture")
+
+    def test_preflight_invalidates_passes_if_source_changes_during_checks(self):
+        self._package_fixture(
+            "from pathlib import Path\nPath('drift.txt').write_text('changed')\n"
+            "print('{\"passed\": true}')\n"
+        )
+        self._write_governance()
+        release = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
+        result = self.dev("release", "preflight", release["Id"])
+        self.assertTrue((self.repo / "drift.txt").exists())
+        self.assertEqual(result["VerifiedGateCount"], 0)
+        self.assertEqual(self._gates(result)["Governance"]["Status"], "Blocked")
+
+    def test_valid_authoritative_evidence_satisfies_only_its_gates(self):
+        self._make_changed_receipt()
+        self._write_governance()
+        release = self.dev("release", "plan", "Experimental")
+        result = self.dev("release", "preflight", release["Id"])
+        gates = self._gates(result)
+        self.assertEqual(gates["Governance"]["Status"], "Passed")
+        self.assertEqual(gates["Changed verification"]["Status"], "Passed")
+        self.assertEqual(result["VerifiedGateCount"], 2)
+        self.assertEqual(result["ReadinessStatus"], "Blocked")
+        for name in ("Package configuration", "Signing prerequisites", "Owner approval", "Stable-promotion compatibility"):
+            self.assertEqual(gates[name]["Status"], "Blocked")
+        self.assertTrue(all(gate["ReceiptId"] for gate in result["GateResults"] if gate["Status"] == "Passed"))
+
+    def test_missing_malformed_stale_forged_and_mismatched_receipts_are_rejected(self):
+        release = self.dev("release", "plan", "Experimental")
+        blocked = self.dev("release", "preflight", release["Id"])
+        self.assertTrue(all(gate["Status"] == "Blocked" for gate in blocked["GateResults"]))
+
+        malformed = self.repo / ".buildlog/verify/20261211-120001-0001/result.json"
+        malformed.parent.mkdir(parents=True)
+        malformed.write_text("{not-json", encoding="utf-8")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        forged = self._write_governance(source="0" * 40)
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        wrong_mode = self._write_governance(mode="Feature")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        dirty = self._write_governance(dirty=True)
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        empty_steps = self._write_governance(steps=[])
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        partial = self._write_governance(steps=[{"tool": "git", "arguments": ["diff", "--check", "HEAD"],
+                                                  "status": "PASS", "exitCode": 0}])
+        self.assertTrue(partial.exists())
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        failed = self._write_governance(status="failed")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        blocked = self._write_governance(status="blocked")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+
+        self.git("commit", "--allow-empty", "-qm", "Advance source")
+        stale = self._write_governance(source=self.git("rev-parse", "HEAD~1"))
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Governance"]["Status"], "Blocked")
+        self.assertTrue(forged.exists() and wrong_mode.exists() and dirty.exists() and empty_steps.exists() and
+                        failed.exists() and blocked.exists() and stale.exists())
+
+    def test_changed_receipt_rejects_caller_claims_and_source_changes(self):
+        verified = self._make_changed_receipt()
+        receipt = self.repo / ".buildlog/tdat/receipts" / (verified["CurrentReceipt"]["ReceiptId"] + ".json")
+        detail = json.loads(receipt.read_text(encoding="utf-8"))
+        detail["Verifier"]["ExecutedChecks"] = []
+        receipt.write_text(json.dumps(detail), encoding="utf-8")
+        release = self.dev("release", "plan", "Experimental")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Changed verification"]["Status"], "Blocked")
+
+        self._make_changed_receipt()
+        self._write_governance()
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Changed verification"]["Status"], "Blocked")
+        release = self.dev("release", "plan", "Experimental")
+        passed = self._gates(self.dev("release", "preflight", release["Id"]))
+        self.assertEqual(passed["Changed verification"]["Status"], "Passed")
+        source = self.repo / "tools/test_tdat_release_synthetic.py"
+        source.write_text(source.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
+        stale = self._gates(self.dev("release", "preflight", release["Id"]))
+        self.assertEqual(stale["Changed verification"]["Status"], "Blocked")
+        self.assertIn("stale", stale["Changed verification"]["Detail"])
+        self.git("checkout", "--", "tools/test_tdat_release_synthetic.py")
+        restored = self._gates(self.dev("release", "preflight", release["Id"]))
+        self.assertEqual(restored["Changed verification"]["Status"], "Passed")
+
+        impact = self.repo / "tools/dev/modules/Impact.psm1"
+        impact.write_text(impact.read_text(encoding="utf-8") + "# configuration change\n", encoding="utf-8")
+        config_changed = self._gates(self.dev("release", "preflight", release["Id"]))
+        self.assertEqual(config_changed["Changed verification"]["Status"], "Blocked")
+        self.assertIn("stale", config_changed["Changed verification"]["Detail"])
+        self.git("checkout", "--", "tools/dev/modules/Impact.psm1")
+        self.assertEqual(self._gates(self.dev("release", "preflight", release["Id"]))["Changed verification"]["Status"], "Passed")
+
+        self.run_ps("""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+foreach ($name in 'Outcome','CallerOutcome','ReceiptPath','Success') {
+    if ((Get-Command Invoke-ReleasePreflight).Parameters.ContainsKey($name)) { throw "Caller trust parameter exposed: $name" }
+}
+""")
+
+    def test_failed_attempts_are_preserved_and_revisions_conflict(self):
+        self._make_changed_receipt()
+        release = self.dev("release", "plan", "Experimental")
+        first = self.dev("release", "preflight", release["Id"])
+        self.assertEqual(first["LastAttempt"], 1)
+        governance_history = [a for a in first["Attempts"] if a["Gate"] == "Governance"]
+        self.assertEqual(governance_history[0]["Status"], "Blocked")
+
+        self._write_governance()
+        second = self.dev("release", "preflight", release["Id"])
+        self.assertEqual(second["LastAttempt"], 2)
+        governance_history = [a for a in second["Attempts"] if a["Gate"] == "Governance"]
+        self.assertEqual([a["Status"] for a in governance_history], ["Blocked", "Passed"])
+        self.assertEqual(governance_history[0]["Reason"], first["GateResults"][0]["Reason"])
+
+        self.run_ps(f"""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+$plan=Get-ReleasePlan -ReleaseId '{release['Id']}'
+try {{
+    Invoke-ReleasePreflight -ReleaseId '{release['Id']}' -ExpectedRevision 1
+    throw 'Stale release revision was accepted'
+}} catch {{
+    if ($_.Exception.Message -notmatch 'revision conflict') {{ throw }}
+}}
+if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) {{ throw 'Conflict mutated release state' }}
+""")
+
+    def test_interrupted_and_incompatible_state_never_overwrites_valid_state(self):
+        release = self.dev("release", "plan", "Experimental")
+        path = self.repo / ".buildlog/tdat/releases" / (release["Id"] + ".json")
+        valid = path.read_text(encoding="utf-8")
+        temp = path.with_suffix(".json.tmp.interrupted")
+        temp.write_text("{interrupted", encoding="utf-8")
+        self.assertEqual(self.dev("release", "status", release["Id"])["Revision"], 1)
+        self.assertEqual(path.read_text(encoding="utf-8"), valid)
+
+        path.write_text("{malformed", encoding="utf-8")
+        malformed = self.dev("release", "status", release["Id"], code=1)
+        self.assertIn("malformed", malformed["Message"].lower())
+        self.assertEqual(path.read_text(encoding="utf-8"), "{malformed")
+
+        plan = json.loads(valid)
+        plan["SchemaVersion"] = 99
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        incompatible = self.dev("release", "status", release["Id"], code=1)
+        self.assertIn("unsupported schema", incompatible["Message"].lower())
+
+    def test_legacy_release_is_read_only_until_a_successful_mutation(self):
+        release = self.dev("release", "plan", "Experimental")
+        directory = self.repo / ".buildlog/tdat/releases"
+        state = directory / (release["Id"] + ".json")
+        pointer = directory / "latest.json"
+        # Schema 1 duplicated the whole plan in latest.json.
+        legacy = {key: value for key, value in release.items() if key not in (
+            "Revision", "Execution", "ReadinessStatus", "VerifiedGateCount",
+            "MandatoryGateCount", "Attempts", "LastAttempt",
+        )}
+        legacy["SchemaVersion"] = 1
+        legacy["Status"] = "Blocked"
+        legacy["GateResults"] = [
+            {"Gate": gate, "Status": "Blocked", "Detail": "Legacy gate"}
+            for gate in legacy["MandatoryGates"]
+        ]
+        written = json.dumps(legacy).encode()
+        state.write_bytes(written)
+        pointer.write_bytes(written)
+
+        status = self.dev("release", "status")
+        self.assertEqual(status["ReleaseId"], release["Id"])
+        self.assertEqual(status["ReadinessStatus"], "Blocked")
+        self.assertEqual(state.read_bytes(), written)
+        self.assertEqual(pointer.read_bytes(), written)
+
+        legacy["PrivateSigningEnabled"] = True
+        state.write_text(json.dumps(legacy), encoding="utf-8")
+        self.dev("release", "simulate", code=1)
+        state.write_bytes(written)
+
+        migrated = self.dev("release", "simulate")
+        self.assertEqual(migrated["SchemaVersion"], 3)
+        self.assertEqual(migrated["ReadinessStatus"], "Blocked")
+        self.assertEqual(migrated["GateResults"], legacy["GateResults"])
+        self.assertEqual(migrated["Journal"][:-1], legacy["Journal"])
+        self.assertEqual(json.loads(pointer.read_bytes())["SchemaVersion"], 2)
+
+    def test_status_and_doctor_are_read_only(self):
+        self.dev("release", "doctor")
+        self.dev("release", "status", code=1)
+        self.assertFalse((self.repo / ".buildlog/tdat/releases").exists())
+        self.assertFalse((self.repo / ".buildlog/tdat/state-locks").exists())
+
+        release = self.dev("release", "plan", "Experimental")
+        before = self._snapshot(self.repo / ".buildlog/tdat/releases", self.repo / ".buildlog/tdat/state-locks")
+        self.dev("release", "status", release["Id"])
+        self.dev("release", "status")
+        self.dev("release", "doctor")
+        after = self._snapshot(self.repo / ".buildlog/tdat/releases", self.repo / ".buildlog/tdat/state-locks")
+        self.assertEqual(before, after)
+
+    def test_simulation_cannot_create_evidence_or_authorize_publication(self):
+        self._make_changed_receipt()
+        self._write_governance()
+        release = self.dev("release", "plan", "Stable")
+        before = self._snapshot(self.repo / ".buildlog/verify", self.repo / ".buildlog/tdat/receipts")
+        simulated = self.dev("release", "simulate", release["Id"])
+        after = self._snapshot(self.repo / ".buildlog/verify", self.repo / ".buildlog/tdat/receipts")
+        self.assertEqual(before, after)
+        self.assertEqual(simulated["Status"], "Simulation complete")
+        self.assertEqual(simulated["ReadinessStatus"], "Blocked")
+        self.assertFalse(simulated["ProductionPublicationEnabled"])
+        self.assertFalse(simulated["PrivateSigningEnabled"])
+        self.assertFalse(simulated["StablePromotionEnabled"])
+        self.assertFalse(any(event["External"] for event in simulated["Journal"]))
+        self.assertEqual(simulated["GateResults"], [])
+
+    def test_release_simulation_stays_blocked_for_every_unimplemented_policy_gate(self):
         release = self.dev("release", "plan", "Stable")
         simulated = self.dev("release", "simulate", release["Id"])
         self.assertEqual(simulated["ReadinessStatus"], "Blocked")
-        self.assertEqual([g["Gate"] for g in simulated["GateResults"]], release["MandatoryGates"])
-        self.assertTrue(all(g["Status"] == "Blocked" for g in simulated["GateResults"]))
+        self.assertEqual(simulated["GateResults"], [])
+        self.assertEqual(simulated["MandatoryGates"], release["MandatoryGates"])
         self.assertFalse(any(r["External"] for r in simulated["Journal"]))
         self.assertFalse(simulated["ProductionPublicationEnabled"])
         self.assertFalse(simulated["PrivateSigningEnabled"])
@@ -25,6 +313,61 @@ class TestReleaseWorktreeSafety(TdatFixture):
                 self.dev("release", "simulate", release["Id"], code=1)
         path.unlink()
         self.dev("release", "doctor", code=1)
+
+    def test_release_inventory_rejects_missing_duplicate_and_unexpected_packages(self):
+        plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
+        args = ("release", "artifacts", plan["Id"], "-Platform", "Windows")
+        report = self.dev(*args, code=3)
+        directory = self.repo / ".buildlog/tdat/releases" / plan["Id"] / "packages/Windows"
+        directory.mkdir(parents=True)
+        self.assertEqual(sum(issue.startswith("Missing:") for issue in report["Problems"]), 2)
+        for filename in ("Todorbit-1.2.3+4-win-x64-portable.zip", "Todorbit-1.2.3+4-win-x64-setup.exe"):
+            (directory / filename).write_bytes(b"duplicate")
+        (directory / "old-candidate.zip").write_bytes(b"other")
+        result = self.dev(*args, code=3)
+        self.assertEqual(result["Status"], "Blocked")
+        self.assertTrue(any("Duplicate payload" in issue for issue in result["Problems"]))
+        self.assertTrue(any("Unexpected" in issue for issue in result["Problems"]))
+        self.assertTrue(all(len(item["Sha256"]) == 64 for item in result["Artifacts"]))
+        self.assertFalse(result["ExternallyAuthenticated"])
+        self.assertFalse(directory.with_name("Windows-inventory.json").exists())
+        checked = self.dev("release", "verify-artifacts", plan["Id"], "-Platform", "Windows", code=3)
+        self.assertTrue(any("stale or modified inventory" in issue for issue in checked["Problems"]))
+
+    def test_inventory_rejects_edited_record_with_original_inventory_hash(self):
+        self._package_fixture("print('{\"passed\": true}')\n")
+        plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
+        state = self.repo / ".buildlog/tdat/releases" / plan["Id"]
+        directory = state / "packages/Android"
+        directory.mkdir(parents=True)
+        for arch in ("universal", "arm64", "x64"):
+            (directory / f"Todorbit-1.2.3-android-{arch}.apk").write_bytes(arch.encode())
+        self.assertEqual(self.dev("release", "artifacts", plan["Id"], "-Platform", "Android")["Status"], "Passed")
+        verify = ("release", "verify-artifacts", plan["Id"], "-Platform", "Android")
+        self.assertEqual(self.dev(*verify)["Status"], "Passed")
+        record = state / "Android-inventory.json"
+        inventory = json.loads(record.read_bytes())
+        inventory["Artifacts"][0]["Sha256"] = "0" * 64
+        record.write_text(json.dumps(inventory), encoding="utf-8")
+        before = record.read_bytes()
+        result = self.dev(*verify, code=3)
+        self.assertTrue(any("stale or modified inventory" in issue for issue in result["Problems"]))
+        self.assertEqual(record.read_bytes(), before)
+
+    def test_release_audit_and_rollback_preserve_repository(self):
+        plan = self.dev("release", "plan", "Experimental")
+        branch = self.git("branch", "--show-current")
+        (self.repo / "unsaved.txt").write_text("preserve", encoding="utf-8")
+        before = self.git("status", "--porcelain")
+        audit = self.dev("release", "audit")
+        self.assertFalse(audit["CleanupAllowed"])
+        self.assertTrue(audit["Worktrees"][0]["Dirty"])
+        self.assertEqual(audit["PotentialUnpublished"][0]["Branch"], branch)
+        self.assertFalse(self.dev("release", "rollback-plan", plan["Id"])["ApplyAllowed"])
+        cleanup = self.dev("cleanup", "release", "-DryRun")
+        self.assertTrue(cleanup["DryRun"])
+        self.assertEqual(cleanup["StorageRecoveredBytes"], 0)
+        self.assertEqual(self.git("status", "--porcelain"), before)
 
     def test_plan_recognizes_cross_worktree_resource_and_git_locks(self):
         self.git("worktree", "add", "--detach", ".buildlog/linked", "HEAD")
@@ -43,3 +386,287 @@ try {
     }
 } finally { Release-ResourceLock -ResourceName tdat-fixture | Out-Null }
 """)
+
+class TestReleaseExecution(TdatFixture):
+    def _state_path(self, release_id):
+        return self.repo / ".buildlog/tdat/releases" / (release_id + ".json")
+
+    def _execution(self, release_id):
+        return json.loads(self._state_path(release_id).read_text(encoding="utf-8"))["Execution"]
+
+    def _write_scenario(self, steps):
+        path = self.repo / ".buildlog/tdat/release-simulation.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"SchemaVersion": 1, "Steps": steps}), encoding="utf-8")
+        self.addCleanup(lambda: path.unlink() if path.exists() else None)
+
+    def _clear_scenario(self):
+        path = self.repo / ".buildlog/tdat/release-simulation.json"
+        if path.exists():
+            path.unlink()
+
+    def _snapshot(self, *roots):
+        snapshot = {}
+        for root in roots:
+            if not root.exists():
+                continue
+            for path in sorted(root.rglob("*")):
+                if path.is_file():
+                    snapshot[str(path.relative_to(self.repo))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return snapshot
+
+    def _start_async(self, *args):
+        process = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                                    "-File", "tools/dev/dev.ps1", *args, "-Json"],
+                                   cwd=self.repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        def reap():
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=10)
+
+        self.addCleanup(reap)
+        return process
+
+    def _wait_execution(self, release_id, predicate, timeout=40):
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            try:
+                last = self._execution(release_id)
+            except (FileNotFoundError, KeyError, json.JSONDecodeError):
+                last = None
+            if last and predicate(last):
+                return last
+            time.sleep(0.1)
+        self.fail(f"Execution condition was not reached; last state: {last}")
+
+    def _steps(self, release):
+        return {step["Id"]: step for step in release["Execution"]["Steps"]}
+
+    def test_simulated_execution_completes_steps_without_authorizing_readiness(self):
+        release = self.dev("release", "plan", "Experimental")
+        self.dev("release", "preflight", release["Id"])
+        before = self._snapshot(self.repo / ".buildlog/verify", self.repo / ".buildlog/tdat/receipts")
+        started = self.dev("release", "start", release["Id"])
+        after = self._snapshot(self.repo / ".buildlog/verify", self.repo / ".buildlog/tdat/receipts")
+        self.assertEqual(before, after)
+        self.assertEqual(started["Execution"]["Status"], "Passed")
+        steps = started["Execution"]["Steps"]
+        self.assertEqual(len(steps), 13)
+        for step in steps:
+            self.assertEqual(step["Status"], "Passed")
+            self.assertTrue(step["Evidence"]["Simulated"])
+            self.assertFalse(step["Evidence"]["Authoritative"])
+        self.assertEqual(started["ReadinessStatus"], "Blocked")
+        self.assertEqual(started["VerifiedGateCount"], 0)
+        self.assertTrue(all(gate["Status"] == "Blocked" for gate in started["GateResults"]))
+        self.assertFalse(started["ProductionPublicationEnabled"])
+        self.assertFalse(started["PrivateSigningEnabled"])
+        self.assertFalse(started["StablePromotionEnabled"])
+        self.assertFalse(started["Execution"]["Authoritative"])
+        simulated = self.dev("release", "simulate", release["Id"])
+        self.assertEqual(simulated["ReadinessStatus"], "Blocked")
+        self.assertEqual(simulated["Execution"]["Status"], "Passed")
+
+    def test_interruption_then_resume_does_not_repeat_valid_steps(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-2": {"Mode": "interrupt"}})
+        first = self.dev("release", "start", release["Id"])
+        self.assertEqual(first["Execution"]["Status"], "Interrupted")
+        first_steps = self._steps(first)
+        self.assertEqual(first_steps["step-1"]["Status"], "Passed")
+        self.assertEqual(first_steps["step-1"]["Attempts"], 1)
+        self.assertEqual(first_steps["step-2"]["Status"], "Interrupted")
+
+        self._clear_scenario()
+        resumed = self.dev("release", "resume", release["Id"])
+        self.assertEqual(resumed["Execution"]["Status"], "Passed")
+        steps = self._steps(resumed)
+        self.assertEqual(steps["step-1"]["Attempts"], 1)
+        self.assertEqual(steps["step-2"]["Attempts"], 2)
+        events = [entry["Event"] for entry in resumed["Execution"]["History"]]
+        self.assertIn("step-interrupted", events)
+        self.assertIn("execution-passed", events)
+
+    def test_evidence_and_dependent_invalidation(self):
+        release = self.dev("release", "plan", "Experimental")
+        completed = self.dev("release", "start", release["Id"])
+        self.assertEqual(completed["Execution"]["Status"], "Passed")
+
+        state = json.loads(self._state_path(release["Id"]).read_text(encoding="utf-8"))
+        state["Execution"]["Steps"][1]["Evidence"]["Hash"] = "0" * 64
+        self._state_path(release["Id"]).write_text(json.dumps(state), encoding="utf-8")
+        status = self.dev("release", "status", release["Id"])
+        self.assertEqual(status["ExecutionStatus"], "Interrupted")
+        self.assertEqual([step["Id"] for step in status["CompletedSteps"]], ["step-1"])
+        repaired = self.dev("release", "resume", release["Id"])
+        self.assertEqual(repaired["Execution"]["Status"], "Passed")
+        steps = self._steps(repaired)
+        self.assertEqual(steps["step-1"]["Attempts"], 1)
+        self.assertEqual(steps["step-2"]["Attempts"], 2)
+        for step_id in ("step-3", "step-4", "step-5", "step-6"):
+            self.assertEqual(steps[step_id]["Attempts"], 2)
+
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "--allow-empty", "-qm", "Advance source")
+        drifted = self.dev("release", "resume", release["Id"])
+        self.assertEqual(drifted["Execution"]["Status"], "Passed")
+        drifted_steps = self._steps(drifted)
+        self.assertEqual(drifted_steps["step-1"]["Attempts"], 2)
+        self.assertIn("inputs-invalidated", [entry["Event"] for entry in drifted["Execution"]["History"]])
+
+    def test_bounded_transient_retry_and_no_automatic_permanent_or_sensitive_retry(self):
+        transient_release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-2": {"Mode": "fail-transient", "Failures": 1}})
+        retried = self.dev("release", "start", transient_release["Id"])
+        self.assertEqual(retried["Execution"]["Status"], "Passed")
+        self.assertEqual(self._steps(retried)["step-2"]["Attempts"], 2)
+        self._clear_scenario()
+
+        permanent_release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-2": {"Mode": "fail-permanent"}})
+        permanent = self.dev("release", "start", permanent_release["Id"])
+        self.assertEqual(permanent["Execution"]["Status"], "Failed")
+        permanent_step = self._steps(permanent)["step-2"]
+        self.assertEqual(permanent_step["Attempts"], 1)
+        self.assertEqual(permanent_step["Classification"], "permanent")
+        events = permanent["Execution"]["History"]
+        self.assertFalse(any(event["Event"] == "step-started" and event.get("StepId") == "step-2" and
+                             event.get("Attempt") == 2 for event in events))
+        self._clear_scenario()
+        still_failed = self.dev("release", "resume", permanent_release["Id"])
+        self.assertEqual(self._steps(still_failed)["step-2"]["Attempts"], 1)
+
+        sensitive_release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-3": {"Mode": "fail-transient", "Failures": 1}})
+        sensitive = self.dev("release", "start", sensitive_release["Id"])
+        self.assertEqual(sensitive["Execution"]["Status"], "Failed")
+        self.assertEqual(self._steps(sensitive)["step-3"]["Attempts"], 1)
+        self._clear_scenario()
+
+    def test_inflight_input_change_cannot_stamp_stale_success(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-1": {"Mode": "pass", "DelayMilliseconds": 4000}})
+        process = self._start_async("release", "start", release["Id"])
+        self._wait_execution(release["Id"], lambda execution: execution["Steps"] and execution["Steps"][0]["Status"] == "Running")
+        (self.repo / "dirty-input.txt").write_text("changed during attempt", encoding="utf-8")
+        stdout, stderr = process.communicate(timeout=60)
+        self.assertEqual(process.returncode, 0, stderr)
+        interrupted = json.loads(stdout)
+        self.assertEqual(interrupted["Execution"]["Status"], "Interrupted")
+        self.assertIsNone(self._steps(interrupted)["step-1"]["Evidence"])
+        self.assertIn("Inputs changed", self._steps(interrupted)["step-1"]["Error"])
+
+    def test_pause_and_resume(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 3000}})
+        process = self._start_async("release", "start", release["Id"])
+        self._wait_execution(release["Id"], lambda execution: any(
+            step["Id"] == "step-2" and step["Status"] == "Running" for step in execution["Steps"]))
+        paused_request = self.dev("release", "pause", release["Id"])
+        self.assertIn(paused_request["Execution"]["Status"], ("Running", "Paused"))
+        process.communicate(timeout=60)
+        self.assertEqual(process.returncode, 0)
+        paused = self.dev("release", "status", release["Id"])
+        self.assertEqual(paused["ExecutionStatus"], "Paused")
+        self.assertEqual(paused["CompletedStepCount"], 2)
+        self._clear_scenario()
+        resumed = self.dev("release", "resume", release["Id"])
+        self.assertEqual(resumed["Execution"]["Status"], "Passed")
+
+    def test_abandoned_running_state_is_recovered(self):
+        release = self.dev("release", "plan", "Experimental")
+        self.dev("release", "start", release["Id"])
+        state = json.loads(self._state_path(release["Id"]).read_text(encoding="utf-8"))
+        state["Execution"]["Status"] = "Running"
+        state["Execution"]["Owner"] = {"PID": 999999, "StartedTicks": "1", "Worktree": str(self.repo)}
+        state["Execution"]["CompletedAt"] = None
+        state["Execution"]["Steps"][0]["Status"] = "Running"
+        state["Execution"]["Steps"][0]["Owner"] = {"PID": 999999, "StartedTicks": "1", "Worktree": str(self.repo)}
+        self._state_path(release["Id"]).write_text(json.dumps(state), encoding="utf-8")
+        recovered = self.dev("release", "resume", release["Id"])
+        self.assertEqual(recovered["Execution"]["Status"], "Passed")
+        steps = self._steps(recovered)
+        self.assertEqual(steps["step-1"]["Attempts"], 2)
+        self.assertEqual(steps["step-2"]["Attempts"], 1)
+        self.assertIn("abandoned-execution-recovered",
+                      [entry["Event"] for entry in recovered["Execution"]["History"]])
+
+    def test_concurrent_execution_is_prevented(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-1": {"Mode": "pass", "DelayMilliseconds": 4000}})
+        process = self._start_async("release", "start", release["Id"])
+        self._wait_execution(release["Id"], lambda execution: any(
+            step["Id"] == "step-1" and step["Status"] == "Running" for step in execution["Steps"]))
+        second = self.dev("release", "start", release["Id"], code=1)
+        self.assertIn("already running", second["Message"])
+        process.communicate(timeout=60)
+        self.assertEqual(process.returncode, 0)
+        self._clear_scenario()
+        completed = self.dev("release", "resume", release["Id"])
+        self.assertEqual(completed["Execution"]["Status"], "Passed")
+
+    def test_ambiguous_outcome_requires_reconciliation(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-2": {"Mode": "ambiguous"}})
+        interrupted = self.dev("release", "start", release["Id"])
+        self.assertEqual(interrupted["Execution"]["Status"], "Interrupted")
+        self.assertTrue(interrupted["Execution"]["NeedsReconciliation"])
+        self.assertEqual(self._steps(interrupted)["step-2"]["Attempts"], 1)
+        self._clear_scenario()
+        refused = self.dev("release", "resume", release["Id"], code=1)
+        self.assertIn("reconcile", refused["Message"])
+        self.assertEqual(self._execution(release["Id"])["Steps"][1]["Attempts"], 1)
+        reconciled = self.dev("release", "reconcile", release["Id"], "-Step", "step-2", "-Outcome", "Passed")
+        self.assertFalse(reconciled["Execution"]["NeedsReconciliation"])
+        completed = self.dev("release", "resume", release["Id"])
+        self.assertEqual(completed["Execution"]["Status"], "Passed")
+        self.assertEqual(self._steps(completed)["step-2"]["Attempts"], 1)
+        self.assertTrue(self._steps(completed)["step-2"]["Reconciled"])
+
+    def test_revision_conflict_and_malformed_checkpoint_are_preserved(self):
+        release = self.dev("release", "plan", "Experimental")
+        before = self._state_path(release["Id"]).read_bytes()
+        conflict = self.dev("release", "start", release["Id"], "-ExpectedRevision", "999", code=1)
+        self.assertIn("revision conflict", conflict["Message"])
+        self.assertEqual(self._state_path(release["Id"]).read_bytes(), before)
+
+        self.dev("release", "start", release["Id"])
+        valid = self._state_path(release["Id"]).read_bytes()
+        state = json.loads(valid)
+        state["Execution"]["Status"] = "Bogus"
+        self._state_path(release["Id"]).write_text(json.dumps(state), encoding="utf-8")
+        malformed = self.dev("release", "report", release["Id"], code=1)
+        self.assertIn("invalid status", malformed["Message"])
+        self.assertEqual(self._state_path(release["Id"]).read_bytes(), json.dumps(state).encode())
+
+        state["Execution"]["Status"] = "Passed"
+        state["Execution"]["Steps"][1]["Dependencies"] = ["step-99"]
+        self._state_path(release["Id"]).write_text(json.dumps(state), encoding="utf-8")
+        orphaned = self.dev("release", "status", release["Id"], code=1)
+        self.assertIn("unknown step", orphaned["Message"])
+
+    def test_report_is_concise_read_only_and_supports_handoff(self):
+        release = self.dev("release", "plan", "Experimental")
+        self._write_scenario({"step-3": {"Mode": "interrupt"}})
+        self.dev("release", "start", release["Id"])
+        self._clear_scenario()
+        releases = self.repo / ".buildlog/tdat/releases"
+        before = self._snapshot(releases)
+        report = self.dev("release", "report", release["Id"])
+        status = self.dev("release", "status", release["Id"])
+        after = self._snapshot(releases)
+        self.assertEqual(before, after)
+        self.assertEqual(report["ReleaseId"], release["Id"])
+        self.assertEqual(report["ExecutionStatus"], "Interrupted")
+        self.assertEqual(report["CompletedStepCount"], 2)
+        self.assertEqual(report["RemainingStepCount"], 11)
+        self.assertIn("resume", report["NextCommand"])
+        self.assertFalse(report["AIInterventionRequired"])
+        self.assertTrue(report["Simulated"])
+        self.assertNotIn("Steps", report)
+        detailed = self.dev("release", "report", release["Id"], "-Detailed")
+        self.assertEqual(len(detailed["Steps"]), 13)
+        self.assertEqual(status["ExecutionStatus"], "Interrupted")
+        resumed = self.dev("release", "resume", release["Id"])
+        self.assertEqual(resumed["Execution"]["Status"], "Passed")

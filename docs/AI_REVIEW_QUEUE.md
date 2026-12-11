@@ -1,5 +1,12 @@
 # AI Review Queue
 
+## TDAT Release Manager continuation (2026-12-11)
+
+- **Branch** `codex/tdat-release-phase-a`
+- **Scope** Phase A evidence corrections, resumable simulated execution, local package and artifact checks, audit and rollback planning.
+- **Review focus** Exact receipt inventory, local trust, checkpoint/retry transitions, artifact substitution, and fail-closed production gates.
+- **State** [Independent review of 742a91c](AI_REVIEW_HISTORY.md#pr-56-tdat-release-manager-independent-review-2026-12-11) found three local integrity defects. Independently review the corrections and confirm the required CI Gate on the new head before merging. P0-06 remains open.
+
 ## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 
 - **Scope & Changes (`security/hardening-supply-chain-and-notices`)**: Enabled `.NET 10` Roslyn analyzers (`widget-shell-probe.csproj`), added `tools/generate-sbom.py` + `tools/test_sbom.py` (SPDX 2.3), added `tools/check_security_hygiene.py` + `tools/test_security_hygiene.py`, pinned all external actions across Android/Pages/verification workflows, added `.github/workflows/codeql.yml` (`actions`, `python`, `csharp`, conditional `java-kotlin`) and `.github/workflows/ci.yml` `dotnet-checks` + aggregate `CI Gate` (`ci-gate`), added non-PR `actions/attest-build-provenance` + SPDX SBOM emission in `windows-ci.yml` and `android-release.yml` (GitHub artifacts only), updated `THIRD_PARTY_NOTICES.md` & `tools/test_prepare_android_release.py` (CRLF + split-APK notices/checksums), and wired TDAT `Impact.psm1` + `registry.json` (`233` tests).
