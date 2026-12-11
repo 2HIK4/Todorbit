@@ -8,7 +8,7 @@ Baseline verification: governance PASS (`34` tests).
 
 | Capability | Existing implementation | Maturity | Gap / current work | Priority | Risk | Acceptance |
 |---|---|---|---|---|---|---|
-| Independent-review correction status | P0/P1 correction implementation | Implemented with remaining release-depth limitations | P0 task, execution, concurrency, evidence, memory and worktree areas corrected; P0-06 Phase A adds evidence-bound Governance/Changed gates, state revisions and read-only inspection, while package, signing, approval and Stable gates remain blocked | High | High | Correction diff passes focused release, task, evidence, memory and launcher suites plus governance |
+| Independent-review correction status | P0/P1 correction implementation | Implemented with remaining release-depth limitations | P0 task, execution, concurrency, evidence, memory and worktree areas corrected; P0-06 adds source-bound local Governance/Changed/package checks, resumable simulation, artifact inventory and preservation plans. Signing, owner approval, Stable compatibility and production execution remain blocked | High | High | Correction diff passes focused release, task, evidence, memory and launcher suites plus governance |
 | CLI and command routing | `tools/dev/dev.ps1` | Fully implemented | Preserve backward-compatible syntax | Medium | Low | Existing commands remain operational |
 | Environment doctor | `Doctor.psm1` | Partially implemented | Add persistent baseline/repair receipts | Medium | Medium | JSON result, toolchain and lock status |
 | Session locks | `Session.psm1` | Partially implemented | Add explicit heartbeat and ownership metadata | High | High | Collision and stale-lock tests pass |

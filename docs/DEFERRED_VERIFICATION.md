@@ -1,5 +1,11 @@
 # Deferred Verification Backlog
 
+## TDAT Release Manager continuation (2026-12-11)
+
+- **BLOCKED** for automatic production operations until a trusted producer can attest the exact source, artifact digests and authorized action. Offline signing and independent signer validation remain with the existing release owners.
+- **NOT RUN** for actual production packaging, signing, promotion, publication, website changes and feed mutation. Verify those only through the approved release lifecycle.
+- Independent Release Manager review and protected Experimental CI are required before integration.
+
 ## TDAT release manager Phase A (2026-12-11)
 
 - **PASS (local).** Verifier-receipt-bound Governance and Changed-verification

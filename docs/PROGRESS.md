@@ -1,5 +1,12 @@
 # Progress
 
+## TDAT Release Manager continuation (2026-12-11)
+
+- Recovered the Phase B draft on `codex/tdat-release-phase-a` at `a38ff80` and confirmed the remote Experimental baseline `83ced9e`.
+- Tightened local receipt inventory and source binding. Continued the resumable simulation and added package configuration, artifact inventory, repository audit and recovery planning. See [TDAT Release Manager](DEVELOPER_AUTOMATION_TOOLKIT.md#release-manager).
+- Production operations remain disabled. P0-06 stays open for authenticated signing, exact-operation owner approval and Stable compatibility evidence. Required independent review and protected integration remain open.
+- Resume with `dev verify changed -Resume` and the release/worktree tests. Review the exact diff and preserve repository-local receipts before retiring the worktree.
+
 ## TDAT Release Manager Phase A evidence gates (2026-12-11)
 
 Started from Experimental `83ced9eeba9a54c24c2fd47e861c739a7eaae7bd` on

@@ -1,5 +1,12 @@
 # AI Review Queue
 
+## TDAT Release Manager continuation (2026-12-11)
+
+- **Branch** `codex/tdat-release-phase-a`
+- **Scope** Phase A evidence corrections, resumable simulated execution, local package and artifact checks, audit and rollback planning.
+- **Review focus** Exact receipt inventory, local trust, checkpoint/retry transitions, artifact substitution, and fail-closed production gates.
+- **State** Independent review pending for the continuation. P0-06 remains open.
+
 ## TDAT-RELEASE-PHASE-A-2026-12-11 — Evidence-Bound Release Gates (2026-12-11)
 
 - **Branch/commits**: `codex/tdat-release-phase-a` from Experimental `83ced9e`; `ad2a670` implementation and `1d138ba` receipt record.
