@@ -4,8 +4,8 @@
 
 - **BLOCKED** for automatic production operations until a trusted producer can attest the exact source, artifact digests and authorized action. Offline signing and independent signer validation remain with the existing release owners.
 - **NOT RUN** for actual production packaging, signing, promotion, publication, website changes and feed mutation. Verify those only through the approved release lifecycle.
-- Independent review of the PR #56 corrections and the required CI Gate on that
-  head remain integration gates. See the [review queue](AI_REVIEW_QUEUE.md).
+- The independent review and required CI Gate passed on PR #56 at `ab8a696`.
+  See the [correction sign-off](AI_REVIEW_HISTORY.md#pr-56-correction-sign-off-2026-12-11).
 
 ## TDAT release manager Phase A (2026-12-11)
 
