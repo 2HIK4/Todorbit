@@ -26,8 +26,9 @@ helpers), `tools/dev/test_release_worktree.py`, and the TDAT capability,
 traceability, toolkit, review, deferred-verification and ledger docs.
 
 Verification: `tools/dev/test_release_worktree.py` (10 tests) and
-`tools/dev/test_public_launcher_contracts.py` (9 tests) pass; governance covers
-the docs and diff. See the
+`tools/dev/test_public_launcher_contracts.py` (9 tests) pass. Governance passed
+on clean `ad2a670` with 0 doc errors, 34 governance tests and 3 capability
+tests; receipt `.buildlog/verify/20261211-160126-6138/result.json`. See the
 [verification ledger](TEST_RUN_LEDGER.md#tdat-release-manager-phase-a-2026-12-11).
 
 Limitations: Package configuration, Signing prerequisites, Owner approval and

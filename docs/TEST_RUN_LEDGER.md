@@ -9,7 +9,7 @@ Branch `codex/tdat-release-phase-a`, based on Experimental
 | --- | --- |
 | Release evidence and state | **PASS**, 10 tests in `tools/dev/test_release_worktree.py`. Valid Governance/Changed evidence satisfies only those two gates; missing, malformed, stale, failed, blocked, forged and mismatched receipts stay blocked. Caller claims, edited verifier fields and source/configuration drift invalidate Changed evidence. Attempt history survives failed preflights, stale revisions conflict without mutation, interrupted temp files and malformed/incompatible state are not overwritten, `status`/`doctor` are read-only, simulation creates no evidence and keeps publication/signing/Stable disabled, and incomplete policy fails closed. |
 | Public launcher contracts | **PASS**, 9 tests. |
-| Governance | **PASS**, `tools/dev/check-docs.py`, governance suite and repository-context capability check. Receipt recorded after the checkpoint commit. |
+| Governance | **PASS**, `tools/dev/check-docs.py` (0 errors), 34 governance tests and 3 repository-context capability tests on clean `ad2a670`. `.buildlog/verify/20261211-160126-6138/result.json` (`dirty:false`, zero reused or skipped steps). |
 
 Independent Codex review of receipt trust binding, policy enforcement and the
 readiness transition remains pending. Package configuration, signing
