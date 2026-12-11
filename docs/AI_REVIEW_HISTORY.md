@@ -1,5 +1,25 @@
 # Independent AI review history
 
+## PR #56 correction sign-off (2026-12-11)
+
+**PASS** for Experimental source integration at
+`ab8a696ec54095bc007a778784ed934ecb814870`. A fresh Codex review session
+that did not implement the corrections reviewed `742a91c..ab8a696`.
+No blocking findings remain in that scope. Preflight discards passes on
+detected input drift, simulation status requires a complete chain of valid
+prerequisites, and artifact verification checks the stored rows against the
+fresh inventory digest. The focused regression assertions cover each defect.
+
+Reused exact-head local Governance receipt `20261211-195153-7363` and
+TDAT Changed (16/16 executed). The hosted Governance receipt passed on
+GitHub's synthetic merge of Experimental `83ced9e` and `ab8a696`.
+See [PR #56](https://github.com/2HIK4/Todorbit/pull/56) and its
+[required CI Gate](https://github.com/2HIK4/Todorbit/actions/runs/48829897975/job/150147777112).
+
+P0-06 stays blocked pending authenticated owner approval, offline signing
+evidence with independent signer validation, and authoritative Stable
+compatibility. Production operations were outside this review.
+
 ## PR #56 TDAT Release Manager independent review (2026-12-11)
 
 Reviewed `742a91c3e469aec6681f26896cff09a83803032e` against Experimental.
