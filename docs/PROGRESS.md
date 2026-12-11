@@ -23,7 +23,8 @@ publication, private signing and Stable promotion disabled.
 Changed files: `tools/dev/modules/Release.psm1`, `tools/dev/dev.ps1`,
 `tools/dev/modules/Orchestration.psm1` (exported task fingerprint/receipt
 helpers), `tools/dev/test_release_worktree.py`, and the TDAT capability,
-traceability, toolkit, review, deferred-verification and ledger docs.
+traceability, toolkit, review, deferred-verification, AI-review-queue and ledger
+docs.
 
 Verification: `tools/dev/test_release_worktree.py` (10 tests) and
 `tools/dev/test_public_launcher_contracts.py` (9 tests) pass. Governance passed
