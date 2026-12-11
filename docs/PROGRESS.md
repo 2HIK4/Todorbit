@@ -27,17 +27,30 @@ traceability, toolkit, review, deferred-verification, AI-review-queue and ledger
 docs.
 
 Verification: `tools/dev/test_release_worktree.py` (10 tests) and
-`tools/dev/test_public_launcher_contracts.py` (9 tests) pass. Governance passed
-on clean `ad2a670` with 0 doc errors, 34 governance tests and 3 capability
-tests; receipt `.buildlog/verify/20261211-160126-6138/result.json`. See the
+`tools/dev/test_public_launcher_contracts.py` (9 tests) pass. A TDAT Quick
+receipt for the release suite on clean `e599221` is
+`.buildlog/verify/20261211-161526-3798/result.json`; the default 180-second
+attempt timed out and the retry used a 720-second limit. Governance passed on
+clean `ad2a670` with 0 doc errors, 34 governance tests and 3 capability tests;
+receipt `.buildlog/verify/20261211-160126-6138/result.json`. See the
 [verification ledger](TEST_RUN_LEDGER.md#tdat-release-manager-phase-a-2026-12-11).
 
+Security decisions: receipts are discovered only from canonical `.buildlog`
+roots and are revalidated against the current HEAD, clean worktree, verifier
+step inventory, task/branch identity, stored hash and task input fingerprint.
+Callers cannot pass an outcome or receipt path. Malformed or unsupported state
+fails closed and is never overwritten. Simulation is non-authoritative.
+Receipts remain same-account files without a cryptographic signature.
+
+Next step: independent Codex review of receipt trust binding, policy enforcement
+and the readiness transition, followed by Phase B receipt contracts for package
+configuration, signing prerequisites, owner approval and Stable-promotion
+compatibility.
+
 Limitations: Package configuration, Signing prerequisites, Owner approval and
-Stable-promotion compatibility remain unimplemented and blocked. Receipts are
-local same-account files without a cryptographic signature. No packaging,
+Stable-promotion compatibility remain unimplemented and blocked. No packaging,
 signing, publication, push, merge, Stable promotion or worktree cleanup
-occurred. Independent Codex review of receipt trust binding and the readiness
-transition is outstanding.
+occurred.
 
 ## Desktop responsive task-list width (2026-12-09)
 
