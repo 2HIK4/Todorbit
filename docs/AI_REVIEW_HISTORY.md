@@ -1,5 +1,16 @@
 # Independent AI review history
 
+## TDAT Phase A independent review (2026-12-11)
+
+Reviewed Phase A at `a38ff80` and corrected it in `c7858a7`. A fabricated
+one-step Governance receipt could satisfy the old self-reported inventory,
+and current receipts could be applied to a plan for another revision. The
+manager now matches the verifier's check identities and original clean plan
+source, reads receipt hashes from the parsed bytes, and keeps verification
+out of the simulation command. Local receipt history has local trust. It
+cannot authorize a production operation. The continuation and hosted
+integration remain in the [review queue](AI_REVIEW_QUEUE.md).
+
 ## Beta 32 signed updater source review (2026-12-05)
 
 The independent release review inspected `b5c5df8..6b24d9a`. It found that

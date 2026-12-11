@@ -7,12 +7,6 @@
 - **Review focus** Exact receipt inventory, local trust, checkpoint/retry transitions, artifact substitution, and fail-closed production gates.
 - **State** Independent review pending for the continuation. P0-06 remains open.
 
-## TDAT-RELEASE-PHASE-A-2026-12-11 — Evidence-Bound Release Gates (2026-12-11)
-
-- **Branch/commits**: `codex/tdat-release-phase-a` from Experimental `83ced9e`; `ad2a670` implementation and `1d138ba` receipt record.
-- **Scope**: `tools/dev/modules/Release.psm1` adds verifier-receipt-bound Governance and Changed-verification gates, source/configuration/policy fingerprints, fail-closed rejection of missing/stale/malformed/failed/blocked/forged/mismatched evidence, schema-2 release state with an exclusive lock, monotonic revisions, atomic writes, `-ExpectedRevision` conflicts and per-gate attempt history; `status`/`doctor` are read-only. `Orchestration.psm1` exports the task fingerprint/receipt validators. `test_release_worktree.py` covers valid/invalid evidence, invalidation, caller bypass, attempts, concurrency, interrupted writes, read-only behavior, simulation safety, blocked gates and existing worktree locks.
-- **Status**: 10 release/worktree tests, 9 public launcher tests and governance PASS. Package configuration, signing prerequisites, owner approval and Stable-promotion gates remain blocked by design; publication, private signing and Stable promotion stay disabled. Independent review of receipt trust binding, policy enforcement and the readiness transition is required before integration. Do not treat this as P0-06 full resolution or release readiness.
-
 ## FINAL-SECURITY-HARDENING-2026-11-28 — Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 
 - **Scope & Changes (`security/hardening-supply-chain-and-notices`)**: Enabled `.NET 10` Roslyn analyzers (`widget-shell-probe.csproj`), added `tools/generate-sbom.py` + `tools/test_sbom.py` (SPDX 2.3), added `tools/check_security_hygiene.py` + `tools/test_security_hygiene.py`, pinned all external actions across Android/Pages/verification workflows, added `.github/workflows/codeql.yml` (`actions`, `python`, `csharp`, conditional `java-kotlin`) and `.github/workflows/ci.yml` `dotnet-checks` + aggregate `CI Gate` (`ci-gate`), added non-PR `actions/attest-build-provenance` + SPDX SBOM emission in `windows-ci.yml` and `android-release.yml` (GitHub artifacts only), updated `THIRD_PARTY_NOTICES.md` & `tools/test_prepare_android_release.py` (CRLF + split-APK notices/checksums), and wired TDAT `Impact.psm1` + `registry.json` (`233` tests).

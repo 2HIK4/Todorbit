@@ -1,5 +1,18 @@
 # Persistent test run ledger
 
+## TDAT Release Manager continuation (2026-12-11)
+
+Source `8fbc9d9` on `codex/tdat-release-phase-a`. Experimental baseline `83ced9e`.
+
+| Check | Outcome |
+| --- | --- |
+| Governance | **PASS**. Clean-source receipt `.buildlog/verify/20261211-175529-1550/result.json`. Four checks ran fresh. |
+| Registry | **PASS**. 259 registered entries. |
+| Focused tests | The combined 54-test draft run had one stale six-step assertion after expansion to thirteen simulated steps. The corrected handoff test passed on `8fbc9d9`. Separate focused reruns passed for exact Governance/Changed receipt acceptance, in-flight input drift, and audit without a fetched Experimental ref. |
+| Preflight and approval smoke | **PASS**. `release-20261211-175629-c5fb9796` passed Governance and local package configuration and kept readiness blocked. A publication request with missing inventories returned blocked and issued no authorization fingerprint. |
+| TDAT Changed integration | Running with `-Resume -BaselineRef origin/feature/todorbit-beta27-refinement`. The local checkpoint and `.buildlog/release-manager-changed.log` hold the exact run disposition. |
+| Real release operations | **NOT RUN**. Production packaging, signing, Stable promotion, publication, deployment and update-feed mutation require their own approved lifecycle. |
+
 ## TDAT release manager Phase A (2026-12-11)
 
 Branch `codex/tdat-release-phase-a`, based on Experimental
