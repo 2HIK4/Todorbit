@@ -75,6 +75,11 @@ param(
     [string]$FailureId,
     [int]$ExpectedRevision,
     [string]$CheckpointNote,
+    [string]$Step,
+    [string]$Operation,
+    [int]$PullRequest,
+    [ValidateSet('Passed', 'Failed')][string]$Outcome,
+    [switch]$Detailed,
     [Alias('baseline-ref')][string]$BaselineRef,
     [switch]$Shadow,
     [Alias('shadow-scope')][ValidateSet('Critical', 'Sample', 'Full')][string]$ShadowScope = 'Critical',
@@ -175,7 +180,7 @@ function Show-Help {
     Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
     Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
     Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
-    Write-Host "  dev release plan|preflight|status|simulate|doctor [release-id]" -ForegroundColor Gray
+    Write-Host "  dev release plan|start|resume|pause|status|report|preflight|simulate|reconcile|ci|artifacts|verify-artifacts|audit|cleanup-plan|rollback-plan|approval-request|doctor [release-id]" -ForegroundColor Gray
     Write-Host "  dev evidence lookup <fingerprint>      Explain evidence acceptance or rejection." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
@@ -250,6 +255,13 @@ try {
         }
     }
     'cleanup' {
+        if ($Subcommand -eq 'release') {
+            if ($Force) { throw 'Release cleanup only produces a preservation plan.' }
+            $audit = Get-ReleaseCleanupPlan
+            if ($Json) { $audit | ConvertTo-Json -Depth 8 }
+            else { Write-Host "Release cleanup plan: $(@($audit.Worktrees).Count) worktrees inspected; all preserved. Use -Json for recovery details." }
+            break
+        }
         $doForce = $Force -and (-not $DryRun)
         $result = Invoke-SafeCleanup -Force:$doForce
         if ($Json) {
@@ -856,37 +868,128 @@ try {
     }
     'release' {
         $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
+        $releaseId = $Target
         switch ($sub) {
             'plan' {
                 $track = if ($Target) { $Target } else { 'Experimental' }
                 $version = if ($UpdateVersion) { $UpdateVersion } else { '0.0.0-simulation' }
                 $build = if ($UpdateBuild -gt 0) { $UpdateBuild } else { 0 }
                 $releasePlan = New-ReleasePlan -Track $track -Version $version -Build $build
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else {
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 12 } else {
                     Write-Host "Created isolated release plan: $($releasePlan.Id)" -ForegroundColor Green
                     Write-Host "Production publication: DISABLED"
                 }
             }
             'preflight' {
-                $id = if ($Target) { $Target } else { $null }
-                $current = Get-ReleasePlan -ReleaseId $id
+                $current = Get-ReleasePlan -ReleaseId $releaseId
                 if (-not $current) { throw 'No release plan found.' }
                 $expected = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { [int]$current.Revision }
                 $releasePlan = Invoke-ReleasePreflight -ReleaseId $current.Id -ExpectedRevision $expected
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release status: $($releasePlan.Status) | Gates verified: $($releasePlan.VerifiedGateCount)/$($releasePlan.MandatoryGateCount)" }
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 12 } else { Write-Host "Release status: $($releasePlan.Status) | Gates verified: $($releasePlan.VerifiedGateCount)/$($releasePlan.MandatoryGateCount)" }
             }
             'simulate' {
-                $id = if ($Target) { $Target } else { $null }
-                $current = Get-ReleasePlan -ReleaseId $id
+                $current = Get-ReleasePlan -ReleaseId $releaseId
                 if (-not $current) { throw 'No release plan found.' }
                 $expected = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { [int]$current.Revision }
                 $releasePlan = Invoke-ReleaseSimulation -ReleaseId $current.Id -ExpectedRevision $expected
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release simulation complete; readiness: $($releasePlan.ReadinessStatus); no external operations executed." }
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 12 } else { Write-Host "Release simulation complete; readiness: $($releasePlan.ReadinessStatus); no external operations executed." }
+            }
+            'start' {
+                $current = Get-ReleasePlan -ReleaseId $releaseId
+                if (-not $current) { throw 'No release plan found.' }
+                $releasePlan = Start-ReleaseExecution -ReleaseId $current.Id -ExpectedRevision $ExpectedRevision
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 14 } else {
+                    Write-Host "Release execution: $($releasePlan.Execution.Status) | steps: $(@($releasePlan.Execution.Steps | Where-Object Status -eq 'Passed').Count)/$(@($releasePlan.Execution.Steps).Count)" -ForegroundColor Green
+                    Write-Host "Readiness remains: $($releasePlan.ReadinessStatus) (simulation only)"
+                }
+            }
+            'resume' {
+                $current = Get-ReleasePlan -ReleaseId $releaseId
+                if (-not $current) { throw 'No release plan found.' }
+                $releasePlan = Resume-ReleaseExecution -ReleaseId $current.Id -ExpectedRevision $ExpectedRevision
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 14 } else {
+                    Write-Host "Release execution: $($releasePlan.Execution.Status) | steps: $(@($releasePlan.Execution.Steps | Where-Object Status -eq 'Passed').Count)/$(@($releasePlan.Execution.Steps).Count)" -ForegroundColor Green
+                    Write-Host "Readiness remains: $($releasePlan.ReadinessStatus) (simulation only)"
+                }
+            }
+            'pause' {
+                $current = Get-ReleasePlan -ReleaseId $releaseId
+                if (-not $current) { throw 'No release plan found.' }
+                $releasePlan = Suspend-ReleaseExecution -ReleaseId $current.Id -ExpectedRevision $ExpectedRevision
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 14 } else { Write-Host "Release execution: $($releasePlan.Execution.Status)" }
+            }
+            'reconcile' {
+                if (-not $Step) { throw 'Reconciliation requires -Step <step-id>.' }
+                if (-not $Outcome) { throw 'Reconciliation requires -Outcome Passed or -Outcome Failed.' }
+                $current = Get-ReleasePlan -ReleaseId $releaseId
+                if (-not $current) { throw 'No release plan found.' }
+                $releasePlan = Resolve-ReleaseReconciliation -ReleaseId $current.Id -Step $Step -Outcome $Outcome -ExpectedRevision $ExpectedRevision
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 14 } else { Write-Host "Reconciled $Step as $Outcome; execution: $($releasePlan.Execution.Status)" }
             }
             'status' {
-                $releasePlan = Get-ReleasePlan -ReleaseId $(if ($Target) { $Target } else { $null })
-                if (-not $releasePlan) { throw 'No release plan found.' }
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release: $($releasePlan.Id) | $($releasePlan.Status) | $($releasePlan.Track) $($releasePlan.Version)" }
+                $report = Get-ReleaseExecutionReport -ReleaseId $releaseId -Detailed:$Detailed
+                if ($Json) { $report | ConvertTo-Json -Depth 14 } else {
+                    Write-Host "Release: $($report.ReleaseId) | execution: $($report.ExecutionStatus) | readiness: $($report.ReadinessStatus) | revision: $($report.Revision)"
+                    Write-Host "Steps: $($report.CompletedStepCount)/$($report.StepCount) complete | track: $($report.Track) $($report.Version) build $($report.Build)"
+                    if (@($report.Blockers).Count -gt 0) {
+                        Write-Host "Blockers: $(@($report.Blockers).Count)"
+                        @($report.Blockers | Select-Object -First 5) | ForEach-Object { Write-Host "  - $($_.Name) [$($_.Status)] $($_.Reason)" }
+                    }
+                    Write-Host "Next: $($report.NextCommand)"
+                }
+            }
+            'report' {
+                $report = Get-ReleaseExecutionReport -ReleaseId $releaseId -Detailed:$Detailed
+                if ($Json) { $report | ConvertTo-Json -Depth 14 } else {
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                    Write-Host "Release Report: $($report.ReleaseId)"
+                    Write-Host "Execution: $($report.ExecutionStatus) | Readiness: $($report.ReadinessStatus) | Revision: $($report.Revision)"
+                    Write-Host "Source: $($report.Branch) $($report.SourceCommit)"
+                    Write-Host "Steps: $($report.CompletedStepCount)/$($report.StepCount) complete | simulated: $($report.Simulated) | authoritative: $($report.Authoritative)"
+                    Write-Host "Blockers: $(@($report.Blockers).Count)"
+                    @($report.Blockers | Select-Object -First 8) | ForEach-Object { Write-Host "  - $($_.Kind): $($_.Name) [$($_.Status)] $($_.Reason)" }
+                    Write-Host "Last checkpoint: $($report.LastCheckpoint.Event) at $($report.LastCheckpoint.Timestamp)"
+                    Write-Host "AI intervention required: $($report.AIInterventionRequired) | owner intervention required: $($report.OwnerInterventionRequired)"
+                    Write-Host "Next: $($report.NextCommand)"
+                    Write-Host "=================================================================" -ForegroundColor Cyan
+                }
+            }
+            { $_ -in @('artifacts','verify-artifacts') } {
+                if ($Platform -notin @('Windows','Android')) { throw 'Use -Platform Windows or Android.' }
+                $inventory = Invoke-ReleaseArtifactInventory -ReleaseId $releaseId -Platform $Platform -Verify:($sub -eq 'verify-artifacts')
+                if ($Json) { $inventory | ConvertTo-Json -Depth 9 }
+                else {
+                    Write-Host "Artifact inventory: $($inventory.Status) | $($inventory.Platform) | $(@($inventory.Artifacts).Count) packages"
+                    foreach ($problem in $inventory.Problems) { Write-Host "  $problem" }
+                    Write-Host "Staging directory: $($inventory.Directory)"
+                }
+                if ($inventory.Status -ne 'Passed') { exit 3 }
+            }
+            { $_ -in @('audit','cleanup-plan') } {
+                $audit = if ($sub -eq 'cleanup-plan') { Get-ReleaseCleanupPlan }
+                    else { Get-ReleaseRepositoryAudit -Detailed:$Detailed }
+                if ($Json) { $audit | ConvertTo-Json -Depth 8 }
+                else {
+                    Write-Host "Repository audit: $(@($audit.Worktrees).Count) worktrees | $(@($audit.PotentialUnpublished).Count) possibly unpublished branches | PRs: $($audit.PullRequestStatus)"
+                    if ($sub -eq 'cleanup-plan') { Write-Host 'Dry run. Preserve the listed worktrees, branches and release evidence until reconciled.' }
+                }
+            }
+            'ci' {
+                $ci = Get-ReleaseCiObservation -ReleaseId $releaseId -PullRequest $PullRequest
+                if ($Json) { $ci | ConvertTo-Json -Depth 6 }
+                else { Write-Host "Experimental CI Gate: $($ci.Status) | PR #$($ci.PullRequest) | exact open head: $($ci.ExactHead)" }
+                if ($ci.Status -ne 'Passed') { exit 3 }
+            }
+            'approval-request' {
+                $request = Get-ReleaseApprovalRequest -ReleaseId $releaseId -Operation $Operation
+                if ($Json) { $request | ConvertTo-Json -Depth 6 }
+                else { Write-Host "Authorization blocked. $($request.Blocker)" }
+                exit 3
+            }
+            'rollback-plan' {
+                $recovery = Get-ReleaseRecoveryPlan -ReleaseId $releaseId
+                if ($Json) { $recovery | ConvertTo-Json -Depth 8 }
+                else { $recovery.Steps | ForEach-Object { Write-Host "  $_" }; Write-Host "Next local action: $($recovery.RecoveryCommand)" }
             }
             'doctor' {
                 $policy = Get-ReleasePolicy
@@ -896,7 +999,7 @@ try {
                     Write-Host "Stable promotion: $($policy.StablePromotionEnabled)"
                 }
             }
-            Default { throw 'Use dev release plan, preflight, status, simulate, or doctor.' }
+            Default { throw 'Use dev release plan, start, resume, pause, status, report, preflight, simulate, reconcile, ci, artifacts, verify-artifacts, audit, cleanup-plan, rollback-plan, approval-request, or doctor.' }
         }
     }
     'self-test' {

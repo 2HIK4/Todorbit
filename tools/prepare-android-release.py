@@ -85,6 +85,12 @@ def verify_apk(file, version, code, expected, expected_abis):
     certs = re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)', signature)
     if len(certs) != 1 or certs[0].lower() != expected or 'CN=Android Debug' in signature:
         raise ValueError('APK signer is not the approved production identity')
+    abis = verify_apk_metadata(file, version, code, expected_abis)
+    run('python', str(Path(__file__).with_name('verify-android-artifact.py')), str(file))
+    return abis
+
+
+def verify_apk_metadata(file, version, code, expected_abis):
     badging = run('aapt2', 'dump', 'badging', str(file))
     identity = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
     if not identity or identity.groups() != ('io.github.hik4.todorbit', str(code), version):
@@ -95,7 +101,6 @@ def verify_apk(file, version, code, expected, expected_abis):
     abis = re.findall(r"'([^']+)'", abi_line[1]) if abi_line else []
     if set(abis) != set(expected_abis) or minimum_sdk(badging) != 26:
         raise ValueError('APK architecture/minimum SDK does not match requested artifact')
-    run('python', str(Path(__file__).with_name('verify-android-artifact.py')), str(file))
     return abis
 
 
@@ -162,6 +167,19 @@ def published_floor():
 
 
 def main():
+    import sys
+
+    if sys.argv[1:2] == ['metadata']:
+        metadata = argparse.ArgumentParser()
+        metadata.add_argument('artifact', type=Path)
+        metadata.add_argument('version')
+        metadata.add_argument('code', type=int)
+        metadata.add_argument('architecture', choices=('universal', 'arm64', 'x64'))
+        args = metadata.parse_args(sys.argv[2:])
+        abis = {'universal': ['arm64-v8a', 'x86_64'], 'arm64': ['arm64-v8a'], 'x64': ['x86_64']}
+        verify_apk_metadata(args.artifact, args.version, args.code, abis[args.architecture])
+        run(sys.executable, str(Path(__file__).with_name('verify-android-artifact.py')), str(args.artifact))
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--arm64-apk', type=Path)

@@ -29,7 +29,7 @@ function Get-ConservativeWorktreePlan {
         $unmerged = $false
         $active = $false
         $locked = $fields.ContainsKey('locked')
-        $protected = $branch -match '^(main|master|stable)$'
+        $protected = $branch -match '^(main|master|stable|feature/todorbit-beta27-refinement)$'
         if ($protected) { $reasons.Add('Protected branch') }
         if ($locked) { $reasons.Add('Git administrative lock') }
         if ($fields.ContainsKey('prunable')) { $reasons.Add('Git registration requires recovery review') }
