@@ -141,6 +141,9 @@ session receipt. Native input requires explicit foreground opt-in.
    produce preservation and recovery plans. Removal and corrective release
    operations follow the engineering protocol and storage maintenance procedures.
 
+Existing schema-1 plans are read in place. Their next successful mutation
+saves the current format and preserves the plan identity and journal.
+
 The simulator checkpoints under an exclusive per-release lock and tracks the
 owner process and its start time. A changed input fingerprint or invalid
 completion invalidates dependent simulated work. A simulated transient failure

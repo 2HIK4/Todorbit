@@ -200,10 +200,48 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
         self.assertEqual(path.read_text(encoding="utf-8"), "{malformed")
 
         plan = json.loads(valid)
-        plan["SchemaVersion"] = 1
+        plan["SchemaVersion"] = 99
         path.write_text(json.dumps(plan), encoding="utf-8")
         incompatible = self.dev("release", "status", release["Id"], code=1)
         self.assertIn("unsupported schema", incompatible["Message"].lower())
+
+    def test_legacy_release_is_read_only_until_a_successful_mutation(self):
+        release = self.dev("release", "plan", "Experimental")
+        directory = self.repo / ".buildlog/tdat/releases"
+        state = directory / (release["Id"] + ".json")
+        pointer = directory / "latest.json"
+        # Schema 1 duplicated the whole plan in latest.json.
+        legacy = {key: value for key, value in release.items() if key not in (
+            "Revision", "Execution", "ReadinessStatus", "VerifiedGateCount",
+            "MandatoryGateCount", "Attempts", "LastAttempt",
+        )}
+        legacy["SchemaVersion"] = 1
+        legacy["Status"] = "Blocked"
+        legacy["GateResults"] = [
+            {"Gate": gate, "Status": "Blocked", "Detail": "Legacy gate"}
+            for gate in legacy["MandatoryGates"]
+        ]
+        written = json.dumps(legacy).encode()
+        state.write_bytes(written)
+        pointer.write_bytes(written)
+
+        status = self.dev("release", "status")
+        self.assertEqual(status["ReleaseId"], release["Id"])
+        self.assertEqual(status["ReadinessStatus"], "Blocked")
+        self.assertEqual(state.read_bytes(), written)
+        self.assertEqual(pointer.read_bytes(), written)
+
+        legacy["PrivateSigningEnabled"] = True
+        state.write_text(json.dumps(legacy), encoding="utf-8")
+        self.dev("release", "simulate", code=1)
+        state.write_bytes(written)
+
+        migrated = self.dev("release", "simulate")
+        self.assertEqual(migrated["SchemaVersion"], 3)
+        self.assertEqual(migrated["ReadinessStatus"], "Blocked")
+        self.assertEqual(migrated["GateResults"], legacy["GateResults"])
+        self.assertEqual(migrated["Journal"][:-1], legacy["Journal"])
+        self.assertEqual(json.loads(pointer.read_bytes())["SchemaVersion"], 2)
 
     def test_status_and_doctor_are_read_only(self):
         self.dev("release", "doctor")

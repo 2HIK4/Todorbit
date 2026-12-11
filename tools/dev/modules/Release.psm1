@@ -424,8 +424,11 @@ function Get-ReleasePlan {
         $pointer = Read-ReleaseJson $pointerPath
         if (-not $pointer) { return $null }
         if ($pointer.Corrupted) { throw 'Release latest pointer is malformed.' }
-        if ([int]$pointer.SchemaVersion -ne 2) { throw "Release latest pointer uses unsupported schema version '$($pointer.SchemaVersion)'." }
-        $ReleaseId = [string]$pointer.ReleaseId
+        switch ($pointer.SchemaVersion) {
+            1 { $ReleaseId = [string]$pointer.Id } # Schema 1 stored a copy of the plan.
+            2 { $ReleaseId = [string]$pointer.ReleaseId }
+            default { throw "Release latest pointer uses unsupported schema version '$($pointer.SchemaVersion)'." }
+        }
     }
     Assert-ReleaseId $ReleaseId
     $path = Join-Path $stateDir "$ReleaseId.json"
@@ -433,18 +436,28 @@ function Get-ReleasePlan {
     $plan = Read-ReleaseJson $path
     if (-not $plan) { return $null }
     if ($plan.Corrupted) { throw "Release state '$ReleaseId' is malformed: $($plan.Error)" }
-    if ([int]$plan.SchemaVersion -notin @(2, 3)) {
+    if ([int]$plan.SchemaVersion -notin @(1, 2, 3)) {
         throw "Release state '$ReleaseId' uses unsupported schema version '$($plan.SchemaVersion)'."
     }
-    if ([int]$plan.Revision -lt 1 -or [string]$plan.Id -ne $ReleaseId) {
+    if ([string]$plan.Id -ne $ReleaseId -or ($plan.SchemaVersion -ne 1 -and [int]$plan.Revision -lt 1)) {
         throw "Release state '$ReleaseId' has invalid identity or revision metadata."
     }
-    # Schema 2 plans are upgraded in memory on read and persisted as schema 3 on the next mutation.
     foreach ($flag in @('ProductionPublicationEnabled','PrivateSigningEnabled','StablePromotionEnabled')) {
         if ($plan.$flag -isnot [bool] -or $plan.$flag) { throw "Invalid release policy flag '$flag' in state." }
     }
+    # Upgrade legacy fields in memory. Only a successful mutation saves the new schema.
+    if ($plan.SchemaVersion -eq 1) {
+        if (($plan.PSObject.Properties['ReadinessStatus'] -and $plan.ReadinessStatus -ne 'Blocked') -or
+            $plan.GateResults -isnot [array] -or @($plan.GateResults | Where-Object Status -ne 'Blocked').Count -gt 0) {
+            throw 'Legacy release state claims unsupported readiness.'
+        }
+        $plan | Add-Member -NotePropertyMembers @{
+            Revision=1; ReadinessStatus='Blocked'; VerifiedGateCount=0
+            MandatoryGateCount=@($plan.MandatoryGates).Count; Attempts=@(); LastAttempt=0
+        } -Force
+    }
     if ($plan.ReadinessStatus -ne 'Blocked' -or $plan.Status -notin @('Pending','Blocked','Simulation complete')) { throw 'Release state claims unsupported readiness.' }
-    if ($plan.SchemaVersion -eq 2) {
+    if ($plan.SchemaVersion -in @(1, 2)) {
         $plan | Add-Member -Force -NotePropertyName Execution -NotePropertyValue (New-ReleaseExecutionState)
     }
     Assert-ReleaseExecutionState $plan

@@ -1,5 +1,10 @@
 # Persistent test run ledger
 
+## PR #56 release-manager compatibility follow-up
+
+- **PASS** on original head `c9ad25d`: [Lightweight CI attempt 2](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2) passed Android integration and required CI Gate.
+- **PASS** on the compatibility correction: three focused tests in `TestReleaseWorktreeSafety` for legacy read and migration, malformed state, and mandatory policy. The new legacy fixture reproduced the rejection before the fix.
+
 ## TDAT Release Manager continuation (2026-12-11)
 
 Source `8fbc9d9` on `codex/tdat-release-phase-a`. Experimental baseline `83ced9e`.

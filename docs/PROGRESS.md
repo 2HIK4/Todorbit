@@ -1,5 +1,11 @@
 # Progress
 
+## PR #56 release-manager review follow-up
+
+- Hosted Lightweight CI attempt 2 passed on `c9ad25d`, including the Experimental CI Gate and Android integration. The prior DDS startup failure is resolved for that revision. [Hosted run](https://github.com/2HIK4/Todorbit/actions/runs/48809818020/attempts/2)
+- A separate review pass in the implementation chat found that valid schema-1 release plans and the legacy latest pointer were rejected. The fix hydrates legacy records without writing during reads and preserves their IDs, journals and blocked production policy when saved. The focused regression failed on the original reader and passed with the fix alongside malformed-state and policy tests.
+- Required independent sign-off remains outstanding because this chat implemented the continuation. The corrected head requires its own passing CI Gate before protected merge. Preserve the worktree and receipts until Experimental contains the reviewed fix.
+
 ## TDAT Release Manager continuation (2026-12-11)
 
 - Recovered the Phase B draft on `codex/tdat-release-phase-a` at `a38ff80` and confirmed the remote Experimental baseline `83ced9e`.

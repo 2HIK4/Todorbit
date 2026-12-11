@@ -5,7 +5,7 @@
 - **Branch** `codex/tdat-release-phase-a`
 - **Scope** Phase A evidence corrections, resumable simulated execution, local package and artifact checks, audit and rollback planning.
 - **Review focus** Exact receipt inventory, local trust, checkpoint/retry transitions, artifact substitution, and fail-closed production gates.
-- **State** Independent review pending for the continuation. P0-06 remains open.
+- **State** A separate pass in the implementation chat corrected legacy plan compatibility. Independent review and the corrected head’s CI Gate remain pending. P0-06 remains open.
 
 ## FINAL-SECURITY-HARDENING-2026-11-28 â€” Supply-Chain, CodeQL, CI Gate & Reviewer Follow-ups (2026-11-28)
 
