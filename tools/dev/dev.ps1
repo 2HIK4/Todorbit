@@ -869,13 +869,19 @@ try {
             }
             'preflight' {
                 $id = if ($Target) { $Target } else { $null }
-                $releasePlan = Invoke-ReleasePreflight -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release status: $($releasePlan.Status)" }
+                $current = Get-ReleasePlan -ReleaseId $id
+                if (-not $current) { throw 'No release plan found.' }
+                $expected = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { [int]$current.Revision }
+                $releasePlan = Invoke-ReleasePreflight -ReleaseId $current.Id -ExpectedRevision $expected
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release status: $($releasePlan.Status) | Gates verified: $($releasePlan.VerifiedGateCount)/$($releasePlan.MandatoryGateCount)" }
             }
             'simulate' {
                 $id = if ($Target) { $Target } else { $null }
-                $releasePlan = Invoke-ReleaseSimulation -ReleaseId $(if ($id) { $id } else { (Get-ReleasePlan).Id })
-                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release simulation complete; no external operations executed." }
+                $current = Get-ReleasePlan -ReleaseId $id
+                if (-not $current) { throw 'No release plan found.' }
+                $expected = if ($ExpectedRevision -gt 0) { $ExpectedRevision } else { [int]$current.Revision }
+                $releasePlan = Invoke-ReleaseSimulation -ReleaseId $current.Id -ExpectedRevision $expected
+                if ($Json) { $releasePlan | ConvertTo-Json -Depth 10 } else { Write-Host "Release simulation complete; readiness: $($releasePlan.ReadinessStatus); no external operations executed." }
             }
             'status' {
                 $releasePlan = Get-ReleasePlan -ReleaseId $(if ($Target) { $Target } else { $null })

@@ -55,7 +55,7 @@ trust labels are excluded from search.
 - P0-03 Task persistence and concurrency: **Fixed**. `latest.json` is now a pointer, mutations use file locks and revisions, stale locks are reclaimed, and checkpoints mutate only the authoritative task record. See [Orchestration.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Orchestration.psm1:58).
 - P0-04 Evidence lookup: **Fixed**. Lookup validates 64-hex keys, canonical containment and reparse points, performs no deletion, and refuses historical/no-current-fingerprint validation. See [Evidence.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Evidence.psm1:321).
 - P0-05 Engineering Memory: **Fixed for manual trust**. Manual entries default to hypothesis; verified promotion requires provenance; sensitive content is rejected; schema, supersession and shared common-Git-dir storage are validated. See [Memory.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Memory.psm1:18).
-- P0-06 Release policy: **Partially fixed**. Every policy mandatory gate is enumerated and simulation preserves blocked readiness instead of overwriting it. Production operations remain disabled. Full evidence-bound package/Stable/approval gates remain future work.
+- P0-06 Release policy: **Partially fixed; Phase A evidence gates implemented**. Every policy mandatory gate is enumerated. Governance and Changed verification now accept only current verifier-generated receipts bound to the source, worktree cleanliness, configuration, policy and task inputs; missing, stale, malformed, failed, blocked, forged or mismatched evidence stays blocked. Release state uses monotonic revisions, an exclusive lock, atomic writes and attempt history, and `status`/`doctor` are read-only. Simulation creates no evidence and preserves blocked readiness. Package configuration, signing prerequisites, owner approval and Stable-promotion gates remain future work, and production operations stay disabled.
 - P0-07 Worktree preservation: **Fixed**. Dirty, protected, unmerged, locked, active, missing and inspection-unknown worktrees preserve with explicit reasons. Cleanup execution remains disabled. See [Worktree.psm1](/C:/Users/User/.codex/worktrees/experimental-baseline/life_manager/tools/dev/modules/Worktree.psm1:10).
 - P1-01 CLI contracts: **Fixed**. Missing tasks emit JSON/exit 1, empty memory searches emit JSON arrays, zero-check task verification is blocked, unknown worktree subcommands exit 2, bare compact context uses TDAT, handoff resumes active task, and diagnostics preserve process exit codes.
 
@@ -76,7 +76,7 @@ trust labels are excluded from search.
 - Provenance-bound engineering memory
 - Compact, changes and architecture context command modes
 - Conservative worktree status and cleanup planning
-- Non-production release plan, preflight, doctor and simulation state
+- Non-production release planning, evidence-bound Governance/Changed gates, durable release state and read-only inspection
 - Centralized disabled release policy
 
 ## Command reference
@@ -103,7 +103,8 @@ trust labels are excluded from search.
 - Production publication and private signing are disabled in `tools/dev/release_policy.json`.
 - Worktree planning never deletes or modifies worktrees.
 - Execution concurrency and cancellation are still limited.
-- Release packaging, attestation, publication journals and CI reconciliation require further implementation.
+- Release package configuration, signing prerequisites, owner approval and Stable-promotion gates still require receipt contracts and independent review.
+- Release receipts are verifier-generated files under the same Windows account. They defend against stale, malformed and mismatched evidence, not against a user who can rewrite TDAT and its state directly.
 - Engineering memory is a lightweight JSON index, not full text-search infrastructure.
 
 ## Independent review targets

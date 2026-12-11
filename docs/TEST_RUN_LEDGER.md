@@ -1,5 +1,22 @@
 # Persistent test run ledger
 
+## TDAT release manager Phase A (2026-12-11)
+
+Branch `codex/tdat-release-phase-a`, based on Experimental
+`83ced9eeba9a54c24c2fd47e861c739a7eaae7bd`.
+
+| Check | Result and receipt |
+| --- | --- |
+| Release evidence and state | **PASS**, 10 tests in `tools/dev/test_release_worktree.py`. Valid Governance/Changed evidence satisfies only those two gates; missing, malformed, stale, failed, blocked, forged and mismatched receipts stay blocked. Caller claims, edited verifier fields and source/configuration drift invalidate Changed evidence. Attempt history survives failed preflights, stale revisions conflict without mutation, interrupted temp files and malformed/incompatible state are not overwritten, `status`/`doctor` are read-only, simulation creates no evidence and keeps publication/signing/Stable disabled, and incomplete policy fails closed. |
+| Public launcher contracts | **PASS**, 9 tests. |
+| Governance | **PASS**, `tools/dev/check-docs.py`, governance suite and repository-context capability check. Receipt recorded after the checkpoint commit. |
+
+Independent Codex review of receipt trust binding, policy enforcement and the
+readiness transition remains pending. Package configuration, signing
+prerequisites, owner approval and Stable-promotion gates remain blocked by
+design. No packaging, signing, publication, push or worktree cleanup was
+performed.
+
 ## TDAT literal capability governance correction (2026-12-09)
 
 The scanner at `e0d82cbf57adc2b1982acb73d127c986d0bb75f8` accepted all four

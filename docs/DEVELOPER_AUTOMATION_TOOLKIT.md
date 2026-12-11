@@ -102,9 +102,38 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev task` | `start\|status\|checkpoint\|pause\|resume\|verify\|finish\|report [task-id] [note]` | Manages persistent resumable task state under `.buildlog/tdat/tasks/`. |
 | `dev memory` | `list\|search\|add [title/query]` | Stores and searches lightweight provenance-bound engineering memory under `.buildlog/tdat/memory/`. |
 | `dev worktree` | `status\|plan [--json]` | Reports worktree ownership, dirty state and conservative cleanup recommendations without deletion. |
-| `dev release` | `plan\|preflight\|status\|simulate\|doctor [release-id]` | Plans and simulates isolated release state with production publication and private signing disabled. |
+| `dev release` | `plan\|preflight\|status\|simulate\|doctor [release-id]` | Plans and simulates isolated release state. Governance and Changed verification are evidence-bound; remaining gates stay blocked; production publication and private signing are disabled. |
 | `dev evidence` | `lookup <fingerprint> [--json]` | Reports whether verification evidence is accepted and why. |
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
+
+### Release evidence and state (Phase A)
+
+`dev release plan` creates a non-production release record; `preflight` and
+`simulate` re-evaluate the mandatory gates from `tools/dev/release_policy.json`.
+The policy must name every mandatory gate exactly once and must keep
+`ProductionPublicationEnabled`, `PrivateSigningEnabled` and
+`StablePromotionEnabled` false. An incomplete, malformed or enabling policy
+fails closed.
+
+- **Governance** passes only when a current `.buildlog/verify/<id>/result.json`
+  receipt is a clean-worktree `Governance` receipt for the current HEAD, with no
+  reused or skipped checks, a complete step inventory, and only passing steps.
+- **Changed verification** passes only when a task's current receipt is the
+  verifier-generated `Changed` receipt, the task belongs to this worktree and
+  branch, the stored receipt hash matches, and the task input fingerprint still
+  matches the current source, configuration and toolchain.
+- **Package configuration**, **Signing prerequisites**, **Owner approval** and
+  **Stable-promotion compatibility** stay blocked until their receipt contracts
+  exist. Simulation records no new verification evidence and authorizes no
+  packaging, signing, feed, website or publication operation.
+
+Release records use schema version 2, a monotonic revision, an exclusive
+per-release lock and atomic replace. `preflight` and `simulate` accept
+`-ExpectedRevision`; a stale revision fails without mutating state. Every
+attempt appends per-gate results to `Attempts`, so previously blocked gates keep
+their reasons. `status` and `doctor` are read-only and do not create release or
+lock directories. Malformed or unsupported-schema state is reported and left
+untouched rather than overwritten.
 
 ---
 

@@ -1,5 +1,42 @@
 # Progress
 
+## TDAT Release Manager Phase A evidence gates (2026-12-11)
+
+Started from Experimental `83ced9eeba9a54c24c2fd47e861c739a7eaae7bd` on
+`codex/tdat-release-phase-a` in the isolated worktree
+`D:/AI_Projects/life_manager.worktrees/tdat-release-phase-a`. Phase A adds
+verifier-receipt-bound Governance and Changed-verification gates to
+`tools/dev/modules/Release.psm1`. The gates compute repository, source,
+cleanliness, configuration and policy fingerprints internally, discover
+canonical verifier receipts only, and reject missing, stale, malformed, failed,
+blocked, forged or mismatched evidence. No caller-supplied outcome or receipt
+path is accepted.
+
+Release state uses schema version 2, a per-release exclusive lock, monotonic
+revisions, atomic replacement, `-ExpectedRevision` conflict checks, and retained
+per-gate attempt history. `status` and `doctor` no longer create release or lock
+directories, and malformed or unsupported-schema state is reported without being
+overwritten. Simulation reads evidence only, keeps every unimplemented policy
+gate blocked, records `External=false` journal entries, and leaves production
+publication, private signing and Stable promotion disabled.
+
+Changed files: `tools/dev/modules/Release.psm1`, `tools/dev/dev.ps1`,
+`tools/dev/modules/Orchestration.psm1` (exported task fingerprint/receipt
+helpers), `tools/dev/test_release_worktree.py`, and the TDAT capability,
+traceability, toolkit, review, deferred-verification and ledger docs.
+
+Verification: `tools/dev/test_release_worktree.py` (10 tests) and
+`tools/dev/test_public_launcher_contracts.py` (9 tests) pass; governance covers
+the docs and diff. See the
+[verification ledger](TEST_RUN_LEDGER.md#tdat-release-manager-phase-a-2026-12-11).
+
+Limitations: Package configuration, Signing prerequisites, Owner approval and
+Stable-promotion compatibility remain unimplemented and blocked. Receipts are
+local same-account files without a cryptographic signature. No packaging,
+signing, publication, push, merge, Stable promotion or worktree cleanup
+occurred. Independent Codex review of receipt trust binding and the readiness
+transition is outstanding.
+
 ## Desktop responsive task-list width (2026-12-09)
 
 On `fix/desktop-responsive-layout`, based on Experimental
