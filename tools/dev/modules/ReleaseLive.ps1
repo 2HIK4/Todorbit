@@ -102,12 +102,7 @@ function Resume-ReleaseLive {
                     $live.Snapshot.Approvals.promote -or $live.KnownPublication.State -eq 'Published') {
                     throw 'A new head requires the current -ExpectedRevision and an open, unapproved PR before publication.'
                 }
-                $plan.Journal = @($plan.Journal) + [pscustomobject]@{
-                    Timestamp=(Get-Date -Format o); Event='promotion-head-rebound'; External=$false
-                    PullRequest=$PullRequest; PreviousHead=$live.Promotion.Head; RequestedHead=$PromotionHead
-                }
             }
-            $live.Promotion = [pscustomobject]@{ Number=$PullRequest; Head=$PromotionHead }
         }
 
         $context = Get-ReleaseEvidenceContext
@@ -162,6 +157,7 @@ function Resume-ReleaseLive {
         $python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         $options = @{ FilePath=$python; Arguments=@('tools/dev/release_live.py',$path); WorkingDirectory=$context.Root
             RepoRoot=$context.Root; TimeoutSeconds=150; InactivityTimeoutSeconds=150 }
+        if ($PullRequest) { $options.Arguments += @([string]$PullRequest,$PromotionHead) }
         $result = Invoke-BoundedProcess @options
         $newSnapshot = if ($result.Status -eq 'PASS') { ConvertFrom-Json -InputObject $result.Output }
         if (-not $newSnapshot -or (Get-ReleaseEvidenceContext).Fingerprint -cne $context.Fingerprint) {
@@ -175,7 +171,9 @@ function Resume-ReleaseLive {
                 }
             }
         }
-        if (-not $live.Promotion -and $newSnapshot.Promotion.ApprovalFingerprint) {
+        $validatedRequest = $PullRequest -and $newSnapshot.Promotion.Number -eq $PullRequest -and
+            $newSnapshot.Promotion.Head -ceq $PromotionHead
+        if ($validatedRequest -or (-not $live.Promotion -and $newSnapshot.Promotion.ApprovalFingerprint)) {
             $live.Promotion = [pscustomobject]@{ Number=$newSnapshot.Promotion.Number; Head=$newSnapshot.Promotion.Head }
         }
         if ($newSnapshot.Baseline) { $live.Baseline = $newSnapshot.Baseline }

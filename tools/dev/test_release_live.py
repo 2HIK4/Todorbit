@@ -31,6 +31,7 @@ class RecordedGitHub:
         self.duplicates = set()
         self.missing_runs = set()
         self.android_waiting = False
+        self.pages_waiting = False
         self.runtime_failure = False
         self.android_attempt = 1
         self.check_pass = True
@@ -62,7 +63,7 @@ class RecordedGitHub:
                     "merged_at": "2026-12-12T18:28:22Z",
                     "merge_commit_sha": MERGE if self.merged else None}
         if path.endswith("/pending_deployments"):
-            return [{"environment": {"name": "android-signing"}}]
+            return [{"environment": {"name": "github-pages" if self.pages_waiting else "android-signing"}}]
         if path == "actions/runs/49010200241":
             return {"created_at": "2026-12-12T18:29:05Z"}
         raise AssertionError(path)
@@ -105,7 +106,7 @@ class RecordedGitHub:
             attempt = self.android_attempt
         if workflow in self.missing_runs:
             return []
-        status = "waiting" if self.android_waiting and job == "candidate" else "completed"
+        status = "waiting" if (self.android_waiting and job == "candidate") or (self.pages_waiting and job == "deploy") else "completed"
         conclusion = "failure" if self.runtime_failure and job == "runtime" else "success"
         if conclusion == "failure":
             attempt = 1
@@ -159,6 +160,13 @@ class TestAuditedReleaseReplay(unittest.TestCase):
         for name in ("ANDROID-RELEASE-NOTES.md", "Todorbit-1.0.21-sbom.spdx.json",
                      "Todorbit-1.0.21-android-sbom.spdx.json", "Todorbit-1.0.21-android-update.json"):
             (public / name).write_text("fixture")
+        (public / "Todorbit-1.0.21-android-update.json").write_text(json.dumps({
+            "formatVersion": 1, "packageName": "io.github.hik4.todorbit", "versionName": "1.0.21",
+            "versionCode": 58, "minSdk": 26, "apks": [
+                {"name": name, "size": (public / name).stat().st_size, "sha256": live.file_hash(public / name),
+                 "abis": abis} for name, abis in zip(ANDROID, [["arm64-v8a"], ["arm64-v8a", "x86_64"], ["x86_64"]])
+            ]
+        }))
         self.api.releases.append({"id": 21, "tag_name": "v1.0.21", "draft": False,
                                   "prerelease": False, "published_at": AFTER, "target_commitish": SOURCE,
                                   "assets": [self.api.asset(path.name, live.file_hash(path), path.stat().st_size)
@@ -270,6 +278,31 @@ class TestAuditedReleaseReplay(unittest.TestCase):
         self.assertIsNone(result["Receipt"])
         self.assertEqual(result["Next"]["Category"], "InconsistentState")
 
+    def test_pending_pages_requires_separate_approval_before_environment_handoff(self):
+        self.approve(self.accept())
+        self.api.pages_waiting = True
+        approval = self.api.comments.pop()
+        self.assertEqual(self.resume()["Next"]["Category"], "Authorization")
+        self.api.comments.append(approval)
+        self.assertEqual(self.resume()["Next"]["Gate"], "Pages")
+        self.assertEqual(self.resume()["Next"]["Category"], "OwnerAction")
+
+    def test_publication_regression_preserves_previous_authoritative_identity(self):
+        original = self.resume()["Publication"]
+        self.plan["Live"]["KnownPublication"] = original
+        self.api.releases[0]["draft"] = True
+        result = self.resume()
+        self.assertIn("now a draft", result["Next"]["Reason"])
+        self.assertNotIn("Id", result["Publication"])
+        self.assertEqual(self.resume(), result)
+
+    def test_invalid_android_update_metadata_blocks(self):
+        manifest = self.folder / "public/Todorbit-1.0.21-android-update.json"
+        data = json.loads(manifest.read_bytes())
+        data["versionCode"] -= 1
+        manifest.write_text(json.dumps(data))
+        self.assertEqual(self.resume()["Next"]["Category"], "SigningOrSecurity")
+
     def test_partial_draft_and_publication_conflicts(self):
         self.api.releases[0]["draft"] = True
         self.api.releases[0]["assets"].pop()
@@ -319,9 +352,11 @@ class TestLiveReleaseLauncher(TdatFixture):
             "'Next': {'Category': 'Infrastructure' if seen else 'MissingPrerequisite'}}))\n"
         )
         initial = self.dev("release", "initiate", "Stable", *self.prepare_candidate())
-        first = self.dev("release", "resume", initial["ReleaseId"], code=3)
+        first = self.dev("release", "resume", initial["ReleaseId"], "-PullRequest", "99",
+                         "-PromotionHead", OLD, code=3)
         self.assertEqual(first["Runs"]["Windows"]["RunId"], 49001153693)
-        second = self.dev("release", "resume", initial["ReleaseId"], code=3)
+        second = self.dev("release", "resume", initial["ReleaseId"], "-PullRequest", "64",
+                          "-PromotionHead", HEAD, code=3)
         self.assertEqual(second["Next"]["Category"], "Infrastructure")
         status = self.dev("release", "report", initial["ReleaseId"], "-Detailed")
         self.assertEqual(status["KnownRuns"]["Windows"]["RunId"], 49001153693)

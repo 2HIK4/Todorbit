@@ -270,6 +270,16 @@ def local_publication(folder, version, signing, runs):
             if len(entries) == len(names) and values == {name: assets[name]["Sha256"] for name in names}:
                 continue
         raise Blocked("SigningOrSecurity", f"{manifest} disagrees with the expected public download inventory.")
+    metadata = json.loads((directory / f"{prefix}-android-update.json").read_bytes())
+    identity = (metadata["formatVersion"], metadata["packageName"], metadata["versionName"],
+                metadata["versionCode"], metadata["minSdk"])
+    entries = metadata["apks"]
+    abis = {"arm64": ["arm64-v8a"], "universal": ["arm64-v8a", "x86_64"], "x64": ["x86_64"]}
+    expected = {name: (assets[name]["Size"], assets[name]["Sha256"],
+                       abis[name.rsplit("-", 1)[1][:-4]]) for name in android}
+    actual = {item["name"]: (item["size"], item["sha256"], item["abis"]) for item in entries}
+    if identity != (1, "io.github.hik4.todorbit", version, signing["Build"], 26) or len(entries) != len(expected) or actual != expected:
+        raise Blocked("SigningOrSecurity", "Android update metadata differs from the verified package set.")
     return assets
 
 
@@ -410,7 +420,7 @@ def snapshot(plan, api, folder, root):
 
     def stop(gate, category, reason, action, expected, url=None):
         gates.append(report_gate(gate, "Blocked", reason, Category=category))
-        state["State"] = {"OwnerAction": "AwaitingOwner", "Running": "Waiting"}.get(category, "Blocked")
+        state["State"] = {"OwnerAction": "AwaitingOwner", "Running": "Waiting", "Waiting": "Waiting"}.get(category, "Blocked")
         state["Next"] = {"Gate": gate, "Category": category, "Reason": reason, "Action": action,
                          "Expected": expected, "Url": url, "Resume": f".\\dev.cmd release resume {plan['Id']}"}
         return state
@@ -469,9 +479,9 @@ def snapshot(plan, api, folder, root):
         if old_publication.get("Id") and (not release or release["id"] != old_publication["Id"]):
             raise Blocked("InconsistentState", "The previously observed draft or release disappeared or was replaced.")
         if release:
-            state["Publication"].update(Id=release["id"], State="Draft" if release["draft"] else "Published")
             if old_publication.get("State") == "Published" and release["draft"]:
                 raise Blocked("InconsistentState", "A previously public release is now a draft.")
+            state["Publication"].update(Id=release["id"], State="Draft" if release["draft"] else "Published")
         if track == "Stable":
             latest = api.get("releases/latest")
             expected_latest = release if release and not release["draft"] else baseline_release
@@ -661,6 +671,10 @@ def snapshot(plan, api, folder, root):
                                 "Approve the protected main Pages workflow with publish_approved=true.", pr_url)
             return stop("Pages", "Waiting", "The approved deployment has not started.",
                         "Return once the existing approved deployment has started.", "One exact Pages deployment is observed.", pr_url)
+        run_data = api.get(f"actions/runs/{deploy['RunId']}")
+        if (not approved.get("pages") or approved["pages"]["At"] > run_data["created_at"]
+                or release["published_at"] > run_data["created_at"]):
+            raise Blocked("Authorization", "Separate approval and publication must precede the exact Pages dispatch.")
         if deploy["Status"] == "OwnerAction":
             return stop("Pages", "OwnerAction", "The exact Pages run is waiting at the protected environment.",
                         "Review the bound approval and approve the exact run in the github-pages environment.",
@@ -668,10 +682,6 @@ def snapshot(plan, api, folder, root):
         if deploy["Status"] != "Passed":
             return stop("Pages", deploy.get("Failure", "Running"), "The Pages deploy job has not passed.",
                         deploy.get("Recovery", "Return when this run changes state."), "The deploy job passes.", deploy["Url"])
-        run_data = api.get(f"actions/runs/{deploy['RunId']}")
-        if (not approved.get("pages") or approved["pages"]["At"] > run_data["created_at"]
-                or release["published_at"] > run_data["created_at"]):
-            raise Blocked("Authorization", "Separate approval and publication must precede the exact Pages dispatch.")
         passed("Pages", "The approved deploy job passed on the protected merge.", Run=deploy, Approval=approved["pages"])
 
         live = verify_live_site(root, api, merge, feed_sha, version, source, assets)
@@ -695,6 +705,11 @@ def snapshot(plan, api, folder, root):
 def main():
     plan_path = Path(sys.argv[1]).resolve()
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
+    if len(sys.argv) == 4:
+        number, head = int(sys.argv[2]), sys.argv[3]
+        if number <= 0 or not SHA.fullmatch(head):
+            raise ValueError("Invalid requested promotion identity.")
+        plan["Live"]["Promotion"] = {"Number": number, "Head": head}
     api = GitHub()
     state = snapshot(plan, api, plan_path.with_suffix(""), Path.cwd())
     state["RemoteQueries"] = api.requests
