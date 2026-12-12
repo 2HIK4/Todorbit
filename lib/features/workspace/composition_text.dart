@@ -58,7 +58,6 @@ class _CompositionTextState extends State<CompositionText> {
           overflow: compact && !expanded ? TextOverflow.ellipsis : null,
         ),
       );
-      final motion = AppMotion.style(context);
       if (widget.checklist) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,14 +65,11 @@ class _CompositionTextState extends State<CompositionText> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.related),
-                child: MediaQuery.disableAnimationsOf(context)
-                    ? content
-                    : AnimatedSize(
-                        duration: motion.duration!,
-                        curve: motion.curve ?? Curves.linear,
-                        alignment: AlignmentDirectional.topStart,
-                        child: content,
-                      ),
+                child: AppMotion.resize(
+                  context,
+                  alignment: AlignmentDirectional.topStart,
+                  child: content,
+                ),
               ),
             ),
             if (hasMore || widget.dragHandle != null)

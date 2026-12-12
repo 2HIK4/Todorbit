@@ -171,7 +171,12 @@ class AppearancePreferenceStore {
             (value['customOrder'] is! List ||
                 (value['customOrder'] as List).any((v) => v is! String))) ||
         (value['categoriesExpanded'] != null &&
-            value['categoriesExpanded'] is! bool)) {
+            value['categoriesExpanded'] is! bool) ||
+        (value['collapsedCategories'] != null &&
+            (value['collapsedCategories'] is! List ||
+                (value['collapsedCategories'] as List).any(
+                  (v) => v is! String,
+                )))) {
       throw const FormatException('Navigation settings could not be read');
     }
     return value;

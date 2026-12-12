@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.21+58
+
+- Organize task items into named checklists with completion progress, multiline
+  add fields, drag and menu reordering, and expandable long items. Item removal
+  offers floating Undo, and Ctrl+Z preserves active text editing.
+- Give the Windows task list more room when no editor is open. Keep the icon
+  picker a fixed size while searching and center short result rows.
+- Collapse each category's projects independently and preserve the state in
+  navigation settings and settings transfers.
+
 ## 1.0.20+57
 
 ### New features
@@ -20,17 +30,6 @@
 - Add signed public update approval and a separate Todorbit Dev distribution.
 - Share software update status, notification dots and background transfer.
   Support signed update installation on Windows exit and Android OS approval.
-
-## Unreleased development
-
-- Task checklists support immediate item removal with Undo, multiline entry,
-  and drag or menu reordering. Checklist headers let you rename, add, move,
-  and collapse individual checklists. Checklist work is staged for Todorbit
-  Dev review.
-- Checklist groups show completion counts and progress in their headers.
-  Dragged items have a themed highlight, and item removal offers a compact
-  floating Undo notification. Ctrl+Z restores a removed item after leaving
-  the task title field and continues to undo text while editing.
 
 ## 1.0.19-beta.31+54 (Experimental)
 
