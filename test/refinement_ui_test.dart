@@ -330,25 +330,23 @@ void main() {
         'Packing task',
       );
       await expandEditorSection(tester, 'Checklist and subtasks');
-      await tester.tap(find.text('New checklist'));
+      await tester.tap(find.byTooltip('Checklist actions: Checklist'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add new checklist'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Pack');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       for (final item in ['Book', 'Pen']) {
-        await tester.ensureVisible(find.text('Add item'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Add item'));
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextFormField), item);
-        await tester.tap(find.text('Continue'));
+        final field = find.byKey(const ValueKey('draft-checklist-entry')).last;
+        await tester.ensureVisible(field);
+        await tester.enterText(field, item);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
       }
-      await tester.ensureVisible(
-        find.byTooltip('Draft checklist item actions').last,
-      );
+      await tester.ensureVisible(find.byTooltip('Checklist actions for Pen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Draft checklist item actions').last);
+      await tester.tap(find.byTooltip('Checklist actions for Pen'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Move up'));
       await tester.pumpAndSettle();

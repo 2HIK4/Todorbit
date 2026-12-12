@@ -293,6 +293,16 @@
       "large"
     ]
   },
+  "checklists": {
+    "summary": "Saved and draft checklists in the shared Windows and Android task editor and detail views.",
+    "primaryRequirements": ["Undo restores item identity, creation metadata, completion and position.", "Named checklist and item order use existing portable records."],
+    "entryPoints": {
+      "presentation": ["lib/features/workspace/checklist_groups_section.dart", "lib/features/shared/checklist_entry.dart"],
+      "persistence": ["lib/data/task_composition_repository.dart"]
+    },
+    "historicalInvariants": ["Legacy ungrouped checklist items remain readable without a migration.", "Focused text editing keeps native Undo."],
+    "documentation": ["docs/UI_DESIGN_SYSTEM.md", "docs/GOOGLE_DRIVE_SYNC.md"]
+  },
   "tasks": {
     "summary": "Task CRUD, task detail editor, subtasks/checklists, priority, recurrence, deadlines, and planned sessions.",
     "primaryRequirements": [

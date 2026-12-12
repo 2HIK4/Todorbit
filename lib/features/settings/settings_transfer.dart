@@ -60,6 +60,7 @@ class SettingsTransfer {
         'hidden': controller.hiddenNavigation.toList(),
         'customOrder': controller.customNavigationOrder,
         'categoriesExpanded': controller.categoriesExpanded,
+        'collapsedCategories': controller.collapsedCategoryIds.toList(),
         'sidebarOrder': controller.sidebarOrder
             .map((item) => item.name)
             .toList(),
@@ -72,8 +73,7 @@ class SettingsTransfer {
         'spellCheckEnabled': controller.taskViewPreferences.spellCheckEnabled,
         'compositionTextDisplay':
             controller.taskViewPreferences.compositionTextDisplay.name,
-        'detailPresentation':
-            controller.taskViewPreferences.detailPresentation,
+        'detailPresentation': controller.taskViewPreferences.detailPresentation,
       },
     });
   }
@@ -215,7 +215,7 @@ class SettingsTransfer {
           throw const FormatException('Invalid calendar display settings');
         }
       case SettingsCategory.navigation:
-        for (final field in ['hidden', 'customOrder']) {
+        for (final field in ['hidden', 'customOrder', 'collapsedCategories']) {
           if (value[field] != null &&
               (value[field] is! List ||
                   (value[field] as List).length > 500 ||
@@ -322,6 +322,9 @@ class SettingsTransfer {
             hidden: (value['hidden'] as List? ?? []).cast<String>().toSet(),
             customOrder: (value['customOrder'] as List? ?? []).cast<String>(),
             expanded: value['categoriesExpanded'] == true,
+            collapsedCategories: value['collapsedCategories'] == null
+                ? null
+                : (value['collapsedCategories'] as List).cast<String>().toSet(),
           );
         case SettingsCategory.taskDisplay:
           await controller.setTaskViewPreferences(

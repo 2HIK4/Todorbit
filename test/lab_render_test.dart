@@ -21,6 +21,7 @@ import 'package:life_manager/features/shared/app_task_row.dart';
 import 'package:life_manager/features/shared/app_modal_shell.dart';
 import 'package:life_manager/features/widget/native_widget_service.dart';
 import 'package:life_manager/features/workspace/task_details_view.dart';
+import 'package:life_manager/features/workspace/task_composition_section.dart';
 import 'package:life_manager/features/workspace/workspace.dart';
 
 import 'support/uiux_review_capture.dart';
@@ -362,6 +363,59 @@ void main() {
         );
       },
     );
+
+    for (final (viewport, size, scale, brightness) in [
+      ('desktop', const Size(1920, 1080), 1.0, Brightness.light),
+      ('compact', const Size(800, 600), 1.0, Brightness.light),
+      ('mobile', const Size(320, 800), 1.5, Brightness.dark),
+    ]) {
+      final name = 'checklist-composition-$viewport';
+      testWidgets(name, (tester) async {
+        final repo = controller.repository;
+        final task = (await repo.tasks()).first;
+        await repo.addChecklistItem(task.id, 'Review the handoff');
+        await repo.addChecklistItem(
+          task.id,
+          'Read the checklist carefully and keep the full item text available when the task panel is narrow.',
+        );
+        final group = await repo.addChecklistGroup(task.id, 'Supplies');
+        await repo.addChecklistItem(task.id, 'Pack cables', groupId: group.id);
+        await controller.refresh();
+        await renderScenario(
+          tester: tester,
+          name: name,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: viewport == 'desktop' ? 640 : 380,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: TaskCompositionSection(task: task, onAddSubtask: () {}),
+              ),
+            ),
+          ),
+          size: size,
+          textScale: scale,
+          brightness: brightness,
+          afterPump: (tester) async {
+            final entry = find
+                .byKey(const ValueKey('saved-checklist-entry'))
+                .first;
+            await Scrollable.ensureVisible(
+              tester.element(entry),
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+            await tester.enterText(
+              entry,
+              'Bring the printed schedule and leave a copy with the event lead.',
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Checklist'), findsOneWidget);
+            expect(find.text('Supplies'), findsOneWidget);
+          },
+        );
+      });
+    }
 
     testWidgets(
       'task-details-dark: TaskDetailsView in dark Graphite Silver theme',

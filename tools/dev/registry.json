@@ -1,6 +1,6 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-12T10:44:21.8494936+03:00",
+    "GeneratedAt":  "2026-12-12T12:20:31.0363970+03:00",
     "TotalTests":  259,
     "Metrics":  {
                     "TotalExecutableSuites":  255,
@@ -9,7 +9,7 @@
                     "IntegrationSuites":  3,
                     "ToolTestSuites":  29,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1544
+                    "EstimatedIndividualTestCases":  1549
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -976,7 +976,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/checklist_layout_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
-                                       "shared"
+                                       "checklists"
                                    ],
                       "Platforms":  [
                                         "Windows",
@@ -1964,6 +1964,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/prompt2_task_timer_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "checklists",
                                        "task-timers"
                                    ],
                       "Platforms":  [
@@ -2164,7 +2165,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/refinement_ui_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
-                                       "shared"
+                                       "checklists"
                                    ],
                       "Platforms":  [
                                         "Windows",
@@ -3249,6 +3250,7 @@
                       "Features":  [
                                        "smart-import",
                                        "smart-import-sync",
+                                       "checklists",
                                        "database",
                                        "sync"
                                    ],
@@ -3390,6 +3392,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/task_composition_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "checklists",
                                        "task-timers"
                                    ],
                       "Platforms":  [
@@ -3410,6 +3413,7 @@
                       "Command":  "flutter test --no-pub --reporter=expanded test/task_composition_widget_test.dart",
                       "Tier":  "Level1_Fast",
                       "Features":  [
+                                       "checklists",
                                        "task-timers"
                                    ],
                       "Platforms":  [

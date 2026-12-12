@@ -1,5 +1,54 @@
 # Progress
 
+## Approved Groups 1 and 2 release candidate (2026-12-12)
+
+The owner approved the checklist and workspace groups for a public release
+after the final checklist corrections. Draft PR #62 combines both histories
+on `codex/checklist-ux`. Only the changelog needed conflict resolution.
+Version `1.0.21+58` is the candidate. The published Stable baseline remains
+`v1.0.20` while protected integration and candidate checks are pending.
+
+Both reported checklist defects reproduced in focused tests. The corrected
+tests cover disclosure alignment and dismissal of the retired task's Undo
+notice without removing unrelated feedback. The combined workspace tests
+cover reduced motion, overlapping category changes, restart persistence,
+settings transfer, icon grid layout, and responsive task list width. Public
+Windows identity and runtime, protected Android signing and hosted 16 KiB
+upgrade, Stable promotion, and signed feed deployment still require their
+exact-candidate evidence.
+
+## Checklist owner refinements (2026-12-12)
+
+PR #62 continues on `codex/checklist-ux` from the first review build
+`0334ec8`. The shared task editor and details views now show bordered
+checklist groups with completion progress and a themed drag highlight.
+Checklist Undo works from the task surface after leaving an editor field.
+The focused tests cover the title, remove, Ctrl+Z sequence, text Undo,
+Add focus, drag cancellation, and the narrow reduced-motion notice.
+
+The next Windows owner candidate is `1.0.20-dev.3+60`. Use its exact
+Release portable and an isolated checklist fixture for visual evidence.
+Package, runtime and check receipts are kept with the candidate. Owner
+acceptance, new-head GitHub checks and local Android runtime remain open.
+
+## Checklist interaction batch (2026-12-12)
+
+The `codex/checklist-ux` worktree is based on Experimental `f0bd77b`.
+Saved and draft checklists share grouped headers, scoped deletion Undo,
+multiline entry, and item ordering. Legacy items retain their IDs and creation
+metadata. Renaming or moving the legacy checklist creates its normal group
+record in a transaction. Undo advances the local revision and checks that Sync
+still recognizes the deletion. Schema and wire format remain compatible.
+
+The focused TDAT receipt is in
+`.buildlog/verify/20261212-123650-6754/result.json`. The Windows review candidate
+uses a dedicated `checklist-review-1.0.20-dev.2` artifact directory.
+OpenCode's branch edits a separate portion of the controller and adds an entry
+at the same changelog heading. Recheck the merged diff and CI after the other
+development branch lands. Owner acceptance remains open in
+[Manual acceptance](MANUAL_ACCEPTANCE.md#checklist-interaction-batch).
+
+
 ## TDAT release authorization simplification
 
 - Retired the unused SSH approval, ledger and custom Stable merge executor.

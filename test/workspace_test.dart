@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'test_privacy.dart';
 
 import 'package:drift/native.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
 import 'package:life_manager/data/app_database.dart';
+import 'package:life_manager/data/appearance_preference_store.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/domain/recurrence.dart';
@@ -645,6 +648,113 @@ void main() {
       }
     },
   );
+
+  testWidgets('category projects collapse independently', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 1400));
+    final database = AppDatabase(NativeDatabase.memory());
+    final repository = LifeRepository(database);
+    final study = await repository.addCategory('Study');
+    final work = await repository.addCategory('Work');
+    await repository.addCategory('Empty');
+    await repository.addProject(study.id, 'Flutter');
+    await repository.addProject(study.id, 'Algorithms');
+    await repository.addProject(work.id, 'Planning');
+    final controller = AppController(repository);
+    try {
+      await controller.refresh();
+      await controller.setNavigationState(expanded: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appControllerProvider.overrideWith((ref) => controller),
+            privacyOverride,
+          ],
+          child: const LifeManagerApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Flutter'), findsOneWidget);
+      expect(find.text('Algorithms'), findsOneWidget);
+      expect(find.text('Planning'), findsOneWidget);
+      expect(find.text('Empty'), findsOneWidget);
+      expect(find.byTooltip('Collapse Study projects'), findsOneWidget);
+      expect(find.byTooltip('Collapse Empty projects'), findsNothing);
+
+      await tester.tap(find.byKey(ValueKey('category-toggle-${study.id}')));
+      await tester.pumpAndSettle();
+      expect(find.text('Flutter'), findsNothing);
+      expect(find.text('Algorithms'), findsNothing);
+      expect(find.text('Planning'), findsOneWidget);
+      expect(controller.isCategoryCollapsed(study.id), isTrue);
+
+      await tester.tap(find.byKey(ValueKey('category-toggle-${study.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Flutter'));
+      await tester.pumpAndSettle();
+      expect(controller.view, WorkspaceView.project);
+      expect(controller.scopeId, isNotNull);
+      await controller.saveCustomization(
+        controller.customization.copyWith(reducedMotion: true),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('category-toggle-${study.id}')));
+      await tester.pumpAndSettle();
+      expect(controller.view, WorkspaceView.project);
+      expect(controller.isCategoryCollapsed(study.id), isTrue);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await database.close();
+      await tester.binding.setSurfaceSize(null);
+    }
+  });
+
+  test('collapsed category ids survive a reload', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'todorbit-category-',
+    );
+    final database = AppDatabase(NativeDatabase.memory());
+    final repository = LifeRepository(database);
+    final file = File('${directory.path}/appearance.json');
+    try {
+      final study = await repository.addCategory('Study');
+      final work = await repository.addCategory('Work');
+      final controller = AppController(
+        repository,
+        appearanceStore: AppearancePreferenceStore(file),
+      );
+      await controller.initialize();
+      expect(controller.isCategoryCollapsed(study.id), isFalse);
+
+      await Future.wait([
+        controller.toggleCategoryCollapsed(study.id),
+        controller.toggleCategoryCollapsed(work.id),
+      ]);
+      expect(controller.isCategoryCollapsed(study.id), isTrue);
+      expect(controller.isCategoryCollapsed(work.id), isTrue);
+
+      final restored = AppController(
+        repository,
+        appearanceStore: AppearancePreferenceStore(file),
+      );
+      await restored.initialize();
+      expect(restored.isCategoryCollapsed(study.id), isTrue);
+      expect(restored.isCategoryCollapsed(work.id), isTrue);
+
+      await restored.toggleCategoryCollapsed(study.id);
+      expect(restored.isCategoryCollapsed(study.id), isFalse);
+      final expanded = AppController(
+        repository,
+        appearanceStore: AppearancePreferenceStore(file),
+      );
+      await expanded.initialize();
+      expect(expanded.isCategoryCollapsed(study.id), isFalse);
+      expect(expanded.isCategoryCollapsed(work.id), isTrue);
+    } finally {
+      await database.close();
+      await directory.delete(recursive: true);
+    }
+  });
 
   group('TaskEditor prerequisite conflict detection', () {
     final now = DateTime.now().toUtc();

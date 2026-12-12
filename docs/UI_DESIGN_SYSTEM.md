@@ -119,6 +119,13 @@ Todorbit retains its own schedule, timer and navigation contracts.
   is active. Where the floating button is used, reserve trailing space so
   the last row can scroll above it. Check the editor's final explanatory
   text and actions against its fixed Save bar at 320 dp and 150% text.
+- Let Windows category rows disclose their projects independently with a
+  rotating chevron only when projects exist. Keep category navigation and its
+  action menu separate, animate the project group with AppMotion, and persist
+  each category's disclosure in device navigation state.
+- Keep the icon chooser's outer panel stable while search results change.
+  Scroll the icon grid internally, show an in-panel empty-result message, and
+  keep focus, selection and the shared modal shell across window sizes.
 
 ## Batch 3 calendar and event editing
 

@@ -11,6 +11,21 @@ abstract final class AppMotion {
           curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
         );
+
+  static Widget resize(
+    BuildContext context, {
+    required Widget child,
+    AlignmentGeometry alignment = Alignment.topCenter,
+  }) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final motion = style(context);
+    return AnimatedSize(
+      duration: motion.duration!,
+      curve: motion.curve!,
+      alignment: alignment,
+      child: child,
+    );
+  }
 }
 
 class AppMotionTheme extends StatelessWidget {

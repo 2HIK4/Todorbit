@@ -341,38 +341,43 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Add subtask'), findsNothing);
-      await tester.tap(find.text('New checklist'));
+      await tester.tap(find.byTooltip('Checklist actions: Checklist'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add new checklist'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Steps');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect((await repo.checklistGroups()).single.taskId, child.id);
-      await tester.tap(find.text('Steps'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add item'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), 'Step one');
-      await tester.tap(find.text('Continue'));
+      await tester.ensureVisible(find.byType(TextField).last);
+      await tester.enterText(find.byType(TextField).last, 'Step one');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(
         (await repo.checklistItems()).single.groupId,
         (await repo.checklistGroups()).single.id,
       );
+      await tester.ensureVisible(find.byTooltip('Checklist actions: Steps'));
       await tester.tap(find.byTooltip('Checklist actions: Steps'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Rename'));
+      await tester.tap(find.text('Rename checklist'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField), 'Renamed');
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect((await repo.checklistGroups()).single.title, 'Renamed');
-      await tester.tap(find.byTooltip('Checklist item actions'));
+      await tester.ensureVisible(
+        find.byTooltip('Checklist actions for Step one'),
+      );
+      await tester.tap(find.byTooltip('Checklist actions for Step one'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
+      expect(await repo.checklistItems(), isEmpty);
+      await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(await repo.checklistItems(), hasLength(1));
+      await tester.ensureVisible(find.byTooltip('Checklist actions: Renamed'));
       await tester.tap(find.byTooltip('Checklist actions: Renamed'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove checklist'));

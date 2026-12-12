@@ -1,5 +1,19 @@
 # Todorbit cumulative manual acceptance
 
+## Checklist interaction batch
+
+**NOT RUN** for owner acceptance. Open the isolated Windows Dev portable
+candidate with synthetic tasks. Review the default and named checklist
+headers and progress in light, dark, and a custom theme. Focus the task title,
+remove a checklist item, and press Ctrl+Z. Check text Undo with an active
+field, consecutive Add focus, the compact floating notification, long-item
+expansion, pointer dragging and cancellation, and a three-line entry with
+Windows IME. Reopen the task to confirm its saved order. On an isolated Android
+candidate, exercise the 320 dp layout with 150% text and the software keyboard,
+including the add button and touch dragging. Record the exact artifact hash
+and device in the owner session.
+
+
 Keep this file as the open checklist. Report each ID with the exact build or APK SHA-256, device and OS, result, and a sanitized receipt path. Use synthetic records only. Leave an item open when a prerequisite is missing.
 
 | ID | Priority | Platform and version | Todorbit Dev | Stable evidence | Isolated Drive |

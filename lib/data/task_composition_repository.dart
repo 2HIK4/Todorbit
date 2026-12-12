@@ -56,6 +56,60 @@ extension TaskCompositionRepository on LifeRepository {
     });
   }
 
+  String defaultChecklistGroupId(String taskId) => _uuid.v5(
+    Namespace.url.value,
+    'https://todorbit.app/tasks/$taskId/checklist',
+  );
+
+  Future<TaskChecklistGroup> nameDefaultChecklist(
+    String taskId,
+    String title,
+  ) => db.transaction(() async {
+    await _requireActiveTask(taskId);
+    final groups = (await checklistGroups()).where((g) => g.taskId == taskId);
+    final id = defaultChecklistGroupId(taskId);
+    if (groups.any((g) => g.id == id)) {
+      throw StateError('The default checklist changed; reopen it');
+    }
+    final position = (groups.firstOrNull?.position ?? 1) - 1;
+    final now = DateTime.now().toUtc();
+    final cleaned = title.trim();
+    if (cleaned.isEmpty) throw ArgumentError('Enter a checklist name');
+    await db.customStatement(
+      'INSERT INTO task_checklist_groups(id,task_id,title,position,created_at,updated_at) VALUES(?,?,?,?,?,?)',
+      [
+        id,
+        taskId,
+        cleaned,
+        position,
+        now.toIso8601String(),
+        now.toIso8601String(),
+      ],
+    );
+    final items = await db
+        .customSelect(
+          'SELECT id,updated_at FROM task_checklist WHERE task_id=? AND group_id IS NULL',
+          variables: [Variable.withString(taskId)],
+        )
+        .get();
+    for (final item in items) {
+      final revision = _nextTaskRevision(
+        DateTime.parse(item.read<String>('updated_at')),
+      );
+      await db.customStatement(
+        'UPDATE task_checklist SET group_id=?,updated_at=? WHERE id=?',
+        [id, revision.toIso8601String(), item.read<String>('id')],
+      );
+    }
+    return TaskChecklistGroup(
+      id: id,
+      taskId: taskId,
+      title: cleaned,
+      position: position,
+      updatedAt: now,
+    );
+  });
+
   Future<void> renameChecklistGroup(
     TaskChecklistGroup group,
     String title,
@@ -65,7 +119,9 @@ extension TaskCompositionRepository on LifeRepository {
       'UPDATE task_checklist_groups SET title=?,updated_at=? WHERE id=? AND updated_at=?',
       variables: [
         Variable.withString(title.trim()),
-        Variable.withString(DateTime.now().toUtc().toIso8601String()),
+        Variable.withString(
+          _nextTaskRevision(group.updatedAt).toIso8601String(),
+        ),
         Variable.withString(group.id),
         Variable.withString(group.updatedAt.toUtc().toIso8601String()),
       ],
@@ -105,8 +161,10 @@ extension TaskCompositionRepository on LifeRepository {
 
   Future<void> moveChecklistGroup(
     TaskChecklistGroup group,
-    int direction,
-  ) => db.transaction(() async {
+    int direction, {
+    bool includeDefault = false,
+  }) => db.transaction(() async {
+    if (includeDefault) await nameDefaultChecklist(group.taskId, 'Checklist');
     if (direction != -1 && direction != 1) throw ArgumentError('Bad direction');
     final groups = (await checklistGroups())
         .where((g) => g.taskId == group.taskId)
@@ -120,11 +178,15 @@ extension TaskCompositionRepository on LifeRepository {
       throw StateError('Checklist order changed');
     }
     groups.insert(index + direction, groups.removeAt(index));
-    final now = DateTime.now().toUtc().toIso8601String();
     for (var i = 0; i < groups.length; i++) {
+      if (groups[i].position == i) continue;
       await db.customStatement(
         'UPDATE task_checklist_groups SET position=?,updated_at=? WHERE id=?',
-        [i, now, groups[i].id],
+        [
+          i,
+          _nextTaskRevision(groups[i].updatedAt).toIso8601String(),
+          groups[i].id,
+        ],
       );
     }
   });
@@ -233,7 +295,7 @@ extension TaskCompositionRepository on LifeRepository {
 
   Future<List<TaskChecklistItem>> checklistItems() async {
     final rows = await db.customSelect('''SELECT * FROM task_checklist
-      ORDER BY task_id,position,created_at''').get();
+      ORDER BY task_id,position,created_at,id''').get();
     return [
       for (final row in rows)
         TaskChecklistItem(
@@ -331,7 +393,9 @@ extension TaskCompositionRepository on LifeRepository {
       variables: [
         Variable.withString(cleaned ?? item.title),
         Variable.withInt((done ?? item.done) ? 1 : 0),
-        Variable.withString(DateTime.now().toUtc().toIso8601String()),
+        Variable.withString(
+          _nextTaskRevision(item.updatedAt).toIso8601String(),
+        ),
         Variable.withString(item.id),
         Variable.withString(item.updatedAt.toUtc().toIso8601String()),
       ],
@@ -339,56 +403,154 @@ extension TaskCompositionRepository on LifeRepository {
     if (changed != 1) throw StateError('Checklist item changed');
   }
 
-  Future<void> removeChecklistItem(TaskChecklistItem item) async {
-    final changed = await db.customUpdate(
-      '''DELETE FROM task_checklist
-      WHERE id=? AND updated_at=?''',
-      variables: [
-        Variable.withString(item.id),
-        Variable.withString(item.updatedAt.toUtc().toIso8601String()),
-      ],
-    );
-    if (changed != 1) throw StateError('Checklist item changed');
+  Future<({String workspace, String revision})?> _checklistSyncRevision(
+    String itemId,
+  ) async {
+    final row = await db
+        .customSelect(
+          '''SELECT h.workspace_id,h.visible_revision FROM sync_entity_heads h
+         JOIN sync_capture_context c ON c.workspace_id=h.workspace_id
+         WHERE c.id=1 AND c.capture_enabled=1 AND h.entity='task_checklist'
+         AND h.record_key=json_object('id',?)''',
+          variables: [Variable.withString(itemId)],
+        )
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : (
+            workspace: row.read<String>('workspace_id'),
+            revision: row.read<String>('visible_revision'),
+          );
   }
 
-  Future<void> moveChecklistItem(TaskChecklistItem item, int direction) async {
-    if (direction != -1 && direction != 1) throw ArgumentError('Bad direction');
-    await db.transaction(() async {
-      final rows = await db
-          .customSelect(
-            '''SELECT id,updated_at FROM
-        task_checklist WHERE task_id=? AND group_id IS ? ORDER BY position,created_at''',
-            variables: [
-              Variable.withString(item.taskId),
-              Variable<String>(item.groupId),
-            ],
-          )
-          .get();
-      final index = rows.indexWhere((row) => row.read<String>('id') == item.id);
-      final otherIndex = index + direction;
-      if (index < 0 ||
-          otherIndex < 0 ||
-          otherIndex >= rows.length ||
-          rows[index].read<String>('updated_at') !=
-              item.updatedAt.toUtc().toIso8601String()) {
-        throw StateError('Checklist order changed');
-      }
-      final ids = rows.map((row) => row.read<String>('id')).toList();
-      final swapped = ids[index];
-      ids[index] = ids[otherIndex];
-      ids[otherIndex] = swapped;
-      final now = DateTime.now().toUtc().toIso8601String();
-      for (var position = 0; position < ids.length; position++) {
-        await db.customUpdate(
-          '''UPDATE task_checklist SET position=?,
-          updated_at=? WHERE id=?''',
+  Future<DeletedChecklistItem> removeChecklistItem(
+    TaskChecklistItem item,
+  ) => db.transaction(() async {
+    final row = await db
+        .customSelect(
+          'SELECT created_at FROM task_checklist WHERE id=? AND updated_at=?',
           variables: [
-            Variable.withInt(position),
-            Variable.withString(now),
-            Variable.withString(ids[position]),
+            Variable.withString(item.id),
+            Variable.withString(item.updatedAt.toUtc().toIso8601String()),
+          ],
+        )
+        .getSingleOrNull();
+    if (row == null) throw StateError('Checklist item changed');
+    await db.customStatement('DELETE FROM task_checklist WHERE id=?', [
+      item.id,
+    ]);
+    return DeletedChecklistItem(
+      item,
+      row.read<String>('created_at'),
+      syncRevision: await _checklistSyncRevision(item.id),
+    );
+  });
+
+  Future<void> restoreChecklistItem(DeletedChecklistItem deletion) =>
+      db.transaction(() async {
+        final item = deletion.item;
+        await _requireActiveTask(item.taskId);
+        if (deletion.syncRevision != null &&
+            await _checklistSyncRevision(item.id) != deletion.syncRevision) {
+          throw StateError('This checklist item changed after it was removed');
+        }
+        final group = await db
+            .customSelect(
+              'SELECT id FROM task_checklist_groups WHERE task_id=? AND id=?',
+              variables: [
+                Variable.withString(item.taskId),
+                Variable.withString(
+                  item.groupId ?? defaultChecklistGroupId(item.taskId),
+                ),
+              ],
+            )
+            .getSingleOrNull();
+        if (item.groupId != null && group == null) {
+          throw StateError('The original checklist is unavailable');
+        }
+        // A regular insert journals recreation under the original UUID and
+        // fails if another writer has already recreated it.
+        await db.customStatement(
+          '''INSERT INTO task_checklist
+          (id,task_id,title,is_done,position,created_at,updated_at,group_id)
+          VALUES(?,?,?,?,?,?,?,?)''',
+          [
+            item.id,
+            item.taskId,
+            item.title,
+            item.done ? 1 : 0,
+            item.position,
+            deletion.createdAt,
+            _nextTaskRevision(item.updatedAt).toIso8601String(),
+            group?.read<String>('id'),
           ],
         );
-      }
-    });
-  }
+      });
+
+  Future<void> moveChecklistItem(TaskChecklistItem item, int direction) =>
+      _reorderChecklistItem(item, direction: direction);
+
+  Future<void> reorderChecklistItem(
+    TaskChecklistItem item,
+    TaskChecklistItem target,
+  ) => _reorderChecklistItem(item, target: target);
+
+  Future<void> _reorderChecklistItem(
+    TaskChecklistItem item, {
+    int? direction,
+    TaskChecklistItem? target,
+  }) => db.transaction(() async {
+    if (direction != null && direction != -1 && direction != 1) {
+      throw ArgumentError('Bad direction');
+    }
+    final rows = await db
+        .customSelect(
+          '''SELECT id,position,updated_at FROM task_checklist
+         WHERE task_id=? AND group_id IS ? ORDER BY position,created_at,id''',
+          variables: [
+            Variable.withString(item.taskId),
+            Variable<String>(item.groupId),
+          ],
+        )
+        .get();
+    int reviewedIndex(TaskChecklistItem reviewed) => rows.indexWhere(
+      (row) =>
+          row.read<String>('id') == reviewed.id &&
+          row.read<String>('updated_at') ==
+              reviewed.updatedAt.toUtc().toIso8601String(),
+    );
+    final from = reviewedIndex(item);
+    final to = target == null ? from + direction! : reviewedIndex(target);
+    if (from < 0 || to < 0 || to >= rows.length) {
+      throw StateError('Checklist order changed');
+    }
+    if (from == to) return;
+
+    // Keep open position slots for deleted items so Undo retains their order.
+    // Resolve any ties created by independent Sync edits.
+    final positions = <int>[];
+    for (final row in rows) {
+      final position = row.read<int>('position');
+      positions.add(
+        positions.isNotEmpty && position <= positions.last
+            ? positions.last + 1
+            : position,
+      );
+    }
+    final ordered = List.of(rows);
+    ordered.insert(to, ordered.removeAt(from));
+    for (var i = 0; i < ordered.length; i++) {
+      final row = ordered[i];
+      if (row.read<int>('position') == positions[i]) continue;
+      await db.customStatement(
+        'UPDATE task_checklist SET position=?,updated_at=? WHERE id=?',
+        [
+          positions[i],
+          _nextTaskRevision(DateTime.parse(row.read<String>('updated_at')))
+              .toIso8601String(),
+          row.read<String>('id'),
+        ],
+      );
+    }
+  });
 }

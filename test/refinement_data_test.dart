@@ -320,11 +320,13 @@ void main() {
         'hidden': ['habits', 'custom-id'],
         'customOrder': ['custom-id'],
         'categoriesExpanded': true,
+        'collapsedCategories': ['category-a'],
       });
       final restored = await AppearancePreferenceStore(store.file)
           .loadNavigationState();
       expect(restored['hidden'], ['habits', 'custom-id']);
       expect(restored['categoriesExpanded'], true);
+      expect(restored['collapsedCategories'], ['category-a']);
     },
   );
   test(

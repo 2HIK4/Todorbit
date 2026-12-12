@@ -379,6 +379,9 @@ class AppController extends ChangeNotifier {
   Set<String> hiddenNavigation = {};
   List<String> customNavigationOrder = [];
   bool categoriesExpanded = false;
+  Set<String> collapsedCategoryIds = {};
+  Future<void>? _navigationWrite;
+  bool isCategoryCollapsed(String id) => collapsedCategoryIds.contains(id);
   List<SavedView> get orderedSavedViews {
     final byId = {for (final view in savedViews) view.id: view};
     return [
@@ -392,20 +395,56 @@ class AppController extends ChangeNotifier {
     Set<String>? hidden,
     List<String>? customOrder,
     bool? expanded,
+    Set<String>? collapsedCategories,
+  }) => _queueNavigationUpdate(
+    () => _saveNavigationState(
+      hidden: hidden,
+      customOrder: customOrder,
+      expanded: expanded,
+      collapsedCategories: collapsedCategories,
+    ),
+  );
+
+  Future<void> _queueNavigationUpdate(Future<void> Function() update) {
+    final write = _navigationWrite?.then((_) => update()) ?? update();
+    final tail = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _navigationWrite = tail;
+    unawaited(
+      tail.then((_) {
+        if (identical(_navigationWrite, tail)) _navigationWrite = null;
+      }),
+    );
+    return write;
+  }
+
+  Future<void> _saveNavigationState({
+    Set<String>? hidden,
+    List<String>? customOrder,
+    bool? expanded,
+    Set<String>? collapsedCategories,
   }) async {
     final nextHidden = hidden ?? hiddenNavigation;
     final nextOrder = customOrder ?? customNavigationOrder;
     final nextExpanded = expanded ?? categoriesExpanded;
+    final nextCollapsed = collapsedCategories ?? collapsedCategoryIds;
     await appearanceStore?.saveNavigationState({
       'hidden': nextHidden.toList(),
       'customOrder': nextOrder,
       'categoriesExpanded': nextExpanded,
+      'collapsedCategories': nextCollapsed.toList(),
     });
     hiddenNavigation = Set.of(nextHidden);
     customNavigationOrder = List.of(nextOrder);
     categoriesExpanded = nextExpanded;
+    collapsedCategoryIds = Set.of(nextCollapsed);
     notifyListeners();
   }
+
+  Future<void> toggleCategoryCollapsed(String id) => _queueNavigationUpdate(() {
+    final next = Set<String>.of(collapsedCategoryIds);
+    if (!next.remove(id)) next.add(id);
+    return _saveNavigationState(collapsedCategories: next);
+  });
 
   bool loading = true;
 
@@ -645,6 +684,9 @@ class AppController extends ChangeNotifier {
       customNavigationOrder = (navigation['customOrder'] as List? ?? [])
           .cast<String>();
       categoriesExpanded = navigation['categoriesExpanded'] == true;
+      collapsedCategoryIds = (navigation['collapsedCategories'] as List? ?? [])
+          .cast<String>()
+          .toSet();
       taskViewPreferences = await appearanceStore!.loadTaskViewPreferences();
       pastEventsExpanded = await appearanceStore!.loadPastEventsExpanded();
       hotkeys = await appearanceStore!.loadHotkeys();
@@ -927,8 +969,20 @@ class AppController extends ChangeNotifier {
     await refreshAfterLocalChange();
   }
 
-  Future<void> removeChecklistItem(TaskChecklistItem item) async {
-    await repository.removeChecklistItem(item);
+  Future<void> removeChecklistItem(
+    TaskChecklistItem item, {
+    void Function(DeletedChecklistItem)? onCommitted,
+  }) async {
+    final deletion = await repository.removeChecklistItem(item);
+    onCommitted?.call(deletion);
+    await refreshAfterLocalChange();
+  }
+
+  Future<void> reorderChecklistItem(
+    TaskChecklistItem item,
+    TaskChecklistItem target,
+  ) async {
+    await repository.reorderChecklistItem(item, target);
     await refreshAfterLocalChange();
   }
 

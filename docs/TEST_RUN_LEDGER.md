@@ -1,5 +1,53 @@
 # Persistent test run ledger
 
+## Approved Groups 1 and 2 candidate (2026-12-12)
+
+- **PASS** for the focused TDAT combined navigation and workspace checks in
+  `.buildlog/verify/20261212-151236-6931/result.json`. This covers workspace
+  disclosure and persistence, icon layout, settings transfer and responsive
+  Today geometry. Format, analysis and the whitespace check passed.
+- **PASS** for checklist layout and task composition widget suites in
+  `.buildlog/verify/20261212-150854-9561/result.json` at `4effdca`.
+  The feature run found a sidebar visibility regression in its later
+  refinement suite. The combined navigation run above passed the failing
+  test after correcting the pending-write queue. Run the resumed checklist
+  feature verifier on the final head.
+
+## Checklist owner refinements (2026-12-12)
+
+- **PASS** for `dev verify feature checklists -Resume` on the owner-refinement
+  patch from `0334ec8`. Receipt
+  `.buildlog/verify/20261212-142901-7293/result.json` records format,
+  static analysis, the checklist layout, composition widget, task-timer and
+  refinement suites, and the whitespace check. Composition persistence and
+  Sync journal suites reused matching receipts.
+- **PASS** for independent source review of editor focus and Undo routing,
+  progress calculation, drag feedback and cancellation. Protected PR approval
+  remains open.
+
+## Checklist interaction batch (2026-12-12)
+
+- **PASS** for `dev verify feature checklists -Resume` at 12:39 +03:00 on the
+  `codex/checklist-ux` patch from `f0bd77b`. The TDAT receipt
+  `.buildlog/verify/20261212-123650-6754/result.json` includes format, static
+  analysis, 46 tests across six suites, and the whitespace check. The
+  composition and Sync journal suites reused matching receipts from
+  `.buildlog/verify/20261212-123131-1693/result.json`. The Sync test proves
+  creation metadata and the original UUID survive recreation, and a
+  superseded deletion cannot be replayed.
+- **PASS** for three TDAT offscreen renders (1080p, compact desktop, and
+  320 dp dark at 150% text). The updated label fits the compact input.
+  Capture log: .buildlog/verify/bounded-logs/proc-20261212-124000-8428.log.
+- **PASS** for eight shared Calendar Undo/Redo shortcut cases. Receipt:
+  .buildlog/verify/20261212-124023-3882/result.json.
+- **BLOCKED** for `dev runtime android -Json`. The host reported no online
+  16 KiB emulator and no verified candidate APK. Narrow-screen, text scaling
+  and touch-handle checks ran in Flutter host widgets.
+- **NOT RUN** for the broad local Changed plan. Defer the transitive suites
+  to the protected development PR and record the owner device/native input
+  checks separately.
+
+
 ## PR #56 independent review corrections
 
 - **FAIL** on `742a91c` with regression assertions for preflight source drift,

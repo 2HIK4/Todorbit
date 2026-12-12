@@ -34,6 +34,9 @@ SnackBar transientStatusSnackBar(
   String message, {
   NotificationType type = NotificationType.info,
   Key? key,
+  SnackBarAction? action,
+  double? width,
+  VoidCallback? onVisible,
 }) {
   final theme = Theme.of(context);
   final isError = type == NotificationType.error;
@@ -42,6 +45,9 @@ SnackBar transientStatusSnackBar(
   return SnackBar(
     key: key,
     persist: false,
+    action: action,
+    width: width,
+    onVisible: onVisible,
     showCloseIcon: isError || isWarning,
     closeIconColor: isError
         ? theme.colorScheme.onErrorContainer
@@ -49,15 +55,16 @@ SnackBar transientStatusSnackBar(
         ? theme.colorScheme.onTertiaryContainer
         : theme.colorScheme.onSurface,
     behavior: SnackBarBehavior.floating,
+    hitTestBehavior: width == null ? null : HitTestBehavior.deferToChild,
     backgroundColor: isError
         ? theme.colorScheme.errorContainer
         : isWarning
         ? theme.colorScheme.tertiaryContainer
         : theme.colorScheme.surfaceContainerHigh,
     elevation: 2,
-    margin: const EdgeInsets.all(AppSpacing.related),
+    margin: width == null ? const EdgeInsets.all(AppSpacing.related) : null,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.surface),
       side: BorderSide(
         color: isError
             ? theme.colorScheme.error
@@ -77,6 +84,48 @@ SnackBar transientStatusSnackBar(
             : theme.colorScheme.onSurface,
       ),
     ),
+  );
+}
+
+/// A floating status message sized to its copy and action, with room to wrap
+/// on small workspaces or with enlarged text.
+SnackBar compactActionSnackBar(
+  BuildContext context, {
+  required String message,
+  required String actionLabel,
+  required VoidCallback onPressed,
+  VoidCallback? onVisible,
+}) {
+  final theme = Theme.of(context);
+  double textWidth(String value, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  final contentWidth = textWidth(message, theme.textTheme.bodyMedium);
+  final actionWidth = textWidth(actionLabel, theme.textTheme.labelLarge);
+  final scaffoldWidth = Scaffold.maybeOf(context)?.context.size?.width;
+  final availableWidth =
+      (scaffoldWidth ?? MediaQuery.widthOf(context)) - 2 * AppSpacing.related;
+  final preferredWidth = contentWidth + actionWidth + 4 * AppSpacing.content;
+  return transientStatusSnackBar(
+    context,
+    message,
+    width: preferredWidth
+        .clamp(0.0, availableWidth.clamp(0.0, AppLayout.panelWideWidth))
+        .ceilToDouble(),
+    action: SnackBarAction(
+      label: actionLabel,
+      textColor: theme.colorScheme.primary,
+      onPressed: onPressed,
+    ),
+    onVisible: onVisible,
   );
 }
 
