@@ -1,44 +1,28 @@
-# Codex workflow
+# Todorbit developer workflow
 
-Start with the [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md)
-and the [Developer Automation Toolkit](DEVELOPER_AUTOMATION_TOOLKIT.md).
-
-Use a new chat for a distinct objective; continue the current chat while fixing or reviewing the same change. Start with the goal, affected screen or behavior, constraints, and observable acceptance criteria. Link a prior decision or progress entry only when it matters.
-
-Use low reasoning for narrow, reversible edits and routine questions; medium for multi-file implementation or debugging; high for migrations, native interop, difficult regressions, and architectural tradeoffs. Raise effort when evidence warrants it. Keep the model choice and effort adjustable per task; do not sacrifice correctness to save tokens.
+The [Permanent Engineering Protocol](TODORBIT_ENGINEERING_PROTOCOL.md) applies
+to all supported agents. Start with the user's goal and the relevant source.
+Use [TDAT](DEVELOPER_AUTOMATION_TOOLKIT.md) when it saves work.
 
 ## Single-pass delivery and manual acceptance
 
-Carry implementation, review, risk-based TDAT verification and authorized
-publication through in one pass. Reuse matching receipts. Public is the
-default destination for completed, approved features after mandatory checks
-and exact artifact approval. Keep features explicitly designated experimental
-on Todorbit Dev until their promotion is approved. Keep the signing,
-data-safety, migration and production security gates in force.
+1. **Build.** Implement the request. Prepare a testable Dev build or use a
+   suitable existing development entry point when the owner needs to try it.
+2. **Test.** Review the diff and run focused checks. Verify changed critical
+   invariants, and let required PR CI cover integration checks. Follow
+   [Testing](TESTING.md) for scope and evidence reuse.
+3. **Owner confirmation.** Give the owner the build or entry point and the
+   behavior to try. Handle reported issues and retest the affected path.
+   Keep an entry in [manual acceptance](MANUAL_ACCEPTANCE.md) when a formal
+   gate needs to carry across sessions.
+4. **Release.** On an explicit request to publish, run the applicable
+   [release gates](RELEASE.md) on the exact candidate and complete protected
+   operations with their required approvals. Experimental features stay on
+   Todorbit Dev until promotion is authorized.
 
-Maintain one [cumulative manual acceptance ledger](MANUAL_ACCEPTANCE.md).
-Record the last completed results, remove superseded or automated copies,
-and carry open checks forward. Defer noncritical manual checks until the
-owner requests a consolidated session. Run acceptance gates required for
-the intended release before publication.
-
-## Working sequence
-
-Use `./dev app list` for live Windows scenarios and `./dev context app-automation`
-for the owner, checks and agent skill. [Application automation](APPLICATION_AUTOMATION.md)
-
-1. Inspect `git status --short`, branch and recent commits. Preserve unrelated work; never stash, discard or commit it implicitly. If a clean baseline is required and changes exist, use an isolated worktree or resolve ownership first. Create a focused `feature/`, `fix/` or `maintenance/` branch from the intended base; do not silently pull/merge over ongoing work.
-2. Define scope and observable acceptance. Run `.\dev doctor` and `.\dev context <feature>` (or use [Architecture map](ARCHITECTURE_MAP.md)), then read only the relevant deeper reference. Read [Progress](PROGRESS.md) for task selection or interrupted work, not every historical report.
-3. Search relevant directories with `rg` or `Select-String`; exclude `build/`, `.dart_tool/`, generated Windows files and dependencies. Find existing callers, shared controls, stores and nearby tests before adding an implementation.
-4. Make the smallest appropriate change. Keep long tasks in reviewable checkpoints (`.\dev handoff`); record current source, changed boundaries, completed checks and next action when interrupted. Reinspect the working tree on resume rather than repeating completed work or trusting stale receipts.
-5. Before every test, consult [the persistent ledger](TEST_RUN_LEDGER.md), identify the changed behavior and smallest covering assertion, and compare source, assertions, dependencies, configuration and environment with prior passes. Prefer `.\dev impact` and `.\dev verify changed` (which enforces conservative impact selection and content-addressed evidence reuse; use `-Shadow` periodically to audit omitted suites). Whenever adding, renaming, or removing tests or feature files, update `tools/dev/features.json` and run `.\dev registry --refresh` + `.\dev registry --validate`. Record justified reuse/skips as well as executions with local time/offset and a dirty-source fingerprint. Never rerun solely because a new task started, after an unrelated edit, or for redundant confirmation. Before executing checks, review applicable receipts/CI and apply the [testing evidence policy and ledger](TESTING.md#choose-checks-by-changed-boundary). Select Quick, Feature, Critical or Release risk, reuse valid passes, and state what invalidates a rerun. Record each invocation's purpose/coverage, source/artifact, result and new/rerun reason in the task receipt; detailed logs stay ignored. Widen for shared behavior, data safety, integration or release risk. Diagnose failures before repeating a command (`.\dev diagnose last`). Distinguish automated, offscreen rendered, test-harness, live debug driver, and physical Windows evidence.
-6. Review `git diff --stat`, the full affected diff and `git diff --check`; check data compatibility, duplicated logic and out-of-scope files. Update durable docs when behavior or architecture changes.
-7. When committing is requested or part of the agreed task, stage explicit paths, inspect the staged diff and commit verified work with a meaningful message. Keep unrelated changes out. Do not publish releases without an explicit request; use [Release](RELEASE.md) for release-ready changes.
-8. Report behavior changed, checks and limits, branch/commit and working-tree state. Record failures and manual acceptance still pending.
-
-Record durable product decisions in `docs/DECISIONS.md` and meaningful checkpoints in `docs/PROGRESS.md`. Keep handoffs to the current state, changed files, verification, and next concrete action. For Windows design use [Microsoft Fluent guidance](https://learn.microsoft.com/en-us/windows/apps/design/) first; use `docs/THEMING.md` for Todorbit tokens.
-
-For change validation or a release checkpoint, invoke `$todorbit-regression` from `.agents/skills/`. The official Dart/Flutter plugin supplies the analyzer and live tooling; no separate MCP configuration is needed here.
+Authorized Experimental source integration follows its protected PR checks.
+A documentation or tooling change does not need an app build or manual app
+acceptance unless it affects the app or those gates.
 
 ## Owner Action and Usage Preservation Policy
 
@@ -55,60 +39,15 @@ choose **Approve and deploy** after confirming the branch and source commit.
 
 ## Staged verification and AI responsibilities
 
-Todorbit organizes verification into four distinct tiers to maximize developer speed while strictly protecting data integrity and formal release gates:
-
-| Level | Scope | Timing | Enforcement |
-|---|---|---|---|
-| **Level 1: Fast** | Focused unit/widget tests for modified components, formatting checks, and relevant static analysis (`flutter analyze --no-pub <paths>`). | Immediately after editing relevant files. | Mandatory during coding; fast feedback. |
-| **Level 2: Critical** | SQLite persistence, schema migrations, compare-and-swap (CAS) tokens, sync journals and apply logic, encryption codecs, backup/restore, recurrence calculations, alarms, and undo/redo stacks. | Immediately whenever affected functionality changes. | **Non-negotiable; never deferred** to save time. Unverified critical code must not be marked complete. |
-| **Level 3: Deferred Regression** | Broad serial Flutter test suites, multi-module integration, cross-platform host regression, and release tooling unit tests. | Batched periodically or run on-demand. | Recorded in [Deferred verification](DEFERRED_VERIFICATION.md); triggered via GitHub Actions or checkpoints. |
-| **Level 4: Release Acceptance** | Packaging (Release C++ build, Inno Setup installer, signed APK), isolated Windows Sandbox upgrades, physical display DPI checks, Android 16 KiB runtime, and real Google OAuth. | Prior to release candidates and publishing. | Recorded in [Deferred verification](DEFERRED_VERIFICATION.md); mandatory before publication. |
-
-Level 2 applies to the affected invariant and callers, not every critical test in
-the repository. Levels are selection policy, not four complete suites to run in
-order. An unrelated UI/docs change needs only its relevant checks. Match source,
-assertions, dependencies/configuration and environment before reusing evidence.
-
-### Gemini's responsibilities
-1. **Read instructions**: Read task-relevant Markdown guidance and project invariants before modifying code.
-2. **Discover and apply skills**: Activate domain skills (`todorbit-engineering-quality`, `todorbit-regression`, `ultimate-ui-ux`) appropriately.
-3. **Identify modified modules**: Scope changed files and map dependencies using `tools/dev/features.json` and [Architecture map](ARCHITECTURE_MAP.md).
-4. **Run Level 1 tests**: Execute fast focused tests on modified files.
-5. **Run Level 2 critical tests**: Execute the smallest tests covering affected critical invariants immediately; reuse matching valid evidence. A layout-only edit does not trigger unrelated migration/sync suites.
-6. **Fix failures**: Resolve any failures at the root cause before completing the task.
-7. **Record deferred verification**: Log any unexecuted Level 3 regression or Level 4 acceptance requirements in [Deferred verification](DEFERRED_VERIFICATION.md).
-8. **Update review queue**: Record the unreviewed change entry in [AI Review Queue](AI_REVIEW_QUEUE.md) with `PENDING_CODEX_REVIEW`.
-9. **Record evidence**: Document exact commands, timestamps, git SHA, and dirty-source fingerprints in task receipts and [Test run ledger](TEST_RUN_LEDGER.md).
-10. **Never claim approval**: Never declare Codex approval or mark releases ready.
-
-### Codex's responsibilities
-1. **Inspect changes**: Inspect the full diff, status, and modified boundaries independently.
-2. **Read queue**: Read pending entries in [AI Review Queue](AI_REVIEW_QUEUE.md).
-3. **Review independently**: Challenge assertions, verify domain invariants, and ensure zero data loss.
-4. **Fix confirmed defects**: Repair defects directly where invariants were broken.
-5. **Reuse valid evidence**: Compare Git blob SHAs and dependency trees to reuse valid prior passes without rerunning unchanged suites.
-6. **Run targeted checks**: Execute risk-justified tests on repaired boundaries.
-7. **Audit deferred items**: Review pending items in [Deferred verification](DEFERRED_VERIFICATION.md) relevant to the change.
-8. **Archive approved reviews**: Move completed review records from the queue to [AI Review History](AI_REVIEW_HISTORY.md).
-9. **Preserve incomplete verification**: Retain unfinished acceptance gates in [Deferred verification](DEFERRED_VERIFICATION.md).
-10. **Avoid redundant executions**: Do not rerun broad, unchanged full test suites merely to refresh a receipt.
-
-### Separation of review queue and verification backlog
-- [AI Review Queue](AI_REVIEW_QUEUE.md) tracks **unreviewed code changes**.
-- [Deferred verification](DEFERRED_VERIFICATION.md) tracks **unfinished tests, regressions, and manual acceptance gates**.
-- An approved review item means code logic is sound; it does **not** equal release readiness until all associated Level 4 gates in `DEFERRED_VERIFICATION.md` pass.
-
-### Resource efficiency on 16GB host
-- The primary development machine has 16GB RAM. Run all test commands sequentially with `--concurrency=1`.
-- Never launch concurrent Flutter test processes, Gradle builds, or Android emulators simultaneously.
-- Avoid repetitive full-suite executions; use focused tests during active development.
-
-For Smart Import, use the [TDAT verification handover](SMART_IMPORT_VERIFICATION.md)
-to select host suites, capture preview evidence and stage isolated native inputs.
+Each agent owns implementation, diff review, checks and follow-through.
+Use [Testing](TESTING.md#choose-checks-by-changed-boundary) for fast, critical,
+integration and release verification. Use low reasoning for narrow edits and
+raise it when complexity warrants it. On the 16 GB host keep heavy Flutter,
+Gradle and native jobs serial and bound each suite independently.
 
 ## Agent clients
 
-Codex and Gemini keep their existing discovery paths to the root entry.
+Codex and Antigravity discover the root entry. Gemini and Claude import it.
 OpenCode loads the same `AGENTS.md` and protocol, discovers the canonical
 skills in `.agents/skills`, and adds its approval boundaries through the project
 `opencode.json`. It does not require or modify Codex/Gemini authentication or
@@ -120,131 +59,27 @@ boundaries and maintenance rules.
 
 ## Review and verification tracking
 
-The implementer records scope, tests and source evidence in the
-[review queue](AI_REVIEW_QUEUE.md) when independent review is warranted.
-The reviewer records findings and the reviewed source in
-[review history](AI_REVIEW_HISTORY.md). Track outstanding testing and
-owner acceptance in [Deferred verification](DEFERRED_VERIFICATION.md).
+A PR with its check results or a TDAT receipt usually carries the evidence.
+Use the [review queue](AI_REVIEW_QUEUE.md) and [history](AI_REVIEW_HISTORY.md)
+for independent reviews that need durable tracking across sessions. Use
+[Deferred verification](DEFERRED_VERIFICATION.md) for outstanding mandatory
+checks that need to survive a handoff. Keep existing open entries actionable.
 
 ## Engineering quality workflow
 
-[AGENTS.md](../AGENTS.md#skills-and-documentation-routing) requires
-[Todorbit Engineering Quality](../.agents/skills/todorbit-engineering-quality/SKILL.md)
-for any backend, domain, data persistence, SQLite migration, sync, encryption,
-native Windows/.NET, Android/Kotlin, background alarms, or performance work.
-
-1. **Selective Activation**: Do not load all references into context. Load only the reference
-   document matching the current subsystem:
-   - Data, SQLite, sync, alarms: `data-safety-and-persistence.md`
-   - Platform interop, Windows .NET, Android Kotlin, calendar divergence: `cross-platform-architecture.md`
-   - Profiling, CPU/memory, 16GB host limits: `performance-and-profiling.md`
-   - Agent efficiency, search bounds, Git checkpoints: `agent-workflow-efficiency.md`
-2. **Root-Cause Invariant**: Diagnose the entire caller graph and underlying causality before editing.
-   Never apply band-aid display checks or silence exceptions to bypass invariant violations.
-3. **Dual-Platform Boundary Verification**: Verify whether a feature targets Desktop (`Workspace` ->
-   `CalendarView`), Android Mobile (`MobileWorkspace` -> `MobileCalendar`), or both. Never assume
-   desktop widget updates propagate to Android mobile users.
-4. **Data Safety**: Never wipe, drop, or reset SQLite databases, profiles, or user backups as an error fallback.
-   All task edits MUST use SQL compare-and-swap (CAS) with advancing `updated_at` revision tokens.
-5. **Context & Hardware Efficiency**: Machine has 16GB RAM. Run commands sequentially with `--concurrency=1`.
-   Do not run parallel Flutter tests, Android emulators, or compiler jobs.
+Use [Engineering Quality](../.agents/skills/todorbit-engineering-quality/SKILL.md)
+for affected domain, persistence, native or architectural boundaries. Keep
+data compatibility, migrations, concurrency and isolated profiles intact.
 
 ## UI quality workflow
 
-[AGENTS.md](../AGENTS.md#skills-and-documentation-routing) requires
-[Ultimate UI/UX](../.agents/skills/ultimate-ui-ux/SKILL.md) for any UI/UX impact,
-including refactoring, optimization and indirect state/service changes. Work
-without a user-experience impact does not trigger a UI audit.
-It replaces the project-local UI review skill as the primary design workflow.
-Do not routinely load global design skills alongside it. The repository maintains
-the skill locally; keep changes scoped to a requested skill upgrade or a confirmed
-compatibility/correctness fix, with metadata/reference validation. Its routing
-loads only relevant sections for small changes. Full audits use the skill's
-reachable-surface inventory and coverage ledger, including separate untested and
-tooling/environment-blocked rows. See [integration and upgrade evidence](UI_SKILL_INTEGRATION.md).
-
-For significant UI changes, assign a read-only visual critic and a Flutter
-implementer when independent agents are available and the scope warrants it.
-The critic reviews complete, fixture-matched Flutter captures and may challenge
-the design rules. Record prioritized issues, alternatives, and observable
-acceptance criteria. The implementer records what was applied and how it was
-verified. The critic independently re-reviews the same scenes after the
-change. Make one focused correction pass unless a serious regression needs
-more. Leave major aesthetic choices, including a new default accent, with the
-user. When only one agent is available, keep a written handoff and label the
-review accordingly. Apply the smaller scoped workflow to isolated fixes.
-
-1. Read the canonical skill once per session (reload if changed/context missing)
-   and task-relevant references. Choose Build, Audit, Fix,
-   Polish or Ship review; scope the inventory, issue-catalog checks, test matrix
-   and report to the affected platforms, surfaces, states, journeys and adjacent
-   shared consumers. Use the skill's seven-dimensional model; full audits assess
-   all 67 category rows for applicability, while small changes load relevant rows.
-   A small change does not require an application-wide audit.
-2. Inspect the existing implementation and shared controls in `lib/features/shared/`.
-   Use [Design](DESIGN.md), [Theming](THEMING.md) and relevant feature guidance.
-   Identify requirements or confirmed causes before choosing a minimal solution.
-   Preserve Todorbit's compact Fluent-inspired Windows identity, lavender default,
-   semantic tokens, reusable components and working interactions. Functionality,
-   drafts, preferences and data safety take precedence over appearance.
-   Perform both implementation and experience inspections, including the skill's
-   UX Necessity Review. Simplicity, understandable copy and fewer unnecessary
-   decisions are acceptance criteria alongside functional correctness.
-3. Identify shared Windows/Android components and affected platform-specific
-   adapters. Respect Windows keyboard/mouse/focus and Android touch/Back/IME
-   conventions; consult [Android parity](ANDROID.md) and the
-   [native widget checklist](windows-widget.md) when applicable. Check supported
-   sizes, desktop resizing/scaling, typography/text scaling, wrapping/clipping,
-   spacing/alignment, contrast and accessibility as relevant. Maintain light/dark
-   and custom palettes, including corresponding native widget tokens. Avoid
-   unnecessary visual complexity; match the current design unless a deliberate
-   design-system change is justified.
-4. Implement with minimal unrelated changes. Follow [Testing](TESTING.md): reuse
-   valid receipts, run relevant formatting/analysis and targeted geometry,
-   behavior/semantics tests at ordinary/narrow sizes and larger text; include
-   theme variants when affected. Inspect the running interface when tools are
-   available, first verifying isolated child-process `APPDATA`, `LOCALAPPDATA`
-   and resolved profile. Check interactions, edge states and platform behavior;
-   fix confirmed regressions and recheck the failing case and affected consumers.
-5. Record commands/actions, source, scope, results and rerun reasons. Distinguish
-   widget tests/offscreen images, actual runtime inspection and physical platform
-   evidence. Never claim visual verification without runtime inspection, or a
-   100% error-free interface. Native painting/shell/input/DPI/menu changes still
-   require Release/self-test and relevant manual checks. Report unverified cases.
-
-### Future UI change quality gates
-
-Before completing any UI or reliability change, verify the 16 quality gates from [Flutter Engineering](../.agents/skills/ultimate-ui-ux/references/flutter-engineering.md#explicit-ui--reliability-quality-gates) and sample the [Visual Audit Matrix](../.agents/skills/ultimate-ui-ux/references/test-matrix.md#8-todorbit-reusable-visual-audit-matrix):
-
-1. **Keyboard-inset & viewport awareness**: Dialogs/sheets must wrap in scrollable containers with `viewInsets.bottom` clearance to avoid `RenderFlex` overflow when Android IME opens.
-2. **Responsive breakpoints & text scaling**: Validated across 1.0× to 2.0× text scaling and narrow/wide breakpoints (320-1200dp) with wrapping metadata.
-3. **Focus/hover/window-focus cancellation**: Mouse hover and tooltips clear on pointer exit or OS window blur; unregister gesture receivers on unmount.
-4. **Identical card geometry across item variants**: Uniform margins, padding, minimum heights, and checkbox alignment regardless of optional tags or subtask counts.
-5. **Parent-child continuity**: Navigating into subtasks or detail views preserves parent list scroll position and active selection on return.
-6. **Recurrence grouping & identity**: Explicit visual and model separation of recurrence series vs individual occurrence overrides.
-7. **No duplicated task routes**: Prevent multiple concurrent routes or editors for the same task.
-8. **Idempotent timers**: Timers derived monotonically from UTC timestamps; multiple starts never spawn parallel ticking loops; clean cancellation in `dispose()`.
-9. **Controlled scroll position**: Preserve scroll offsets across filters and background refresh using stable `PageStorageKey` or persistent offsets.
-10. **State-preserving asynchronous navigation**: Check `mounted` before state/navigation calls; protect unsaved drafts if navigation occurs during async I/O.
-11. **Destructive-action clarity**: Explicit modal confirmation with consequence copy, red destructive accent, and safe <kbd>Esc</kbd>/Cancel default.
-12. **Animation restraint & reduced motion**: Respect `MediaQuery.disableAnimationsOf(context)`; keep transitions under 250ms with zero gratuitous bounce.
-13. **Android content URI permissions**: Obtain persistable URI permissions across reboot, or copy picked files into managed app storage.
-14. **Load-time evidence**: Ground any responsiveness claims in measured profiler/timeline evidence.
-15. **Accessible text, contrast & keyboard**: WCAG AA contrast (>=4.5:1 / >=3:1), semantics labels on icon-only buttons, and complete keyboard traversal.
-16. **Targeted widget & integration tests**: Focused widget tests covering layout under text scale and constraints; do not ship untested UI logic.
-
-Active multi-stage UI and reliability tasks are tracked in [Todorbit UI & Reliability Program](TODORBIT_UI_RELIABILITY_PROGRAM.md).
-
-Codex discovers the repo-local `SKILL.md` and matches its description; the root
-instruction makes reading it mandatory even for small UI tasks. Manual invocation
-is `$ultimate-ui-ux`. In a fresh session rooted in this repository, check the
-skill selector (`$` or `/skills` in CLI/IDE) and ask Codex to read the skill for a
-read-only review of an existing component. Confirm it loads this repository's
-path. Codex detects skill changes automatically; restart Codex if the skill does
-not appear. OpenCode discovers the same `ultimate-ui-ux` skill from
-`.agents/skills`; request it by name or let the skill tool load it. See
-[official skill discovery guidance](https://learn.chatgpt.com/docs/build-skills)
-and [OpenCode integration](OPENCODE_INTEGRATION.md).
+Use the [design system](UI_DESIGN_SYSTEM.md), shared controls and relevant
+[UI skill guidance](../.agents/skills/ultimate-ui-ux/SKILL.md). Check the actual
+affected Windows and Android entry points, including keyboard, text scaling,
+themes or interaction when the diff affects them. A local copy or spacing fix
+needs only a scoped check. For a broad redesign, compare rendered scenarios
+and seek independent critique if it would catch material issues. Keep
+physical OS checks for changes and release gates that depend on them.
 
 ## Focused verification examples
 
@@ -258,12 +93,12 @@ in [Testing](TESTING.md). Default host checks do not claim device acceptance.
 | Request | Read first / verification choice |
 | --- | --- |
 | Small UI adjustment | Feature index entry and nearest shared control; Quick with changed Dart files and the relevant layout test; inspect compact/large text. |
-| New task field | Task model/repository/editor plus readers and portability; `tasks` + `database`; Full for schema/shared-model changes. |
+| New task field | Task model/repository/editor plus readers and portability; `tasks` + `database`; Verify the affected schema and readers. |
 | Calendar fix | Identify Flutter versus native Calendar first; `calendar`, adding scheduling/series tests if dates or recurrence change. |
 | Android notification | Dart projections and native alarm/job adapter; `notifications` then actual disposable-device delivery/permission/reboot checks. |
 | Google Drive change | Transport, codec or restore boundary in the map; `drive`; authorized cross-client OAuth remains a separate acceptance gate. |
 | Android update | `android-updates`; release Python gates; `-Platform Android -Device emulator-N` for native verification; actual installer approval is separate. |
-| Database migration | Schema/startup gate, repository and both native readers; `database` while editing, Full and cross-platform restore before finalizing. |
+| Database migration | Schema/startup gate, repository and both native readers; `database` while editing, Verify migration, affected readers and restore compatibility. |
 | Windows-only change | Relevant Windows group; `-Platform Windows` for Release/packaged self-test; manual native checklist when shell/input/painting changes. |
 | Cross-platform behavior | Shared domain/repository and both presentation adapters; focused groups while editing, Full plus both relevant platform gates at completion. |
 

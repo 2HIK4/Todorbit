@@ -61,7 +61,7 @@ with a simulated keyboard inset.
 
 | Need | Read |
 | --- | --- |
-| Every affected screen, major component or journey | Relevant rules in [design standards](references/design-standards.md), including the mandatory UX Necessity Review and implementation/experience inspections |
+| Every affected screen, major component or journey | Relevant rules in [design standards](references/design-standards.md), including relevant usability and correctness checks |
 | Find checks by product area | [67-category coverage inventory](references/problem-coverage.md); choose numbered rows for local work, assess every row's applicability for comprehensive audits |
 | A symptom or small UI change | Relevant numbered sections of [issue catalog](references/issue-catalog.md); use its headings/search, not the entire catalog by default |
 | Color lost, dependent dates, popup placement, scroll jumping, shared root causes | Relevant investigation in [fix patterns](references/fix-patterns.md) |
@@ -117,20 +117,11 @@ this review. Use a single-agent scoped check for isolated fixes.
 1. Define an observable correction and affected regression scope before testing.
    Review prior receipts and reuse valid evidence under project policy. Choose
    targeted checks; broaden for shared behavior, data safety or release risk.
-2. Reproduce the original sequence, then relevant edge cases and shared consumers.
-   Inspect geometry, semantics, interaction and resulting state. Include narrow/
-   short sizes, long text/larger text, applicable themes and platform inputs.
-   Static checks, widget tests, goldens, runtime and physical OS checks are distinct.
-   Automated functional tests and geometry assertions do not prove visual or UX
-   acceptance: inspect actual rendered output (including under neutral/monochrome
-   themes like Graphite Neutral Silver and actual wide desktop dimensions) and
-   verify perceptual color differentiation, hierarchy/metadata attachment, action
-   proximity, responsiveness, layout stability, dirty-state confirmation discipline,
-   actionable error recovery, and low workflow friction per
-   [UX acceptance standards](references/design-standards.md#5-ux-acceptance--interaction-quality-standards).
-3. Record every executed validation: exact command/action, source/build,
-   environment/scope, expected/actual outcome, evidence and new/rerun reason.
-   Diagnose failures before retrying; never report a planned test as a pass.
+2. Exercise the changed journey and the affected edge cases. Choose sizes,
+   text scales, themes and inputs that exercise the changed behavior. Use
+   rendered inspection where appearance or layout needs it, and distinguish
+   widget, runtime and physical platform evidence.
+3. Summarize meaningful checks and gaps. Use existing receipts for details.
 4. Use the report template proportionally (a small fix needs a short receipt).
    Distinguish inspected/pass, inspected/fail, fixed/verified, not tested and
    tooling/environment blocked. Applicability is separate from execution status.
