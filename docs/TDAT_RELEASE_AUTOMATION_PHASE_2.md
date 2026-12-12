@@ -24,7 +24,7 @@ the production v1.0.21 release.
 | Observation | v1.0.21 history | Phase 2 replay |
 | --- | --- | --- |
 | Candidate dispatches on the corrected source | Separate Windows and signed Android candidate runs, each containing the Windows suite | One combined candidate run and one successful Windows job supplying the same protected prerequisite and public Windows artifacts |
-| Status discovery | 37 primary-session tool invocations included `gh run view`, including diagnostics and changing state | Final replay reconciliation performed 21 unique mock query paths, including 3 workflow-list queries. Local status reads made zero remote requests. These figures have different scopes. |
+| Status discovery | 37 primary-session tool invocations included `gh run view`, including diagnostics and changing state | Final replay reconciliation performed 22 unique mock query paths, including 3 workflow-list queries. Local status reads made zero remote requests. These figures have different scopes. |
 | Recoverable Android upgrade failure | One failed job, then a failed-jobs rerun passed as attempt 2 | Adopts attempt 2 using the same run ID, records both when observed, and issues zero retries or extra dispatches. |
 | Resuming | Three user continuation prompts supplied state and/or reauthorization | One `dev release resume <release-id>` per return. After a process restart the test locates existing runs without chat history. |
 | Approval and partial publication | Owner signing and approval, human handoff and manual asset reconciliation | Owner actions remain. Exact identities, missing draft files, wrong bytes and first blocking gate are computed. The replay records zero hosted writes and emits a single final receipt with 15 gate entries. |
@@ -38,6 +38,34 @@ requires its applicable documented release procedure. The Pages run-name
 contract must reach protected `main` through normal integration before live
 reconciliation can certify its deployments. No release was dispatched,
 signed, published or deployed during this implementation.
+
+## Verification evidence
+
+- **PASS** · TDAT Quick replay and launcher, 11 tests at implementation
+  checkpoint `f664bf7`. Receipt `.buildlog/verify/20261212-221119-1824/result.json`.
+  A focused nine-case replay also passed after adding the latest-Stable
+  identity gate. Mocked finalization produced 15 gate records.
+- **PASS** · Six affected compatibility cases run individually or in focused
+  groups. Legacy simulation completion and interruption, exact combined-run
+  signing and wrong-attempt rejection, legacy plan migration, read-only
+  status and dry recovery all passed.
+- **PASS** · TDAT Governance (including the report and command route checks)
+  and registry checks. Receipts `.buildlog/verify/20261212-220555-3681/result.json`
+  and `.buildlog/verify/20261212-215911-7246/result.json`. Security hygiene and the
+  final Git whitespace check passed.
+- **PASS** · Public launcher contracts and the six selected suites after the
+  legacy timeout. Receipts `.buildlog/verify/20261212-220917-9084/result.json`
+  and `.buildlog/verify/20261212-221152-3750/result.json`. The latter has two
+  skips in the Smart Import runtime test harness.
+- **FAIL** · The full TDAT Changed check ran the infrastructure suites that
+  precede the legacy Release Manager module and stopped when that module
+  reached its 300-second per-suite watchdog. Log
+  `.buildlog/verify/bounded-logs/proc-20261212-220732-1115.log`. The remaining
+  legacy module coverage is recorded in [Deferred verification](DEFERRED_VERIFICATION.md#tdat-live-release-reconciliation-phase-2-2026-12-12).
+- **NOT RUN** · Production candidate builds, signing, runtime, publication
+  and Pages deployment. Phase 2 used read-only GitHub metadata and mocked
+  release transitions. This implementation was self-reviewed. Independent
+  sign-off and required CI on the integration PR remain pending.
 
 ## Worktree closure
 

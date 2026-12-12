@@ -472,6 +472,12 @@ def snapshot(plan, api, folder, root):
             state["Publication"].update(Id=release["id"], State="Draft" if release["draft"] else "Published")
             if old_publication.get("State") == "Published" and release["draft"]:
                 raise Blocked("InconsistentState", "A previously public release is now a draft.")
+        if track == "Stable":
+            latest = api.get("releases/latest")
+            expected_latest = release if release and not release["draft"] else baseline_release
+            if latest["id"] != expected_latest["id"]:
+                raise Blocked("InconsistentState", "Latest Stable conflicts with the bound donor or this public release.")
+            state["Publication"]["LatestStableId"] = latest["id"]
         promotion = plan["Live"].get("Promotion")
         if not promotion and release:
             marker = f"TDAT release {plan['Id']} {source}"

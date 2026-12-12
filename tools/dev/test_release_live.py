@@ -37,6 +37,7 @@ class RecordedGitHub:
         self.merged = True
         self.comments = []
         self.tag_commit = SOURCE
+        self.latest_override = None
 
     def get(self, path, **_):
         self.requests.append(path)
@@ -46,6 +47,10 @@ class RecordedGitHub:
             return {"protected": True, "commit": {"sha": MERGE if self.merged else BASE}}
         if path.startswith("compare/"):
             return {"status": "ahead", "merge_base_commit": {"sha": path.split("/")[1].split("...")[0]}}
+        if path == "releases/latest":
+            if self.latest_override is not None:
+                return {"id": self.latest_override}
+            return next((item for item in self.releases if not item["draft"]), {"id": 55})
         if path == "releases/tags/v1.0.20":
             names = live.package_names("1.0.20")
             return {"id": 55, "draft": False, "prerelease": False, "published_at": BEFORE,
@@ -189,6 +194,8 @@ class TestAuditedReleaseReplay(unittest.TestCase):
         self.assertEqual(result["Promotion"]["Merge"], MERGE)
         self.assertEqual(result["Next"]["Gate"], "Governance")
         self.assertIsNone(result["Receipt"])
+        self.api.latest_override = 99
+        self.assertIn("Latest Stable conflicts", self.resume()["Next"]["Reason"])
 
     def test_replay_resume_idempotency_and_final_receipt(self):
         unapproved = self.accept()
