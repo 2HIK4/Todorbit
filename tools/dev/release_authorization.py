@@ -222,6 +222,12 @@ def init_ledger(path, public_key, fingerprint):
                 operation TEXT NOT NULL, source TEXT NOT NULL, nonce TEXT UNIQUE NOT NULL,
                 reserved_at INTEGER NOT NULL, PRIMARY KEY (operation, source)
             );
+            CREATE TABLE promotion_attempts (
+                nonce TEXT PRIMARY KEY, payload BLOB NOT NULL, merge_sha TEXT,
+                closed_unmerged INTEGER NOT NULL DEFAULT 0 CHECK (closed_unmerged IN (0, 1))
+            );
+            CREATE UNIQUE INDEX single_pending_promotion ON promotion_attempts ((1))
+                WHERE merge_sha IS NULL AND closed_unmerged = 0;
         """)
         db.execute("INSERT INTO authority VALUES (?, ?, ?)", (secrets.token_hex(32), key, fingerprint))
 
@@ -254,7 +260,7 @@ def issue(path, context, evidence, public_key, fingerprint, now=None):
     return raw
 
 
-def reserve(path, context, evidence, raw, signature, public_key, fingerprint, now=None):
+def reserve(path, context, evidence, raw, signature, public_key, fingerprint, now=None, *, promotion=None):
     validate_context(context)
     document = parse_document(raw)
     nonce = document.get("nonce")
@@ -279,11 +285,15 @@ def reserve(path, context, evidence, raw, signature, public_key, fingerprint, no
             raise Rejected("Approval was invalidated because the current operation inputs changed.")
         if not document["issued"] <= now < document["expires"]:
             raise Rejected("Approval is outside its validity period.")
+        if promotion is not None and hashlib.sha256(promotion).hexdigest() != context["payload"]:
+            raise Rejected("Promotion journal payload differs from the approved operation.")
         try:
             db.execute("INSERT INTO reservations VALUES (?, ?, ?, ?)",
                        (context["operation"], context["source"], nonce, now))
+            if promotion is not None:
+                db.execute("INSERT INTO promotion_attempts (nonce, payload) VALUES (?, ?)", (nonce, promotion))
         except sqlite3.IntegrityError as error:
-            raise Rejected("An approval for this operation and source was already reserved.") from error
+            raise Rejected("This operation and source was already reserved or a promotion needs reconciliation.") from error
         db.execute("UPDATE requests SET status = 'reserved' WHERE nonce = ?", (nonce,))
     return {"status": "reserved", "nonce": nonce, "operation": context["operation"], "source": context["source"]}
 

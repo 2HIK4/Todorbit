@@ -5,9 +5,9 @@
 - **BLOCKED — protected activation.** The supplied public SSH key and derived
   fingerprint are staged for review. The owner-side helper verifies the
   pinned signature, expires and invalidates requests, and reserves each
-  operation and source once in a durable ledger. Enroll the reviewed pin in
-  a protected owner-controlled installation, verify real inputs, and wire
-  reservation to an exact-head protected adapter with reconciliation. See
+  operation and source once in a durable ledger. The Stable adapter now binds
+  reservation and reconciliation to an exact protected PR. Independent review,
+  owner-controlled enrollment and the exclusive GitHub update rule remain open. See
   [owner-side approval](DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval).
 - **BLOCKED — signing gate.** `dev release verify-signing <id> -Json` checks
   the five GitHub download packages and corroborates the Android signer with

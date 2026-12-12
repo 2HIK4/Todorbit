@@ -90,6 +90,9 @@ simulation, and follow the [owner-side approval procedure](../../../docs/DEVELOP
 for the isolated ledger and distinct SSH signature namespaces. Bind the
 Windows and Android compatibility receipts to the same candidate and Stable
 snapshot before preparing a promotion context.
+Only the owner executor runs `tools/dev/release_promotion.py` with the dedicated
+App credential. Keep ambiguous merge attempts reserved and use its read-only
+GitHub reconciliation before considering any corrective operation.
 
 For an Android signing evidence run, reuse successful jobs at the exact source
 commit. Audit all downloaded APKs with `dev package Android -RequireArtifacts`,

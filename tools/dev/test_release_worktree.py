@@ -11,6 +11,7 @@ import unittest
 
 from tools.dev.test_task_orchestration import TdatFixture
 from tools.dev import release_authorization as approval
+from tools.dev import release_promotion as promotion
 
 
 @unittest.skipUnless(shutil.which("ssh-keygen"), "Requires OpenSSH for the signature rehearsal")
@@ -128,6 +129,87 @@ class TestProtectedReleaseApproval(unittest.TestCase):
         checks[-1]["Sha256"] = "0" * 64
         with self.assertRaisesRegex(approval.Rejected, "matching Android signer checks"):
             context()
+
+    def test_protected_promotion_reserves_once_and_reconciles_lost_response(self):
+        repo = promotion.REPO
+        source = self.snapshot["source"]
+        base = "b" * 40
+        merged = "c" * 40
+        app = 44
+        payload = approval.canonical({"repository": approval.REPOSITORY, "branch": "main",
+                                      "pullRequest": 70, "expectedStableHead": base, "candidateHead": source})
+        context = {**self.context, "payload": hashlib.sha256(payload).hexdigest()}
+        rules = [{"type": name, "ruleset_id": promotion.STABLE_PROTECTION,
+                  "parameters": params} for name, params in (
+            ("deletion", {}), ("non_fast_forward", {}), ("pull_request", {"allowed_merge_methods": ["merge"]}),
+            ("required_status_checks", {"strict_required_status_checks_policy": True,
+                                        "do_not_enforce_on_create": False,
+                                        "required_status_checks": [promotion.CI_GATE]}))]
+        rules.append({"type": "update", "ruleset_id": 9})
+        info = {
+            f"{repo}/rules/branches/main?per_page=100": rules,
+            f"{repo}/rulesets/{promotion.STABLE_PROTECTION}": {"enforcement": "active", "bypass_actors": []},
+            f"{repo}/rulesets/9": {"enforcement": "active", "target": "branch",
+                                  "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+                                  "rules": [{"type": "update"}],
+                                  "bypass_actors": [{"actor_type": "Integration", "actor_id": app,
+                                                     "bypass_mode": "pull_request"}]},
+            f"{repo}/branches/main": {"protected": True, "commit": {"sha": base}},
+            f"{repo}/branches/feature%2Ftodorbit-beta27-refinement": {"protected": True, "commit": {"sha": source}},
+            f"{repo}/pulls/70": {"state": "open", "draft": False, "merged": False, "mergeable": True,
+                                 "mergeable_state": "clean",
+                                 "base": {"repo": {"full_name": approval.REPOSITORY}, "ref": "main", "sha": base},
+                                 "head": {"repo": {"full_name": approval.REPOSITORY},
+                                          "ref": promotion.EXPERIMENTAL, "sha": source}},
+            f"{repo}/compare/{base}...{source}": {"status": "ahead"},
+            f"{repo}/git/commits/{merged}": {"parents": [{"sha": base}, {"sha": source}], "tree": {"sha": "d" * 40}},
+            f"{repo}/git/commits/{source}": {"tree": {"sha": "d" * 40}},
+        }
+        calls = []
+
+        def lose_response(number, data):
+            calls.append((number, data))
+            raise TimeoutError
+
+        raw = approval.issue(self.ledger, context, self.evidence, self.public, self.fingerprint)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+
+        def execute():
+            return promotion.promote(self.ledger, info.__getitem__, lose_response, app, context, payload,
+                                     self.evidence, raw, signature, self.public, self.fingerprint)
+
+        rules.pop()
+        with self.assertRaisesRegex(approval.Rejected, "exclusive update"):
+            execute()
+        rules.append({"type": "update", "ruleset_id": 9})
+        info[f"{repo}/pulls/70"]["head"]["sha"] = "e" * 40
+        with self.assertRaisesRegex(approval.Rejected, "requirements changed"):
+            execute()
+        self.assertEqual(calls, [])
+        info[f"{repo}/pulls/70"]["head"]["sha"] = source
+        with self.assertRaises(TimeoutError):
+            execute()
+        with self.assertRaisesRegex(approval.Rejected, "already reserved"):
+            execute()
+        with self.assertRaisesRegex(approval.Rejected, "unresolved"):
+            promotion.reconcile(self.ledger, info.__getitem__)
+        self.assertEqual(calls, [(70, {"sha": source, "merge_method": "merge"})])
+        info[f"{repo}/pulls/70"].update(merged=True, merge_commit_sha=merged)
+        info[f"{repo}/branches/main"]["commit"]["sha"] = merged
+        self.assertEqual(promotion.reconcile(self.ledger, info.__getitem__)["mergeCommit"], merged)
+        self.assertEqual(promotion.reconcile(self.ledger, info.__getitem__)["status"], "no-pending-promotion")
+        second_ledger = self.root / "closed.sqlite3"
+        approval.init_ledger(second_ledger, self.public, self.fingerprint)
+        raw = approval.issue(second_ledger, context, self.evidence, self.public, self.fingerprint)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
+                         promotion=payload)
+        info[f"{repo}/pulls/70"].update(state="closed", merged=False, closed_at="2026-12-12T00:00:00Z")
+        info[f"{repo}/branches/main"]["commit"]["sha"] = base
+        self.assertEqual(promotion.reconcile(second_ledger, info.__getitem__)["status"], "closed-unmerged")
+        with self.assertRaisesRegex(approval.Rejected, "already reserved"):
+            approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
+                             promotion=payload)
 
 
 class TestReleaseWorktreeSafety(TdatFixture):
