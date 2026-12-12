@@ -67,6 +67,30 @@ signed, published or deployed during this implementation.
   release transitions. This implementation was self-reviewed. Independent
   sign-off and required CI on the integration PR remain pending.
 
+
+## Phase 2.1 independent acceptance
+
+The independent review found durable-state and authorization defects before
+Experimental integration. TDAT now preserves a known published state when
+GitHub reports a draft regression. Explicit promotion identities must be
+validated by GitHub before binding, and a failed observation cannot erase
+the prior validated open state or bypass an earlier approval. A Pages
+environment handoff requires the separate approval and correct publication
+chronology. Android update metadata is checked against the reviewed APK
+names, ABIs, version, build, sizes and digests. Approved operations waiting
+to start report Waiting.
+
+Two unchanged legacy tests passed in 47.521 seconds at Experimental
+commit `39c0097` and 48.145 seconds at Phase 2 commit `772eb2c` on the
+same host. Their runtimes show no material regression. The aggregate
+300-second limit was too short for the observed local suite run. This
+comparison does not establish a full-suite baseline. The acceptance work
+reuses completed evidence and runs outstanding tests in bounded groups.
+
+The observer remains read-only on GitHub. SBOMs and notes are matched to the
+reviewed published bytes. Production release, signing and deploy workflows
+were outside this acceptance. Protected integration evidence is recorded on
+[PR #65](https://github.com/2HIK4/Todorbit/pull/65).
 ## Worktree closure
 
 This block records the pre-commit evidence checkpoint. The delivery summary

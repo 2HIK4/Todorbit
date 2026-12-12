@@ -348,7 +348,11 @@ class TestLiveReleaseLauncher(TdatFixture):
             "plan = json.loads(pathlib.Path(sys.argv[1]).read_bytes())\n"
             "seen = plan['Live']['KnownRuns'].get('Windows')\n"
             "observed = {} if seen else {'Windows': {'RunId': 49001153693, 'Attempt': 1}}\n"
+            f"head = sys.argv[3] if len(sys.argv) == 4 else None\n"
+            f"promotion = {{'Number': 64, 'Head': head, 'State': 'open'}} if head in ({HEAD!r}, {MERGE!r}) else None\n"
+            f"approvals = {{'promote': {{'At': 'fixture'}}}} if head == {MERGE!r} else {{}}\n"
             "print(json.dumps({'State': 'Blocked', 'Runs': observed, 'Gates': [], "
+            "'Promotion': promotion, 'Approvals': approvals, "
             "'Next': {'Category': 'Infrastructure' if seen else 'MissingPrerequisite'}}))\n"
         )
         initial = self.dev("release", "initiate", "Stable", *self.prepare_candidate())
@@ -361,3 +365,14 @@ class TestLiveReleaseLauncher(TdatFixture):
         status = self.dev("release", "report", initial["ReleaseId"], "-Detailed")
         self.assertEqual(status["KnownRuns"]["Windows"]["RunId"], 49001153693)
         self.assertEqual(status["History"][0]["Snapshot"]["Runs"]["Windows"]["RunId"], 49001153693)
+
+        wrong = self.dev("release", "resume", initial["ReleaseId"], "-PullRequest", "64",
+                         "-PromotionHead", OLD, "-ExpectedRevision", str(status["Revision"]), code=3)
+        self.assertIsNone(wrong["Promotion"])
+        corrected = self.dev("release", "resume", initial["ReleaseId"], "-PullRequest", "64",
+                             "-PromotionHead", MERGE, "-ExpectedRevision", str(wrong["Revision"]), code=3)
+        self.assertEqual(corrected["Promotion"]["Head"], MERGE)
+        lost = self.dev("release", "resume", initial["ReleaseId"], code=3)
+        rejected = self.dev("release", "resume", initial["ReleaseId"], "-PullRequest", "64",
+                            "-PromotionHead", HEAD, "-ExpectedRevision", str(lost["Revision"]), code=1)
+        self.assertIn("unapproved PR", rejected["Message"])
