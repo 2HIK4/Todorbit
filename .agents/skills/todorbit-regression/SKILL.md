@@ -82,6 +82,18 @@ For SQLite, recurrence, and profile changes, include focused migration/round-tri
 
 At integration or release checkpoints run `.\dev verify full` (or `flutter analyze --no-pub`, relevant `flutter test` coverage, `python -m unittest discover -s tools -p test_registry_sync.py`, `python -m unittest discover -s tools -p test_workspace_paths.py`, `python tools/check_security_hygiene.py`, and `python -m unittest discover -s tools -p "test_*.py"`), native and Windows Release builds, and packaged self-test as applicable. The exact build commands and profile setup are in `docs/DEVELOPMENT.md`. Run live Windows GUI checks (`.\dev runtime windows -LiveApp`) in an isolated profile when available, and distinguish live debug GUI, Release GUI, offscreen render (`.\dev screenshot`), Flutter test-harness persistence (`.\dev runtime windows`), widget test, and manual native checks in the report. For public documentation, feature catalogue, platform matrix, screenshot, or website changes, reconcile `README.md`, `docs/FEATURES.md`, `docs/PLATFORM_SUPPORT.md`, `docs/SCREENSHOTS.md`, and `website/dist/` against verified release source and checksums, run `python tools/dev/check-docs.py`, `python -m unittest discover -s tools -p test_public_readiness_hygiene.py`, `python website/verify.py`, and `python website/verify_live.py --preview`, and keep synthetic capture provenance explicit. When adding or moving tests, refresh and validate the registry (`.\dev registry --refresh`, `.\dev registry --validate`). Keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), `THIRD_PARTY_NOTICES.md` parity in APKs/AABs, and GitHub Actions SHA pinning intact. Record failures and unverified items explicitly; update `docs/PROGRESS.md` after meaningful work.
 
+For Release Manager rehearsals, use TDAT planning, preflight, start, pause,
+resume and report. Use the detailed audit for the hosted Stable baseline and
+`dev release verify-signing <id> -Json` for the Windows and Android download
+inventories from the exact candidate source. Record fixture results as
+simulation, and follow the [owner-side approval procedure](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval)
+for the isolated ledger and distinct SSH signature namespaces. Bind the
+Windows and Android compatibility receipts to the same candidate and Stable
+snapshot before preparing a promotion context.
+Only the owner executor runs `tools/dev/release_promotion.py` with the dedicated
+App credential. Keep ambiguous merge attempts reserved and use its read-only
+GitHub reconciliation before considering any corrective operation.
+
 For an Android signing evidence run, reuse successful jobs at the exact source
 commit. Audit all downloaded APKs with `dev package Android -RequireArtifacts`,
 then follow [Android release](../../../docs/ANDROID_RELEASE.md) for the published

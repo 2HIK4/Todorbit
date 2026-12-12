@@ -452,7 +452,8 @@ function Test-ChangedReceipt($Receipt) {
 
 function Invoke-DevelopmentTaskVerification {
     [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][string]$TaskId, [int]$ExpectedRevision)
+    param([Parameter(Mandatory=$true)][string]$TaskId, [int]$ExpectedRevision,
+          [ValidateRange(1,1800)][int]$CheckTimeoutSeconds)
     Assert-StateId $TaskId task
     $lock = Enter-StateLock $TaskId
     try {
@@ -468,10 +469,22 @@ function Invoke-DevelopmentTaskVerification {
             $before = Get-TaskInputFingerprint $task
             Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
             $dev = Join-Path (Split-Path -Parent $PSScriptRoot) 'dev.ps1'
-            $run = Invoke-BoundedProcess -FilePath (Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source -Arguments @(
+            $verifyArgs = @(
                 '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$dev,
                 'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json'
-            ) -WorkingDirectory $task.Worktree -RepoRoot $task.Worktree -TimeoutSeconds 600 -InactivityTimeoutSeconds 150
+            )
+            $options = @{
+                FilePath=(Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source
+                WorkingDirectory=$task.Worktree; RepoRoot=$task.Worktree
+                TimeoutSeconds=600; InactivityTimeoutSeconds=150
+            }
+            if ($PSBoundParameters.ContainsKey('CheckTimeoutSeconds')) {
+                $verifyArgs += @('-TimeoutSeconds',[string]$CheckTimeoutSeconds,'-InactivityTimeoutSeconds','180')
+                $options.TimeoutSeconds = [Math]::Max(600, 4 * $CheckTimeoutSeconds)
+                # A Python suite can produce no complete output line until it finishes.
+                $options.InactivityTimeoutSeconds = [Math]::Max(240, $CheckTimeoutSeconds + 30)
+            }
+            $run = Invoke-BoundedProcess @options -Arguments $verifyArgs
             if ($run.ExitCode -ne 0 -or $run.Status -ne 'PASS') {
                 $errorJson = $run.Output -split '\r?\n' | Where-Object { $_.StartsWith('{"Error":"TDAT_ERROR"') } | Select-Object -Last 1
                 $reason = if ($errorJson) { ($errorJson | ConvertFrom-Json).Message }

@@ -3,6 +3,9 @@
   "ProductionPublicationEnabled": false,
   "PrivateSigningEnabled": false,
   "StablePromotionEnabled": false,
+  "ApprovedAndroidSignerSha256": "00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99",
+  "OwnerApprovalPublicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4YXPILuWC+19eiG8B1vt0y68Rc+/+kqmBWcxk1lDOR",
+  "OwnerApprovalFingerprint": "SHA256:lXSMBZf4ZckqUEmWATxHPzQPAv1BnBTUr1sTYb0MM00",
   "MandatoryGates": [
     "Governance",
     "Changed verification",

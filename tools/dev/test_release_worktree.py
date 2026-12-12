@@ -1,10 +1,224 @@
 """Release evidence, state integrity and preservation tests using disposable Git worktrees."""
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import time
+import unittest
 
 from tools.dev.test_task_orchestration import TdatFixture
+from tools.dev import release_authorization as approval
+from tools.dev import release_promotion as promotion
+
+
+@unittest.skipUnless(shutil.which("ssh-keygen"), "Requires OpenSSH for the signature rehearsal")
+class TestProtectedReleaseApproval(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="tdat-approval-fixture-")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.fixture_key = self.root / "synthetic"
+        self.ssh = shutil.which("ssh-keygen")
+        subprocess.run([self.ssh, "-q", "-t", "ed25519", "-N", "", "-f", str(self.fixture_key)],
+                       check=True, capture_output=True, timeout=15)
+        self.public = " ".join(self.fixture_key.with_suffix(".pub").read_text().split()[:2])
+        result = subprocess.run([self.ssh, "-lf", str(self.fixture_key.with_suffix(".pub")), "-E", "sha256"],
+                                check=True, capture_output=True, text=True, timeout=15)
+        self.fingerprint = result.stdout.split()[1]
+        self.ledger = self.root / "approved.db"
+        approval.init_ledger(self.ledger, self.public, self.fingerprint)
+        self.snapshot = {"source": "a" * 40, "stable": "b" * 64, "windows": "c" * 64, "android": "d" * 64}
+        receipts = {name: "e" * 64 for name in approval.COMPATIBILITY_CHECKS}
+        self.statement = approval.canonical(approval.compatibility_statement(self.snapshot, receipts))
+        self.evidence = (self.statement, self.sign(self.statement, approval.COMPATIBILITY_NAMESPACE))
+        self.context = {**self.snapshot, "operation": "StablePromotion", "payload": "f" * 64,
+                        "signing": "1" * 64, "verification": "2" * 64,
+                        "compatibility": hashlib.sha256(self.statement).hexdigest()}
+
+    def sign(self, raw, namespace):
+        return subprocess.run([self.ssh, "-Y", "sign", "-f", str(self.fixture_key), "-n", namespace],
+                              input=raw, capture_output=True, check=True, timeout=15).stdout
+
+    def issue(self):
+        return approval.issue(self.ledger, self.context, self.evidence, self.public, self.fingerprint, now=10)
+
+    def reserve(self, raw, signature, context=None, now=11):
+        return approval.reserve(self.ledger, context or self.context, self.evidence, raw, signature,
+                                self.public, self.fingerprint, now=now)
+
+    def test_only_one_concurrent_reservation_and_no_reissue_replay(self):
+        raw = self.issue()
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+
+        def attempt():
+            try:
+                return self.reserve(raw, signature)["status"]
+            except approval.Rejected:
+                return "blocked"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: attempt(), range(2)))
+        self.assertCountEqual(results, ["reserved", "blocked"])
+        fresh = self.issue()
+        with self.assertRaisesRegex(approval.Rejected, "operation and source"):
+            self.reserve(fresh, self.sign(fresh, approval.APPROVAL_NAMESPACE))
+        with self.assertRaises(FileExistsError):
+            approval.init_ledger(self.ledger, self.public, self.fingerprint)
+
+    def test_wrong_namespace_changed_inputs_expiry_and_invalidation(self):
+        raw = self.issue()
+        with self.assertRaisesRegex(approval.Rejected, "Signature did not verify"):
+            self.reserve(raw, self.sign(raw, approval.COMPATIBILITY_NAMESPACE))
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        with self.assertRaisesRegex(approval.Rejected, "validity period"):
+            self.reserve(raw, signature, now=10 + approval.APPROVAL_SECONDS)
+        with self.assertRaisesRegex(approval.Rejected, "inputs changed"):
+            self.reserve(raw, signature, {**self.context, "stable": "4" * 64})
+        with self.assertRaisesRegex(approval.Rejected, "invalidated"):
+            self.reserve(raw, signature)
+        raw = self.issue()
+        approval.invalidate(self.ledger, json.loads(raw)["nonce"], self.public, self.fingerprint)
+        with self.assertRaisesRegex(approval.Rejected, "invalidated"):
+            self.reserve(raw, self.sign(raw, approval.APPROVAL_NAMESPACE))
+
+    def test_compatibility_requires_current_artifacts_and_separate_signed_statement(self):
+        with self.assertRaisesRegex(approval.Rejected, "does not match"):
+            approval.verify_compatibility({**self.snapshot, "windows": "3" * 64}, *self.evidence, self.public)
+        with self.assertRaisesRegex(approval.Rejected, "Signature did not verify"):
+            approval.verify_compatibility(self.snapshot, self.statement,
+                                          self.sign(self.statement, approval.APPROVAL_NAMESPACE), self.public)
+        with self.assertRaisesRegex(approval.Rejected, "differs from the operation evidence"):
+            approval.issue(self.ledger, {**self.context, "compatibility": "3" * 64},
+                           self.evidence, self.public, self.fingerprint)
+        with self.assertRaisesRegex(approval.Rejected, "fingerprint does not match"):
+            approval.init_ledger(self.root / "untrusted.db", self.public, "SHA256:not-enrolled")
+
+    def test_rehearsal_binds_signing_verification_compatibility_and_operation(self):
+        stable_head = "7" * 40
+        request = {"Operation": "StablePromotion", "RequestFingerprint": "8" * 64,
+                   "StableBaseline": {"Commit": stable_head, "Fingerprint": self.snapshot["stable"]},
+                   "StableCompatibilitySnapshot": self.snapshot, "SourceCommit": self.snapshot["source"],
+                   "WindowsInventory": self.snapshot["windows"], "AndroidInventory": self.snapshot["android"]}
+        checks = [{"Artifact": name, "Kind": kind, "Status": "PASS", "Sha256": "9" * 64, "Log": "run 1"}
+                  for name in ("setup.exe", "portable.zip", "universal.apk", "arm64.apk", "x64.apk")
+                  for kind in (("Provenance", "ApkSignature") if name.endswith(".apk") else ("Provenance",))]
+        signing = {"Status": "Passed", "ProductionAuthorized": False, "SourceCommit": self.snapshot["source"],
+                   "StableBaselineFingerprint": self.snapshot["stable"], "WindowsInventory": self.snapshot["windows"],
+                   "AndroidInventory": self.snapshot["android"], "AndroidSignerSha256": "5" * 64, "Checks": checks}
+        preflight = {"SourceCommit": self.snapshot["source"], "GateResults": [
+            {"Gate": gate, "Status": "Passed", "ReceiptId": "fixture", "ReceiptHash": "6" * 64}
+            for gate in ("Governance", "Changed verification", "Package configuration")
+        ]}
+        payload = {"repository": approval.REPOSITORY, "branch": "main", "pullRequest": 42,
+                   "candidateHead": self.snapshot["source"], "expectedStableHead": stable_head}
+
+        def context():
+            return approval.prepare_context(request, approval.canonical(signing), approval.canonical(preflight),
+                                            approval.canonical(payload), self.evidence, self.public, "5" * 64)
+
+        current = context()
+        raw = approval.issue(self.ledger, current, self.evidence, self.public, self.fingerprint, now=10)
+        for check in checks:
+            check["Log"] = "run 2"
+        self.assertEqual(context(), current)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        self.assertEqual(self.reserve(raw, signature, context())["status"], "reserved")
+        checks[-1]["Sha256"] = "0" * 64
+        with self.assertRaisesRegex(approval.Rejected, "matching Android signer checks"):
+            context()
+
+    def test_protected_promotion_reserves_once_and_reconciles_lost_response(self):
+        repo = promotion.REPO
+        source = self.snapshot["source"]
+        base = "b" * 40
+        merged = "c" * 40
+        app = 44
+        payload = approval.canonical({"repository": approval.REPOSITORY, "branch": "main",
+                                      "pullRequest": 70, "expectedStableHead": base, "candidateHead": source})
+        context = {**self.context, "payload": hashlib.sha256(payload).hexdigest()}
+        rules = [{"type": name, "ruleset_id": promotion.STABLE_PROTECTION,
+                  "parameters": params} for name, params in (
+            ("deletion", {}), ("non_fast_forward", {}), ("pull_request", {"allowed_merge_methods": ["merge"]}),
+            ("required_status_checks", {"strict_required_status_checks_policy": True,
+                                        "do_not_enforce_on_create": False,
+                                        "required_status_checks": [promotion.CI_GATE]}))]
+        rules.append({"type": "update", "ruleset_id": 9})
+        info = {
+            f"{repo}/rules/branches/main?per_page=100": rules,
+            f"{repo}/rulesets/{promotion.STABLE_PROTECTION}": {"enforcement": "active", "bypass_actors": []},
+            f"{repo}/rulesets/9": {"enforcement": "active", "target": "branch",
+                                  "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+                                  "rules": [{"type": "update", "parameters": {"update_allows_fetch_and_merge": False}}],
+                                  "bypass_actors": [{"actor_type": "Integration", "actor_id": app,
+                                                     "bypass_mode": "pull_request"}]},
+            f"{repo}/branches/main": {"protected": True, "commit": {"sha": base}},
+            f"{repo}/branches/feature%2Ftodorbit-beta27-refinement": {"protected": True, "commit": {"sha": source}},
+            f"{repo}/pulls/70": {"state": "open", "draft": False, "merged": False, "mergeable": True,
+                                 "mergeable_state": "clean",
+                                 "base": {"repo": {"full_name": approval.REPOSITORY}, "ref": "main", "sha": base},
+                                 "head": {"repo": {"full_name": approval.REPOSITORY},
+                                          "ref": promotion.EXPERIMENTAL, "sha": source}},
+            f"{repo}/compare/{base}...{source}": {"status": "ahead"},
+            f"{repo}/git/commits/{merged}": {"parents": [{"sha": base}, {"sha": source}], "tree": {"sha": "d" * 40}},
+            f"{repo}/git/commits/{source}": {"tree": {"sha": "d" * 40}},
+        }
+        calls = []
+
+        def lose_response(number, data):
+            calls.append((number, data))
+            raise TimeoutError
+
+        raw = approval.issue(self.ledger, context, self.evidence, self.public, self.fingerprint)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+
+        def execute():
+            return promotion.promote(self.ledger, info.__getitem__, lose_response, app, context, payload,
+                                     self.evidence, raw, signature, self.public, self.fingerprint)
+
+        rules.pop()
+        with self.assertRaisesRegex(approval.Rejected, "exclusive update"):
+            execute()
+        rules.append({"type": "update", "ruleset_id": 9})
+        restriction = info[f"{repo}/rulesets/9"]["rules"][0]["parameters"]
+        restriction["update_allows_fetch_and_merge"] = True
+        with self.assertRaisesRegex(approval.Rejected, "only|Only"):
+            execute()
+        restriction["update_allows_fetch_and_merge"] = False
+        info[f"{repo}/pulls/70"]["head"]["sha"] = "e" * 40
+        with self.assertRaisesRegex(approval.Rejected, "requirements changed"):
+            execute()
+        self.assertEqual(calls, [])
+        info[f"{repo}/pulls/70"]["head"]["sha"] = source
+        with self.assertRaises(TimeoutError):
+            execute()
+        with self.assertRaisesRegex(approval.Rejected, "already reserved"):
+            execute()
+        with self.assertRaisesRegex(approval.Rejected, "unresolved"):
+            promotion.reconcile(self.ledger, info.__getitem__)
+        self.assertEqual(calls, [(70, {"sha": source, "merge_method": "merge"})])
+        info[f"{repo}/pulls/70"].update(merged=True, merge_commit_sha=merged)
+        info[f"{repo}/branches/main"]["commit"]["sha"] = merged
+        self.assertEqual(promotion.reconcile(self.ledger, info.__getitem__)["mergeCommit"], merged)
+        self.assertEqual(promotion.reconcile(self.ledger, info.__getitem__)["status"], "no-pending-promotion")
+        second_ledger = self.root / "closed.sqlite3"
+        approval.init_ledger(second_ledger, self.public, self.fingerprint)
+        raw = approval.issue(second_ledger, context, self.evidence, self.public, self.fingerprint)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        held = approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
+                                promotion=payload)
+        info[f"{repo}/pulls/70"].update(state="closed", merged=False, closed_at="2026-12-12T00:00:00Z")
+        info[f"{repo}/branches/main"]["commit"]["sha"] = base
+        self.assertEqual(promotion.reconcile(second_ledger, info.__getitem__)["status"], "closed-unmerged")
+        with self.assertRaisesRegex(approval.Rejected, "no longer pending"):
+            promotion.send_reserved_merge(second_ledger, info.__getitem__, lose_response, app, held["nonce"],
+                                          payload, json.loads(payload))
+        self.assertEqual(len(calls), 1)
+        with self.assertRaisesRegex(approval.Rejected, "already reserved"):
+            approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
+                             promotion=payload)
 
 
 class TestReleaseWorktreeSafety(TdatFixture):
@@ -336,6 +550,16 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
 
     def test_inventory_rejects_edited_record_with_original_inventory_hash(self):
         self._package_fixture("print('{\"passed\": true}')\n")
+        (self.repo / "tools/prepare-android-release.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "try:\n Path(sys.argv[2]).write_bytes(b'replacement')\n"
+            "except PermissionError:\n sys.exit(0)\n"
+            "raise SystemExit('Package was writable during metadata verification')\n",
+            encoding="utf-8",
+        )
+        self.git("add", "tools/prepare-android-release.py")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Exercise metadata read lock")
         plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
         state = self.repo / ".buildlog/tdat/releases" / plan["Id"]
         directory = state / "packages/Android"
@@ -368,6 +592,198 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
         self.assertTrue(cleanup["DryRun"])
         self.assertEqual(cleanup["StorageRecoveredBytes"], 0)
         self.assertEqual(self.git("status", "--porcelain"), before)
+
+    def test_stable_promotion_request_requires_and_binds_current_baseline(self):
+        result = self.run_ps("""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+$plan = New-ReleasePlan -Track Stable -Version 1.2.4 -Build 5
+& (Get-Module Release) {
+    param($releaseId)
+    $script:fixtureBranch = @{ name='main'; protected=$true; commit=@{ sha=('a' * 40) } }
+    $script:fixtureRelease = @{
+        id=78; tag_name='v1.2.3'; draft=$false; prerelease=$false
+        assets=@(foreach ($suffix in @('win-x64-setup.exe','win-x64-portable.zip',
+                'android-universal.apk','android-arm64.apk','android-x64.apk')) {
+            @{ name="Todorbit-1.2.3-$suffix"; state='uploaded'; digest=('sha256:' + 'b' * 64) }
+        })
+    }
+    function Invoke-ReleaseCheck($name, $tool, $arguments) {
+        if ($tool -cne 'gh.exe' -or $arguments[2] -cne 'github.com') { throw 'Unexpected host' }
+        $data = switch -CaseSensitive ($arguments[-1]) {
+            'repos/2HIK4/Todorbit/branches/main' { $script:fixtureBranch }
+            'repos/2HIK4/Todorbit/releases/latest' { $script:fixtureRelease }
+            default { throw 'Unexpected upstream endpoint' }
+        }
+        [pscustomobject]@{ Status='PASS'; Output=($data | ConvertTo-Json -Depth 8 -Compress) }
+    }
+    function Invoke-ReleaseArtifactInventory($id, $platform, [switch]$Verify) {
+        [pscustomobject]@{
+            Status='Passed'; InputFingerprint=(Get-ReleaseEvidenceContext).Fingerprint
+            InventoryHash=(Get-ReleaseTextHash $platform)
+        }
+    }
+    $script:fixtureDrift = $false
+    function Test-ReleaseArtifactSnapshot($plan, $inventory) { return -not $script:fixtureDrift }
+    function Lock-ReleaseArtifactInputs($context, $inventories, $locks) {}
+
+    $initial = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets = @($script:fixtureRelease.assets[4..0])
+    $reordered = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = 'c' * 40
+    $updatedHead = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $updatedAsset = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $published = Get-ReleaseApprovalRequest $releaseId -Operation Publish
+    $script:fixtureBranch.protected = $false
+    $unprotected = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.protected = $true
+    $script:fixtureRelease.assets[0].digest = 'unavailable'
+    $missingDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = @('sha256:' + 'd' * 64)
+    $arrayDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureBranch.commit.sha = @('c' * 40)
+    $arrayCommit = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = ('c' * 40) + [char]10
+    $newlineCommit = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = 'c' * 40
+    $script:fixtureRelease.assets[0].digest += [char]10
+    $newlineDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureRelease.id = @(78)
+    $arrayReleaseId = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.id = 78
+    $script:fixtureDrift = $true
+    $changed = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    @($initial,$reordered,$updatedHead,$updatedAsset,$published,$unprotected,$missingDigest,
+        $arrayDigest,$arrayCommit,$newlineCommit,$newlineDigest,$arrayReleaseId,$changed) |
+        ConvertTo-Json -Depth 8
+} $plan.Id
+""")
+        requests = json.loads(result)
+        initial, reordered, updated_head, updated_asset, publish = requests[:5]
+        self.assertEqual(initial["StableBaseline"]["Tag"], "v1.2.3")
+        self.assertEqual(len(initial["StableBaseline"]["Packages"]), 5)
+        self.assertEqual(len(initial["RequestFingerprint"]), 64)
+        self.assertEqual(initial["RequestFingerprint"], reordered["RequestFingerprint"])
+        self.assertEqual(len({r["RequestFingerprint"] for r in (initial, updated_head, updated_asset, publish)}), 4)
+        for blocked in requests[5:-1]:
+            self.assertIsNone(blocked["RequestFingerprint"])
+            self.assertIn("protected Stable head", blocked["Blocker"])
+        self.assertIsNone(requests[-1]["RequestFingerprint"])
+        self.assertIn("Candidate packages or source changed", requests[-1]["Blocker"])
+        self.assertTrue(all(not request["Authorized"] for request in requests))
+
+    def test_signing_verification_checks_each_artifact_and_never_grants_authority(self):
+        result = self.run_ps("""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+$plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
+& (Get-Module Release) {
+    param($plan)
+    $root = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/packages"
+    $windows = Join-Path $root 'Windows'
+    $android = Join-Path $root 'Android'
+    $null = New-Item -ItemType Directory -Path $windows,$android -Force
+    foreach ($name in 'setup.exe','portable.zip') {
+        Set-Content -LiteralPath (Join-Path $windows "Todorbit-1.2.3+4-win-x64-$name") -Value $name
+    }
+    foreach ($abi in 'universal','arm64','x64') {
+        Set-Content -LiteralPath (Join-Path $android "Todorbit-1.2.3-android-$abi.apk") -Value $abi
+    }
+    $baseline = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/baseline"
+    $null = New-Item -ItemType Directory -Path $baseline
+    $priorName = 'Todorbit-1.2.2-android-universal.apk'
+    $priorApk = Join-Path $baseline $priorName
+    Set-Content -LiteralPath $priorApk -Value 'synthetic published baseline'
+    $priorDigest = 'sha256:' + (Get-ReleaseFileHash $priorApk)
+    function Get-ReleaseStableBaseline {
+        [pscustomobject]@{ Tag='v1.2.2'; Fingerprint=('b' * 64); Packages=@(
+            [pscustomobject]@{ Name=$priorName; Digest=$priorDigest }
+        ) }
+    }
+    function Get-ReleasePolicy {
+        [pscustomobject]@{ ApprovedAndroidSignerSha256=('a' * 64) }
+    }
+    function Invoke-ReleaseArtifactInventory($id, $platform, [switch]$Verify) {
+        $snapshot = Get-ReleaseArtifactInventory $plan $platform
+        $identity = Get-ReleaseTextHash (ConvertTo-Json -InputObject @($snapshot.Artifacts) -Depth 5 -Compress)
+        [pscustomobject]@{
+            Status='Passed'; InputFingerprint=(Get-ReleaseEvidenceContext).Fingerprint
+            InventoryHash=$identity; Platform=$platform; Directory=$snapshot.Directory; Artifacts=$snapshot.Artifacts
+        }
+    }
+    $script:fixtureCalls = [Collections.Generic.List[string]]::new()
+    $script:fixtureFailure = $null
+    $script:blockedWrite = $false
+    $script:fixtureAndroidPackage = Join-Path $android 'Todorbit-1.2.3-android-x64.apk'
+    function Invoke-ReleaseCheck($name, $tool, $arguments) {
+        $script:fixtureCalls.Add($name)
+        $status = if ($script:fixtureFailure -eq $name) { 'FAIL' } else { 'PASS' }
+        switch ($name) {
+            'android-certificate-fingerprint' {
+                $digest = if ($script:fixtureFailure -eq 'changed-pin-and-signer') { 'c' * 64 } else { 'a' * 64 }
+                return [pscustomobject]@{ Status=$status; Output=$digest }
+            }
+            'published-android-signer' {
+                if ($tool -cne 'python.exe' -or $arguments[1] -cne 'signer-fingerprint' -or
+                    $arguments[-1] -cne $priorApk) { throw 'Wrong baseline signer input' }
+                $digest = if ($script:fixtureFailure -in @('changed-signer','changed-pin-and-signer')) {
+                    'c' * 64
+                } else { 'a' * 64 }
+                return [pscustomobject]@{ Status=$status; Output=$digest }
+            }
+            'artifact-provenance' {
+                $workflow = if ($arguments[2].EndsWith('.apk')) { 'android-release.yml' } else { 'windows-ci.yml' }
+                if ($tool -cne 'gh.exe' -or $plan.SourceCommit -cnotin $arguments -or
+                    "2HIK4/Todorbit/.github/workflows/$workflow" -cnotin $arguments -or
+                    'refs/heads/feature/todorbit-beta27-refinement' -cnotin $arguments -or
+                    '--deny-self-hosted-runners' -cnotin $arguments) { throw 'Missing provenance constraints' }
+                if ($script:fixtureFailure -eq 'change-artifact') {
+                    try { [IO.File]::AppendAllText($script:fixtureAndroidPackage, 'changed concurrently') }
+                    catch {
+                        $script:blockedWrite = $true
+                        $status = 'FAIL'
+                    }
+                }
+            }
+            'android-apk-signature' {
+                if ($tool -cne 'python.exe' -or $arguments[1] -cne 'signed-metadata' -or
+                    $arguments[-1] -cne ('a' * 64)) { throw 'Missing signer pin' }
+            }
+            default { throw 'Unexpected verifier' }
+        }
+        [pscustomobject]@{ Status=$status }
+    }
+    $passed = Invoke-ReleaseSigningVerification $plan.Id
+    $calls = $script:fixtureCalls.ToArray()
+    $failures = @(foreach ($boundary in 'android-certificate-fingerprint','changed-signer','changed-pin-and-signer',
+            'artifact-provenance','android-apk-signature','change-artifact') {
+        $script:fixtureFailure = $boundary
+        Invoke-ReleaseSigningVerification $plan.Id
+    })
+    $script:fixtureFailure = $null
+    $exclusive = [IO.File]::Open($priorApk, 'Open', 'ReadWrite', 'None')
+    try { $unreadable = Invoke-ReleaseSigningVerification $plan.Id }
+    finally { $exclusive.Dispose() }
+    [pscustomobject]@{
+        Fixture=$passed; CheckCalls=$calls; Failures=$failures
+        BlockedWrite=$script:blockedWrite; UnreadableBaseline=$unreadable
+    } | ConvertTo-Json -Depth 8
+} $plan
+""")
+        report = json.loads(result)
+        self.assertEqual(report["Fixture"]["Status"], "Passed", report["Fixture"])
+        self.assertFalse(report["Fixture"]["ProductionAuthorized"])
+        self.assertEqual(len(report["Fixture"]["Checks"]), 8)
+        self.assertEqual(report["CheckCalls"].count("artifact-provenance"), 5)
+        self.assertEqual(report["CheckCalls"].count("android-apk-signature"), 3)
+        self.assertTrue(report["BlockedWrite"])
+        self.assertIn("differs from the reviewed policy", report["Failures"][2]["Detail"])
+        self.assertEqual(report["UnreadableBaseline"]["Status"], "Blocked")
+        self.assertIn("file is in use", report["UnreadableBaseline"]["Detail"])
+        self.assertIn("Todorbit-1.2.2-android-universal.apk", report["UnreadableBaseline"]["Detail"])
+        self.assertTrue(all(row["Status"] == "Blocked" and not row["ProductionAuthorized"]
+                            for row in report["Failures"]))
 
     def test_plan_recognizes_cross_worktree_resource_and_git_locks(self):
         self.git("worktree", "add", "--detach", ".buildlog/linked", "HEAD")
@@ -428,12 +844,13 @@ class TestReleaseExecution(TdatFixture):
         return process
 
     def _wait_execution(self, release_id, predicate, timeout=40):
-        deadline = time.time() + timeout
+        deadline = time.monotonic() + timeout
         last = None
-        while time.time() < deadline:
+        while time.monotonic() < deadline:
             try:
                 last = self._execution(release_id)
-            except (FileNotFoundError, KeyError, json.JSONDecodeError):
+            except (FileNotFoundError, PermissionError, KeyError, json.JSONDecodeError):
+                # Windows can briefly deny a read while the checkpoint is atomically replaced.
                 last = None
             if last and predicate(last):
                 return last
@@ -559,7 +976,7 @@ class TestReleaseExecution(TdatFixture):
 
     def test_pause_and_resume(self):
         release = self.dev("release", "plan", "Experimental")
-        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 3000}})
+        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 5000}})
         process = self._start_async("release", "start", release["Id"])
         self._wait_execution(release["Id"], lambda execution: any(
             step["Id"] == "step-2" and step["Status"] == "Running" for step in execution["Steps"]))

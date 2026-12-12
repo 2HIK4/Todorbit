@@ -80,14 +80,28 @@ def verify_project_notices(file):
         raise ValueError(f'{file.name} contains an outdated project third-party notice')
 
 
-def verify_apk(file, version, code, expected, expected_abis):
+def apk_signer_digest(file):
     signature = run('apksigner', 'verify', '--verbose', '--print-certs', str(file))
-    certs = re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)', signature)
-    if len(certs) != 1 or certs[0].lower() != expected or 'CN=Android Debug' in signature:
+    certs = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$',
+                       signature, re.MULTILINE)
+    if len(certs) != 1 or 'CN=Android Debug' in signature:
+        raise ValueError('APK must have exactly one non-debug signer')
+    return certs[0].lower()
+
+
+def verify_apk(file, version, code, expected, expected_abis):
+    if apk_signer_digest(file) != expected:
         raise ValueError('APK signer is not the approved production identity')
     abis = verify_apk_metadata(file, version, code, expected_abis)
     run('python', str(Path(__file__).with_name('verify-android-artifact.py')), str(file))
     return abis
+
+
+def certificate_digest(value):
+    expected = value.replace(':', '').lower()
+    if not re.fullmatch(r'[a-f0-9]{64}', expected):
+        raise ValueError('Expected production certificate SHA-256 is required')
+    return expected
 
 
 def verify_apk_metadata(file, version, code, expected_abis):
@@ -168,17 +182,29 @@ def published_floor():
 
 def main():
     import sys
+    if sys.argv[1:2] == ['signer-fingerprint']:
+        signer = argparse.ArgumentParser()
+        signer.add_argument('artifact', type=Path)
+        print(apk_signer_digest(signer.parse_args(sys.argv[2:]).artifact))
+        return
 
-    if sys.argv[1:2] == ['metadata']:
+    if sys.argv[1:2] in (['metadata'], ['signed-metadata']):
+        signed = sys.argv[1] == 'signed-metadata'
         metadata = argparse.ArgumentParser()
         metadata.add_argument('artifact', type=Path)
         metadata.add_argument('version')
         metadata.add_argument('code', type=int)
         metadata.add_argument('architecture', choices=('universal', 'arm64', 'x64'))
+        if signed:
+            metadata.add_argument('--certificate-sha256', required=True)
         args = metadata.parse_args(sys.argv[2:])
         abis = {'universal': ['arm64-v8a', 'x86_64'], 'arm64': ['arm64-v8a'], 'x64': ['x86_64']}
-        verify_apk_metadata(args.artifact, args.version, args.code, abis[args.architecture])
-        run(sys.executable, str(Path(__file__).with_name('verify-android-artifact.py')), str(args.artifact))
+        if signed:
+            verify_apk(args.artifact, args.version, args.code, certificate_digest(args.certificate_sha256),
+                       abis[args.architecture])
+        else:
+            verify_apk_metadata(args.artifact, args.version, args.code, abis[args.architecture])
+            run(sys.executable, str(Path(__file__).with_name('verify-android-artifact.py')), str(args.artifact))
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True)
@@ -201,9 +227,7 @@ def main():
         parser.error('--aab is required unless --apk-only is explicitly selected')
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', args.version):
         raise ValueError('Version must match the shared release tag without v')
-    expected = args.certificate_sha256.replace(':', '').lower()
-    if not re.fullmatch(r'[a-f0-9]{64}', expected):
-        raise ValueError('Expected production certificate SHA-256 is required')
+    expected = certificate_digest(args.certificate_sha256)
     abis = verify_apk(args.apk, args.version, args.version_code, expected, ['arm64-v8a', 'x86_64'])
     splits = []
     for arch, file, apk_abis in [('arm64', args.arm64_apk, ['arm64-v8a']), ('x64', args.x64_apk, ['x86_64'])]:
