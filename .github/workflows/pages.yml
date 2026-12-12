@@ -1,5 +1,6 @@
 name: Website preview checks and approved deployment
 
+run-name: 'TDAT Pages approved=${{ inputs.publish_approved }}'
 on:
   push:
     paths: ['website/**', '.github/workflows/pages.yml']

@@ -40,7 +40,7 @@ An internal or documentation change can finish at its requested integration.
   Run affected critical checks before completion and use required PR CI.
   Keep release acceptance on the release track. Review the diff and run
   `git diff --check`.
-- Use [TDAT](docs/DEVELOPER_AUTOMATION_TOOLKIT.md) where it saves work.
+- Use [TDAT](docs/DEVELOPER_AUTOMATION_TOOLKIT.md) where it saves work. For public release work, use the [live release reconciliation](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#live-release-reconciliation) commands and preserve the explicit release ID across handoffs.
   `dev verify changed` includes impact analysis and evidence reuse.
   A known focused check can run directly. Use context, doctor, shadow, runtime,
   screenshot and cleanup commands when they address a concrete need.

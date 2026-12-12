@@ -78,6 +78,8 @@ param(
     [string]$Step,
     [string]$Operation,
     [int]$PullRequest,
+    [string]$PromotionHead,
+    [string]$ReleaseNotesPath,
     [ValidateSet('Passed', 'Failed')][string]$Outcome,
     [switch]$Detailed,
     [Alias('baseline-ref')][string]$BaselineRef,
@@ -180,7 +182,7 @@ function Show-Help {
     Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
     Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
     Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
-    Write-Host "  dev release plan|start|resume|pause|status|report|preflight|simulate|reconcile|ci|artifacts|verify-artifacts|verify-signing|audit|cleanup-plan|rollback-plan|approval-request|doctor [release-id]" -ForegroundColor Gray
+    Write-Host "  dev release initiate|plan|start|resume|pause|status|report|preflight|simulate|reconcile|ci|artifacts|verify-artifacts|verify-signing|audit|cleanup-plan|rollback-plan|approval-request|doctor [release-id]" -ForegroundColor Gray
     Write-Host "  dev evidence lookup <fingerprint>      Explain evidence acceptance or rejection." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
@@ -874,6 +876,12 @@ try {
         $sub = if ($Subcommand) { $Subcommand.ToLowerInvariant() } else { 'status' }
         $releaseId = $Target
         switch ($sub) {
+            'initiate' {
+                $current = Initialize-ReleaseLive -Track $Target -Version $UpdateVersion -Build $UpdateBuild -BaselineTag $BaselineRef -NotesPath $ReleaseNotesPath -SmartImport:$SmartImport
+                $report = Get-ReleaseExecutionReport -ReleaseId $current.Id
+                if ($Json) { $report | ConvertTo-Json -Depth 25 }
+                else { Write-Host "Release $($current.Id) | $($current.Track) $($current.Version)+$($current.Build) | $($report.ResumeCommand)" }
+            }
             'plan' {
                 $track = if ($Target) { $Target } else { 'Experimental' }
                 $version = if ($UpdateVersion) { $UpdateVersion } else { '0.0.0-simulation' }
@@ -910,6 +918,23 @@ try {
             'resume' {
                 $current = Get-ReleasePlan -ReleaseId $releaseId
                 if (-not $current) { throw 'No release plan found.' }
+                if ($current.Live) {
+                    $report = Resume-ReleaseLive -ReleaseId $current.Id -ExpectedRevision $ExpectedRevision -PullRequest $PullRequest -PromotionHead $PromotionHead
+                    if ($Json) { $report | ConvertTo-Json -Depth 25 }
+                    else {
+                        Write-Host "Release $($report.ReleaseId) | $($report.ObservedStatus) | last completed: $($report.LastCompleted)"
+                        if ($report.Next) {
+                            Write-Host "$($report.Next.Reason)"
+                            Write-Host "$($report.Next.Action)"
+                            if ($report.Next.Url) { Write-Host "$($report.Next.Url)" }
+                            if ($report.DispatchInputs) { Write-Host ($report.DispatchInputs | ConvertTo-Json -Compress) }
+                            Write-Host "Expected: $($report.Next.Expected)"
+                            Write-Host "Resume: $($report.ResumeCommand)"
+                        }
+                    }
+                    if ($report.ObservedStatus -ne 'Complete') { exit 3 }
+                    break
+                }
                 $releasePlan = Resume-ReleaseExecution -ReleaseId $current.Id -ExpectedRevision $ExpectedRevision
                 if ($Json) { $releasePlan | ConvertTo-Json -Depth 14 } else {
                     Write-Host "Release execution: $($releasePlan.Execution.Status) | steps: $(@($releasePlan.Execution.Steps | Where-Object Status -eq 'Passed').Count)/$(@($releasePlan.Execution.Steps).Count)" -ForegroundColor Green
@@ -932,6 +957,15 @@ try {
             }
             'status' {
                 $report = Get-ReleaseExecutionReport -ReleaseId $releaseId -Detailed:$Detailed
+                if ($report.Mode -eq 'LiveObservation') {
+                    if ($Json) { $report | ConvertTo-Json -Depth 25 }
+                    else {
+                        Write-Host "Release $($report.ReleaseId) | last observed: $($report.ObservedStatus) | $($report.LastObservedAt)"
+                        if ($report.Next) { Write-Host "$($report.Next.Action)" }
+                        Write-Host "$($report.ResumeCommand)"
+                    }
+                    break
+                }
                 if ($Json) { $report | ConvertTo-Json -Depth 14 } else {
                     Write-Host "Release: $($report.ReleaseId) | execution: $($report.ExecutionStatus) | readiness: $($report.ReadinessStatus) | revision: $($report.Revision)"
                     Write-Host "Steps: $($report.CompletedStepCount)/$($report.StepCount) complete | track: $($report.Track) $($report.Version) build $($report.Build)"
@@ -944,6 +978,10 @@ try {
             }
             'report' {
                 $report = Get-ReleaseExecutionReport -ReleaseId $releaseId -Detailed:$Detailed
+                if ($report.Mode -eq 'LiveObservation') {
+                    $report | ConvertTo-Json -Depth 25
+                    break
+                }
                 if ($Json) { $report | ConvertTo-Json -Depth 14 } else {
                     Write-Host "=================================================================" -ForegroundColor Cyan
                     Write-Host "Release Report: $($report.ReleaseId)"
@@ -999,6 +1037,7 @@ try {
             }
             'verify-signing' {
                 $signing = Invoke-ReleaseSigningVerification -ReleaseId $releaseId
+                Set-ReleaseLiveSigning $signing
                 if ($Json) { $signing | ConvertTo-Json -Depth 6 }
                 else {
                     Write-Host "Signing evidence: $($signing.Status) | stage: $($signing.Stage) | $($signing.Detail)"
@@ -1019,7 +1058,7 @@ try {
                     Write-Host "Stable promotion: $($policy.StablePromotionEnabled)"
                 }
             }
-            Default { throw 'Use dev release plan, start, resume, pause, status, report, preflight, simulate, reconcile, ci, artifacts, verify-artifacts, verify-signing, audit, cleanup-plan, rollback-plan, approval-request, or doctor.' }
+            Default { throw 'Use dev release initiate, plan, start, resume, pause, status, report, preflight, simulate, reconcile, ci, artifacts, verify-artifacts, verify-signing, audit, cleanup-plan, rollback-plan, approval-request, or doctor.' }
         }
     }
     'self-test' {

@@ -1,4 +1,5 @@
 name: Prepare signed Android candidate (no publication)
+run-name: 'TDAT Android+Windows feed=${{ inputs.signed_public_feed }} smart=${{ inputs.smart_import }} verify=${{ inputs.verify_only }} notes=${{ inputs.notes_path }}'
 on:
   workflow_dispatch:
     inputs:
@@ -36,6 +37,7 @@ jobs:
     uses: ./.github/workflows/windows-ci.yml
     with:
       signed_public_feed: ${{ inputs.signed_public_feed }}
+      smart_import: ${{ !inputs.verify_only && inputs.smart_import }}
     secrets:
       GOOGLE_DRIVE_RELEASE_CONFIG: ${{ secrets.GOOGLE_DRIVE_RELEASE_CONFIG }}
   candidate:
