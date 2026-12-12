@@ -481,7 +481,8 @@ function Invoke-DevelopmentTaskVerification {
             if ($PSBoundParameters.ContainsKey('CheckTimeoutSeconds')) {
                 $verifyArgs += @('-TimeoutSeconds',[string]$CheckTimeoutSeconds,'-InactivityTimeoutSeconds','180')
                 $options.TimeoutSeconds = [Math]::Max(600, 4 * $CheckTimeoutSeconds)
-                $options.InactivityTimeoutSeconds = 240
+                # A Python suite can produce no complete output line until it finishes.
+                $options.InactivityTimeoutSeconds = [Math]::Max(240, $CheckTimeoutSeconds + 30)
             }
             $run = Invoke-BoundedProcess @options -Arguments $verifyArgs
             if ($run.ExitCode -ne 0 -or $run.Status -ne 'PASS') {
