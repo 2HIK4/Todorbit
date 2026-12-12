@@ -41,8 +41,8 @@ jobs:
           fi
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
-          changed="$(git diff --name-only "$base...$head")"
-          if printf '%s\n' "$changed" | grep -qvE '^((docs|website)/|\.github/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE|dependabot\.yml)|[^/]+\.md$)'; then
+          changed="$(git diff --name-only --no-renames "$base...$head")"
+          if printf '%s\n' "$changed" | grep -qvE '^((docs|website)/|\.agents/skills/.+\.md$|\.github/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE|dependabot\.yml)|[^/]+\.md$)'; then
             echo "run_flutter=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_flutter=false" >> "$GITHUB_OUTPUT"

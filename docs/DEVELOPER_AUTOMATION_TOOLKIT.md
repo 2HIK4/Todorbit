@@ -136,8 +136,10 @@ session receipt. Native input requires explicit foreground opt-in.
    association. The package build service or signed provenance must establish
    the source that actually produced those bytes.
 6. Use `dev release audit -Detailed` to inspect local branch/worktree state
-   and open Experimental PRs. Without `-Detailed`, audit uses local Git data
-   only. `dev cleanup release -DryRun` and `dev release rollback-plan <id>`
+   and open Experimental PRs. The detailed audit also observes protected
+   `main` and the five download digests on the latest published Stable release.
+   Without `-Detailed`, audit uses local Git data only.
+   `dev cleanup release -DryRun` and `dev release rollback-plan <id>`
    produce preservation and recovery plans. Removal and corrective release
    operations follow the engineering protocol and storage maintenance procedures.
 
@@ -160,13 +162,68 @@ The command returns a blocked authorization result. The fingerprint changes
 with source, policy, inventory or operation. It can identify a handoff but
 cannot authenticate owner approval.
 
-TDAT keeps signing prerequisites, owner approval and Stable-promotion
-compatibility blocked. There is no authenticated TDAT approval producer for
-the exact candidate and each authorized operation, nor an authoritative
-candidate-to-Stable compatibility receipt. Run approved signing, protected
-integration, publication, Pages deployment and update-feed procedures through
-their existing owners. See [Release](RELEASE.md). `dev release doctor`
-validates the policy that keeps those adapters disabled.
+For `-Operation StablePromotion`, TDAT also binds the fingerprint to the hosted
+Stable head, release identity and package digests. Missing or unprotected branch
+data or incomplete published digests leave the fingerprint empty. A new Stable
+head or published package digest changes the next request fingerprint. An
+upgrade and migration receipt for that candidate and baseline is still required.
+
+After staging inventories, run `dev release verify-signing <id> -Json` to check
+the five download packages. Stage the published Stable universal APK under
+`.buildlog/tdat/releases/<id>/baseline/` using its published filename.
+The detailed audit reports the tag and package name. TDAT checks the staged
+APK against the hosted digest and compares its verified signer with the
+protected Android environment fingerprint and the approved signer pinned in
+`tools/dev/release_policy.json`. The pin was corroborated against the
+published `v1.0.20` APK and the protected Android signing environment.
+Signer rotation requires a reviewed policy update and independently verified
+rotation evidence.
+TDAT verifies GitHub-hosted build provenance for
+both platforms against the named workflows, Experimental ref and exact source
+commit. On Android it independently checks the APK signature and package
+against that confirmed fingerprint. The Windows policy requires build provenance for the unsigned
+Windows binaries. The command reads existing packages and evidence and reports
+per-file verification results. Play bundles and release metadata still follow
+their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
+and [Release](RELEASE.md).
+
+#### Build → Test → Owner confirmation → Release
+
+1. **Build.** Use TDAT to plan and checkpoint the candidate. Stage the exact
+   packages and preserve their inventory. The owner approves the exact Android
+   signing job in the protected `android-signing` environment. Windows
+   retains unsigned packages with verified build provenance.
+2. **Test.** Run candidate preflight, required CI and `dev release verify-signing`.
+   For app promotion, exercise Windows and Android upgrade and migration from
+   the published Stable packages in isolated environments. Put passing receipts
+   on the promotion PR with their tested baseline, candidate commit and package
+   digests. Include independent review when required. Reuse matching receipts
+   and regenerate evidence after a change to those inputs. Tooling-only
+   integration uses the applicable tooling checks and protected PR process.
+3. **Owner confirmation.** The owner confirms the behavior and reviews the
+   exact head, Stable base, package and compatibility evidence, and required CI.
+4. **Release.** After the owner authorizes promotion, merge the protected PR in GitHub
+   with normal protections. A Stable merge grants no authority to publish a
+   public release or deploy Pages or an update feed. Those require separate
+   explicit owner approval through their existing release procedures.
+
+After an interrupted merge, inspect the same GitHub PR for its merged state,
+head and recorded merge commit before taking any further action. Compare the
+recorded result with the protected target branch. Reuse the existing PR
+for an unresolved operation. Never open a replacement PR or initiate a
+corrective release merely because the first response was lost. Use
+`dev release rollback-plan <id>` to prepare recovery when necessary.
+
+The owner account used to approve and merge is the trust boundary. TDAT
+performs no privileged GitHub operation and grants no approval. The Android
+environment protects its signing job and secrets. It does not govern PR
+merges, Releases or Pages. GitHub records the merge actor and prevents a
+second merge of the same PR. It does not consume or attest an artifact-bound
+approval, prevent another authorized writer from merging, or enforce an
+owner-only merge with the current rulesets. Keep owner credentials out of
+untrusted automation, apply normal branch protections and never use a bypass
+to complete a release. Evidence review and separate publication authorization
+are maintainer responsibilities.
 
 ---
 
@@ -334,31 +391,20 @@ During automated tool execution on Windows, running `flutter` or `dart` without 
 
 ---
 
-## 6. Permanent Automation-First Workflow for AI Agents
+## 6. TDAT in the developer workflow
 
-All AI assistants (Gemini, Claude, Codex, Antigravity) working in the Todorbit repository must adhere to the following workflow:
+Use one command that answers the current question.
 
-```mermaid
-flowchart TD
-    Start([Task Assignment]) --> Doctor[1. Run 'dev doctor'<br/>Verify environment and locks]
-    Doctor --> Context[2. Run 'dev context <feature>'<br/>Acquire entrypoints, tokens, rules]
-    Context --> Implement[3. Focused Implementation<br/>Edit domain, data, or presentation]
-    Implement --> Impact[4. Run 'dev impact'<br/>Inspect minimal verification scope]
-    Impact --> Verify[5. Run 'dev verify changed'<br/>Fast verification with evidence reuse]
-    Verify --> Quality[6. Run 'dev screenshot <scenario>'<br/>Check responsive layout & 320dp]
-    Quality --> Clean[7. Run 'dev cleanup --dry-run'<br/>Verify disposable profiles cleaned]
-    Clean --> Done([Commit & Checkpoint])
-```
-
-1. **Start with Health Check:** Run `.\dev doctor` to verify toolchains, available RAM, and lack of conflicting lock files.
-2. **Acquire Feature Context:** Never search the codebase blind. Run `.\dev context <feature>` to receive exact file paths, architectural rules, design system tokens, applicable AI skills, and historical invariants.
-3. **Run Impact-Driven Verification:** Run `.\dev verify changed`. TDAT will automatically compute the affected features, check content-addressed evidence caches, reuse unchanged passes, and run only the necessary tests.
-4. **Verify UI Responsiveness:** For UI/UX changes, run `.\dev screenshot <scenario>` to verify 1080p desktop, 320dp mobile, and 150% text scaling layouts without manual clicking.
-5. **Add Regression Tests:** Every bug fix must include an automated regression test covering the failure mode.
-6. **Register New Tests:** Run `.\dev registry refresh` to register new tests and `.\dev registry validate` to confirm 0 unregistered tests.
-7. **Clean Ephemeral Artifacts:** Run `.\dev cleanup --dry-run` followed by `.\dev cleanup` to remove temporary build logs and disposable test profiles.
-
----
+- Find an unfamiliar feature with `dev context <feature>` or `dev context
+  search`. Run `dev doctor` for setup, toolchain or lock troubleshooting.
+- Run `dev verify changed` once when you need impact-selected checks.
+  It already runs the impact selector. For a known check, use a focused
+  feature, Quick or direct invocation. Use `-Resume` after interruptions.
+- Run screenshots or live scenarios when the change calls for that evidence.
+  Clean task-owned disposable artifacts when needed.
+- Refresh and validate the registry when changing registered paths.
+  Use task and handoff commands when work needs resumable state. Release
+  operations keep their own receipts and approval requirements.
 
 ## 7. Diagnostics Playbook & Exit Codes
 

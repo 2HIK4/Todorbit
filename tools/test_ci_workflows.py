@@ -32,6 +32,26 @@ def run_block(workflow, step):
 
 @unittest.skipUnless(BASH, 'Bash required for workflow shell contracts')
 class WorkflowShellTests(unittest.TestCase):
+    def test_skill_markdown_keeps_flutter_checks_scoped(self):
+        block = run_block('ci.yml', 'Evaluate changed paths')
+        block = re.sub(r'\$\{\{ github\.event\.pull_request\.(?:base|head)\.sha \}\}', r'synthetic-sha', block)
+        block = block.replace('${{ github.event_name }}', 'pull_request')
+        for file, expected in (
+            ('.agents/skills/ultimate-ui-ux/SKILL.md', 'false'),
+            ('.agents/skills/ultimate-ui-ux/references/design-standards.md', 'false'),
+            ('.agents/skills/ultimate-ui-ux/helper.py', 'true'),
+            ('lib/main.dart', 'true'),
+        ):
+            with self.subTest(file=file), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / 'scope'
+                env = dict(os.environ, GITHUB_OUTPUT=output.as_posix(),
+                           CHANGED_PATH='.agents/skills/ultimate-ui-ux/SKILL.md\n' + file)
+                script = 'git() { printf "%s\\n" "$CHANGED_PATH"; }\n' + block
+                completed = subprocess.run([BASH, '-e', '-c', script], env=env,
+                                           capture_output=True, text=True, timeout=10)
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertIn(f'run_flutter={expected}', output.read_text().splitlines())
+
     def test_each_declared_group_selects_exactly_one_worker(self):
         text = (ROOT / '.github/workflows/manual-verification.yml').read_text()
         groups = [line.strip()[3:-1] for line in text.splitlines()

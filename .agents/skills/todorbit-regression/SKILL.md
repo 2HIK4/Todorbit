@@ -5,16 +5,10 @@ description: Select and run risk-based Todorbit regression checks for Flutter UI
 
 # Todorbit regression
 
-Use `dev context search '<task description>'` when the feature key is unknown.
-Follow its test pointers through the curated feature pack and TDAT impact plan
-before selecting verification. See [repository context](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#repository-context).
-Use `dev help` for syntax and `dev diagnose last` or the failed run receipt
-for a scoped retry. Follow [verification recovery](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#verification-syntax-and-recovery).
-
-Use TDAT first and reuse matching evidence. Carry unfinished owner checks
-in the [cumulative manual acceptance ledger](../../../docs/MANUAL_ACCEPTANCE.md).
-Defer noncritical manual checks to the requested owner session. Close
-mandatory checks before releasing the affected artifacts.
+Select the smallest meaningful checks using [Testing](../../../docs/TESTING.md).
+Use TDAT context and impact when scope is unclear. Reuse matching receipts
+and diagnose failed checks before retrying. Carry required owner checks
+forward only when they need a separate session.
 
 For release to both legacy update channels, check the semantic tag,
 GitHub classification and signed Android version agreement. Apply the
@@ -80,7 +74,21 @@ checks separately.
 
 For SQLite, recurrence, and profile changes, include focused migration/round-trip or isolated in-memory/disposable-profile tests as appropriate. Preserve production data; never open or migrate the personal profile to test a change. For native IPC or widget rendering/input changes, build the native Release target, run `TodorbitWidget.exe --self-test` and `--capture-widgets`, inspect both Light and Dark (opaque and translucent) renders plus continuous pixel-scroll clipping/hit-testing, then follow the relevant manual checks in `docs/windows-widget.md` on an isolated profile. For update/installer changes, use `docs/SOFTWARE_UPDATES.md` and `docs/ACCEPTANCE.md`; verify package identity, helper failure paths, and disposable upgrade behavior before release claims (and ensure portable-update harnesses target `FLUTTER_RUNNER_WIN32_WINDOW` explicitly rather than `.NET Process.MainWindowHandle`, which can bind `UAC_InputIndicatorOverlayWnd` on Windows 11). For Windows Sandbox preparation of an enabled Smart Import release candidate, pass `-SmartImport` to `tools/prepare-windows-sandbox-acceptance.ps1` so `.todorbit` association verification and synthetic examples are staged alongside the normal candidate checksums.
 
-At integration or release checkpoints run `.\dev verify full` (or `flutter analyze --no-pub`, relevant `flutter test` coverage, `python -m unittest discover -s tools -p test_registry_sync.py`, `python -m unittest discover -s tools -p test_workspace_paths.py`, `python tools/check_security_hygiene.py`, and `python -m unittest discover -s tools -p "test_*.py"`), native and Windows Release builds, and packaged self-test as applicable. The exact build commands and profile setup are in `docs/DEVELOPMENT.md`. Run live Windows GUI checks (`.\dev runtime windows -LiveApp`) in an isolated profile when available, and distinguish live debug GUI, Release GUI, offscreen render (`.\dev screenshot`), Flutter test-harness persistence (`.\dev runtime windows`), widget test, and manual native checks in the report. For public documentation, feature catalogue, platform matrix, screenshot, or website changes, reconcile `README.md`, `docs/FEATURES.md`, `docs/PLATFORM_SUPPORT.md`, `docs/SCREENSHOTS.md`, and `website/dist/` against verified release source and checksums, run `python tools/dev/check-docs.py`, `python -m unittest discover -s tools -p test_public_readiness_hygiene.py`, `python website/verify.py`, and `python website/verify_live.py --preview`, and keep synthetic capture provenance explicit. When adding or moving tests, refresh and validate the registry (`.\dev registry --refresh`, `.\dev registry --validate`). Keep SPDX 2.3 SBOM generation (`tools/generate-sbom.py`), `THIRD_PARTY_NOTICES.md` parity in APKs/AABs, and GitHub Actions SHA pinning intact. Record failures and unverified items explicitly; update `docs/PROGRESS.md` after meaningful work.
+Use protected PR CI for integration. Run broader local suites, package builds
+or live platform checks when required by risk or the applicable release gate.
+For public documentation changes, verify the affected links and published
+claims. For release work, follow the candidate checks in the
+[release guide](../../../docs/RELEASE.md).
+
+For Release Manager rehearsals, use TDAT planning, preflight, start, pause,
+resume and report. Use the detailed audit for the hosted Stable baseline and
+`dev release verify-signing <id> -Json` for the Windows and Android download
+inventories from the exact candidate source. Record fixture results as
+simulation. For app promotion, attach exact candidate and baseline
+compatibility receipts to the protected Stable PR and follow the
+[release workflow](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--owner-confirmation--release).
+Only the owner authorizes app promotion and each public publication. Use
+GitHub's PR state for merge reconciliation.
 
 For an Android signing evidence run, reuse successful jobs at the exact source
 commit. Audit all downloaded APKs with `dev package Android -RequireArtifacts`,

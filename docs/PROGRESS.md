@@ -1,5 +1,44 @@
 # Progress
 
+## TDAT release authorization simplification
+
+- Retired the unused SSH approval, ledger and custom Stable merge executor.
+  TDAT keeps candidate evidence and checkpoints. Owner-authorized protected
+  GitHub PRs and the existing Android signing environment own production
+  authorization. See [Build → Test → Release](DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--release).
+- Stable does not yet contain TDAT's shared launcher, modules or verifier.
+  A tooling-only port of this change depends on that broader toolkit baseline.
+
+## TDAT Release Manager production-readiness checkpoint (2026-12-12)
+
+- Started `codex/tdat-release-production` from protected Experimental
+  `9c428c51a0c3d8fd1640a25511940bff566bf8d4`. PR #57 records the independent
+  sign-off for PR #56. This follow-up binds Stable promotion requests to the
+  hosted baseline and adds read-only exact-artifact signing verification.
+- **PASS (baseline rehearsal).** Plan `release-20261212-083703-9a8a97f9` used
+  the checkout's `1.0.20+57` version. All 13 simulated stages completed in
+  19.77 s. Resume took 4.91 s and reused all 13 outcomes without adding
+  attempts. Repeated preflight reused Governance receipt
+  `20261212-083637-8785`. Package configuration passed. Changed verification
+  was blocked because the baseline had no candidate-specific task receipt.
+  Audit, cleanup dry run and rollback planning preserved repository state.
+- **PASS (process termination rehearsal).** Plan
+  `release-20261212-084920-eaa5e5f5` on `fbbcc3e` recovered from an
+  actual worker termination at step 2. Resume completed all 13 stages in
+  18.02 s. The completed first stage remained at one attempt and the
+  abandoned stage completed on its second attempt.
+- **PASS (hosted observation).** `dev release audit -Detailed` observed
+  protected Stable head `31a156e42c7a4f6ee2755e99e74ad2535d60900b` and five
+  published package digests for `v1.0.20`.
+- **BLOCKED (P0-06).** The owner chose a dedicated SSH signing key and
+  confirmed unsigned Windows binaries with verified build provenance.
+  Enrollment needs the owner's public key. Protected approval consumption,
+  real-candidate signing verification and compatibility proof remain open.
+  See [Deferred verification](DEFERRED_VERIFICATION.md#tdat-release-manager-production-readiness-2026-12-12).
+- **NOT RUN.** Production signing, promotion, publication, Pages and update
+  feed mutation. AI token savings were unmeasured. Independent review is
+  required for the follow-up on the exact PR head.
+
 ## PR #56 correction sign-off (2026-12-11)
 
 - **PASS** for the independent review, local Governance and TDAT Changed

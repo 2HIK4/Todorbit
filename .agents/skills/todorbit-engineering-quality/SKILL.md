@@ -17,12 +17,12 @@ Treat rules by their strict level of authority:
 
 1. **Mandatory Safety Rules (Non-Negotiable)**:
    - **Zero Data Loss**: Never wipe, reset, drop, or overwrite SQLite tables, profile JSON files, user backups, or widget settings as an error recovery fallback.
-   - **Automation & Non-Interactive Safety**: All automated CLI operations, test harnesses, and scripts MUST execute non-interactively (`-NonInteractive` on PowerShell). Never invoke extensionless scripts (e.g. `flutter`, `dart` on Windows) via shell execution; strictly resolve explicit executables (`flutter.bat`, `dart.exe`). Never invoke `Process.Start` or `Start-Process` with `UseShellExecute = true` or trigger unassociated file handlers that spawn Windows "Pick an app" (`OpenWith.exe`) dialogs. Enforce explicit execution timeouts and bounded retries (max 2) with fail-closed diagnostics.
-   - **Domain Invariants & Test Expectation Integrity**: Identify authoritative domain invariants before changing behavior. Never create or trust tests that merely encode existing implementation bugs. Differentiate visual display constraints from persistence constraints (display clipping must never truncate persisted timestamps or user data). Verify fixes against legitimate edge cases (overnight spans, multi-day durations, recurrence). Always prove fixes with focused regression tests that fail on the defect and pass strictly after correction.
+   - **Automation & Non-Interactive Safety**: All automated CLI operations, test harnesses, and scripts MUST execute non-interactively (`-NonInteractive` on PowerShell). Never invoke extensionless scripts (e.g. `flutter`, `dart` on Windows) via shell execution; strictly resolve explicit executables (`flutter.bat`, `dart.exe`). Never invoke `Process.Start` or `Start-Process` with `UseShellExecute = true` or trigger unassociated file handlers that spawn Windows "Pick an app" (`OpenWith.exe`) dialogs. Enforce explicit execution timeouts and bounded retries (at most one automatic retry for a recoverable repository lock) with fail-closed diagnostics.
+   - **Domain Invariants & Test Expectation Integrity**: Identify authoritative domain invariants before changing behavior. Never create or trust tests that merely encode existing implementation bugs. Differentiate visual display constraints from persistence constraints (display clipping must never truncate persisted timestamps or user data). Verify fixes against legitimate edge cases (overnight spans, multi-day durations, recurrence). Use focused regression coverage where it protects a meaningful behavior gap.
    - **Forward-Compatible Migrations**: Schema alterations MUST be forward-migrated through explicit Drift migrations and verified in `MigrationGate`.
    - **CAS Task Concurrency**: All task writes MUST advance `updated_at` beyond the predecessor timestamp and check revision concurrency tokens via SQL compare-and-swap (CAS).
    - **Profile Isolation**: Never execute tests or debug builds against real production `%APPDATA%\TodoPilot` or personal accounts. Always use isolated, disposable profiles.
-   - **Portable Workspace & Worktree Verification**: Never assume a hardcoded directory or outdated workstation checkout path is current. Always resolve the active repository root via `git rev-parse --show-toplevel`, run `.\dev doctor` (which checks worktree isolation and `tools/test_workspace_paths.py`), and keep active configs, skills, and scripts repository-relative.
+   - **Portable Workspace & Worktree Verification**: Never assume a hardcoded directory or outdated workstation checkout path is current. Resolve the active Git root when workspace identity is unclear and keep configs, skills and scripts repository-relative.
    - **Atomic Multi-Record Mutations**: Operations touching multiple records or tables MUST execute inside an explicit SQLite transaction.
 
 2. **Recommended Engineering Practices (Strong Defaults)**:
@@ -30,7 +30,7 @@ Treat rules by their strict level of authority:
    - **Pure Domain Code**: `lib/domain/` MUST NOT import Flutter widgets or platform-native channels. Keep domain logic pure and deterministic.
    - **Presentation boundary**: Keep shared Flutter controls callback-driven. Route Todorbit visual changes through the [design system](../../../docs/UI_DESIGN_SYSTEM.md) and preserve the controller owners for drafts, planned dates, deadlines, and settings. Verify device-local appearance preferences stay outside portable sync payloads.
    - **Smallest Safe Diff**: Prefer localized, reversible edits over broad architectural overhauls. Never introduce parallel implementations or speculative abstractions just to reduce file line count.
-   - **Verified Root-Cause Fixes**: Diagnose the full caller graph and reproducible failure mechanism before modifying code. Band-aid checks (e.g. arbitrary null-coalescing or silent returns) hide architectural corruption.
+   - **Verified Root-Cause Fixes**: Identify affected callers and the failure mechanism before modifying code. Band-aid checks (e.g. arbitrary null-coalescing or silent returns) hide architectural corruption.
 
 3. **Optional Measured Optimizations**:
    - Only optimize when a bottleneck is confirmed by profiler evidence (DevTools, timeline traces, heap allocations). Never introduce complexity based on unmeasured performance hypotheses.
@@ -55,7 +55,7 @@ Do not load all documentation into context. Activate only the reference matching
 
 ### 1. Root-Cause Analysis & Bug Fixing
 - **Step 1: Reproduce**: Construct a minimal deterministic failing test or isolated command reproducing the symptom.
-- **Step 2: Trace Caller Graph**: Locate the authoritative data owner (`LifeRepository`, `AppController`, or native companion). Identify the exact sequence producing invalid state.
+- **Step 2: Trace Caller Graph**: Locate the affected data owner (`LifeRepository`, `AppController`, or native companion). Identify the exact sequence producing invalid state.
 - **Step 3: Fix at the Root**: Correct the defect where the invariant is broken, not at downstream display consumers.
 - **Step 4: Verify Boundary Invariants**: Verify that sibling consumers and undo/redo stacks remain unbroken.
 
@@ -71,8 +71,8 @@ Do not load all documentation into context. Activate only the reference matching
   - **Rule**: When adding shared capabilities, explicitly identify both platform entry points and record parity or intentional mobile exclusions.
 
 ### 3. Developer Tooling & Verification Policy
-- Before executing any verification, consult `docs/TEST_RUN_LEDGER.md` and `docs/TESTING.md`, and prefer TDAT (`.\dev doctor`, `.\dev context <feature>`, `.\dev impact`, `.\dev verify changed`).
-- When the feature key is unknown, start with `dev context search '<task description>'` before broad exploration. Use `dev context capabilities` to discover options, then read the requirements in the matched feature pack and open the relevant source directly.
+- Follow [Testing](../../../docs/TESTING.md) and use the smallest relevant check. Use TDAT when it saves discovery or verification work.
+- When ownership is unclear, use `dev context search '<task description>'` before broad exploration. Use `dev context capabilities` to discover options, then read the requirements in the matched feature pack and open the relevant source directly.
 - For release work, use the [TDAT Release Manager](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#release-manager) for planning, local receipts, artifact inventory, simulation and resumable handoff. Follow the Release guide for authenticated production operations.
 - Whenever adding, moving, or deleting tests or feature source paths, update `tools/dev/features.json` and `tools/dev/feature_contexts.json`, then run `.\dev registry --refresh` and `.\dev registry --validate` (enforced by CI via `tools/test_registry_sync.py`).
 - Choose the smallest risk-based check:

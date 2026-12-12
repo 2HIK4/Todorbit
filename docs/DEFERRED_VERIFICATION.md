@@ -1,5 +1,17 @@
 # Deferred Verification Backlog
 
+## TDAT Release Manager production readiness (2026-12-12)
+
+- **BLOCKED — app signing and compatibility evidence.** For a future app
+  candidate, verify the exact signed Android APKs and Play bundle, the Windows
+  build provenance, and isolated upgrade and migration from current Stable.
+  The owner reviews the receipts on the exact protected Stable PR. Follow the
+  [Build → Test → Release workflow](DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--release).
+- Source-only tooling integration follows the protected PR and scoped
+  verification process. A tooling PR needs no app version change, new packages,
+  or public release. Production publication and deployment remain separate
+  owner decisions.
+
 ## TDAT Release Manager continuation (2026-12-11)
 
 - **BLOCKED** for automatic production operations until a trusted producer can attest the exact source, artifact digests and authorized action. Offline signing and independent signer validation remain with the existing release owners.

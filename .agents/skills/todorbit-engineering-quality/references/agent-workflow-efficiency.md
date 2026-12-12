@@ -9,7 +9,8 @@ This reference guides AI coding agents (Codex, Gemini Antigravity) to operate wi
 Excessive context consumption degrades agent reasoning, wastes token budget, and causes hallucinations.
 
 ### Rules of Engagement:
-1. **Start with the Map**: Always consult `docs/ARCHITECTURE_MAP.md` first to locate feature entry points. Never read the entire `docs/` folder or scan repository trees broadly.
+1. **Start with Known Source**. Use the architecture map or TDAT context if ownership is unclear.
+
 2. **Targeted Search**:
    - Use `git grep -n` or bounded `rg -n` scoped to specific subdirectories (e.g. `lib/features/calendar/`).
    - Strictly exclude `.dart_tool/`, `build/`, `.buildlog/`, `windows/flutter/ephemeral/`, and dependencies.
@@ -29,20 +30,10 @@ Excessive context consumption degrades agent reasoning, wastes token budget, and
 
 ## 2. Test Ledger Lookup & Pass Reuse Policy
 
-Before running any test or build command, follow `docs/TESTING.md` and `docs/TEST_RUN_LEDGER.md`:
-
-### Invariants:
-1. **Never Rerun Solely Because a Task Started**: An unedited boundary does not invalidate previous passes.
-2. **Compare 4 Fingerprints**:
-   - Source code hash/manifest of affected files.
-   - Assertions executed.
-   - Dependencies and configuration.
-   - Host environment.
-3. **Reuse Valid Passes**: If the boundary code is unchanged, reuse the recorded pass from `docs/TEST_RUN_LEDGER.md`.
-4. **Record Invalidation Reason**: If rerunning, explicitly state what code change or failed hypothesis invalidated the prior result.
-5. **No Test Invention**: Never label an unexecuted command as "Passed". Record unverified areas explicitly as "Pending" or "Manual".
-
----
+Follow [Testing](../../../../docs/TESTING.md) for check selection. Use TDAT
+receipt matching when available. If reusing evidence manually, verify source,
+assertions, dependencies/configuration and environment. Reuse a PR or receipt
+for ordinary results. Record durable evidence for critical or release handoffs.
 
 ## 3. Git Discipline & Safe Checkpoints
 

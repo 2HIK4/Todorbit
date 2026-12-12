@@ -336,6 +336,16 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
 
     def test_inventory_rejects_edited_record_with_original_inventory_hash(self):
         self._package_fixture("print('{\"passed\": true}')\n")
+        (self.repo / "tools/prepare-android-release.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "try:\n Path(sys.argv[2]).write_bytes(b'replacement')\n"
+            "except PermissionError:\n sys.exit(0)\n"
+            "raise SystemExit('Package was writable during metadata verification')\n",
+            encoding="utf-8",
+        )
+        self.git("add", "tools/prepare-android-release.py")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Exercise metadata read lock")
         plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
         state = self.repo / ".buildlog/tdat/releases" / plan["Id"]
         directory = state / "packages/Android"
@@ -368,6 +378,202 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
         self.assertTrue(cleanup["DryRun"])
         self.assertEqual(cleanup["StorageRecoveredBytes"], 0)
         self.assertEqual(self.git("status", "--porcelain"), before)
+
+    def test_stable_promotion_request_requires_and_binds_current_baseline(self):
+        result = self.run_ps("""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+$plan = New-ReleasePlan -Track Stable -Version 1.2.4 -Build 5
+& (Get-Module Release) {
+    param($releaseId)
+    $script:fixtureBranch = @{ name='main'; protected=$true; commit=@{ sha=('a' * 40) } }
+    $script:fixtureRelease = @{
+        id=78; tag_name='v1.2.3'; draft=$false; prerelease=$false
+        assets=@(foreach ($suffix in @('win-x64-setup.exe','win-x64-portable.zip',
+                'android-universal.apk','android-arm64.apk','android-x64.apk')) {
+            @{ name="Todorbit-1.2.3-$suffix"; state='uploaded'; digest=('sha256:' + 'b' * 64) }
+        })
+    }
+    function Invoke-ReleaseCheck($name, $tool, $arguments) {
+        if ($tool -cne 'gh.exe' -or $arguments[2] -cne 'github.com') { throw 'Unexpected host' }
+        $data = switch -CaseSensitive ($arguments[-1]) {
+            'repos/2HIK4/Todorbit/branches/main' { $script:fixtureBranch }
+            'repos/2HIK4/Todorbit/releases/latest' { $script:fixtureRelease }
+            default { throw 'Unexpected upstream endpoint' }
+        }
+        [pscustomobject]@{ Status='PASS'; Output=($data | ConvertTo-Json -Depth 8 -Compress) }
+    }
+    function Invoke-ReleaseArtifactInventory($id, $platform, [switch]$Verify) {
+        [pscustomobject]@{
+            Status='Passed'; InputFingerprint=(Get-ReleaseEvidenceContext).Fingerprint
+            InventoryHash=(Get-ReleaseTextHash $platform)
+        }
+    }
+    $script:fixtureDrift = $false
+    function Test-ReleaseArtifactSnapshot($plan, $inventory) { return -not $script:fixtureDrift }
+    function Lock-ReleaseArtifactInputs($context, $inventories, $locks) {}
+
+    $initial = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets = @($script:fixtureRelease.assets[4..0])
+    $reordered = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = 'c' * 40
+    $updatedHead = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $updatedAsset = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $published = Get-ReleaseApprovalRequest $releaseId -Operation Publish
+    $script:fixtureBranch.protected = $false
+    $unprotected = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.protected = $true
+    $script:fixtureRelease.assets[0].digest = 'unavailable'
+    $missingDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = @('sha256:' + 'd' * 64)
+    $arrayDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureBranch.commit.sha = @('c' * 40)
+    $arrayCommit = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = ('c' * 40) + [char]10
+    $newlineCommit = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = 'c' * 40
+    $script:fixtureRelease.assets[0].digest += [char]10
+    $newlineDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureRelease.id = @(78)
+    $arrayReleaseId = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.id = 78
+    $script:fixtureDrift = $true
+    $changed = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    @($initial,$reordered,$updatedHead,$updatedAsset,$published,$unprotected,$missingDigest,
+        $arrayDigest,$arrayCommit,$newlineCommit,$newlineDigest,$arrayReleaseId,$changed) |
+        ConvertTo-Json -Depth 8
+} $plan.Id
+""")
+        requests = json.loads(result)
+        initial, reordered, updated_head, updated_asset, publish = requests[:5]
+        self.assertEqual(initial["StableBaseline"]["Tag"], "v1.2.3")
+        self.assertEqual(len(initial["StableBaseline"]["Packages"]), 5)
+        self.assertEqual(len(initial["RequestFingerprint"]), 64)
+        self.assertIn("exact protected Stable PR", initial["Blocker"])
+        self.assertIn("separately from any Stable merge", publish["Blocker"])
+        self.assertEqual(initial["StableCompatibilitySnapshot"]["stable"], initial["StableBaseline"]["Fingerprint"])
+        self.assertIsNone(requests[-1]["StableCompatibilitySnapshot"])
+        self.assertEqual(initial["RequestFingerprint"], reordered["RequestFingerprint"])
+        self.assertEqual(len({r["RequestFingerprint"] for r in (initial, updated_head, updated_asset, publish)}), 4)
+        for blocked in requests[5:-1]:
+            self.assertIsNone(blocked["RequestFingerprint"])
+            self.assertIn("protected Stable head", blocked["Blocker"])
+        self.assertIsNone(requests[-1]["RequestFingerprint"])
+        self.assertIn("Candidate packages or source changed", requests[-1]["Blocker"])
+        self.assertTrue(all(not request["Authorized"] for request in requests))
+
+    def test_signing_verification_checks_each_artifact_and_never_grants_authority(self):
+        result = self.run_ps("""
+Import-Module ./tools/dev/modules/Release.psm1 -DisableNameChecking
+$plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
+& (Get-Module Release) {
+    param($plan)
+    $root = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/packages"
+    $windows = Join-Path $root 'Windows'
+    $android = Join-Path $root 'Android'
+    $null = New-Item -ItemType Directory -Path $windows,$android -Force
+    foreach ($name in 'setup.exe','portable.zip') {
+        Set-Content -LiteralPath (Join-Path $windows "Todorbit-1.2.3+4-win-x64-$name") -Value $name
+    }
+    foreach ($abi in 'universal','arm64','x64') {
+        Set-Content -LiteralPath (Join-Path $android "Todorbit-1.2.3-android-$abi.apk") -Value $abi
+    }
+    $baseline = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/baseline"
+    $null = New-Item -ItemType Directory -Path $baseline
+    $priorName = 'Todorbit-1.2.2-android-universal.apk'
+    $priorApk = Join-Path $baseline $priorName
+    Set-Content -LiteralPath $priorApk -Value 'synthetic published baseline'
+    $priorDigest = 'sha256:' + (Get-ReleaseFileHash $priorApk)
+    function Get-ReleaseStableBaseline {
+        [pscustomobject]@{ Tag='v1.2.2'; Fingerprint=('b' * 64); Packages=@(
+            [pscustomobject]@{ Name=$priorName; Digest=$priorDigest }
+        ) }
+    }
+    function Get-ReleasePolicy {
+        [pscustomobject]@{ ApprovedAndroidSignerSha256=('a' * 64) }
+    }
+    function Invoke-ReleaseArtifactInventory($id, $platform, [switch]$Verify) {
+        $snapshot = Get-ReleaseArtifactInventory $plan $platform
+        $identity = Get-ReleaseTextHash (ConvertTo-Json -InputObject @($snapshot.Artifacts) -Depth 5 -Compress)
+        [pscustomobject]@{
+            Status='Passed'; InputFingerprint=(Get-ReleaseEvidenceContext).Fingerprint
+            InventoryHash=$identity; Platform=$platform; Directory=$snapshot.Directory; Artifacts=$snapshot.Artifacts
+        }
+    }
+    $script:fixtureCalls = [Collections.Generic.List[string]]::new()
+    $script:fixtureFailure = $null
+    $script:blockedWrite = $false
+    $script:fixtureAndroidPackage = Join-Path $android 'Todorbit-1.2.3-android-x64.apk'
+    function Invoke-ReleaseCheck($name, $tool, $arguments) {
+        $script:fixtureCalls.Add($name)
+        $status = if ($script:fixtureFailure -eq $name) { 'FAIL' } else { 'PASS' }
+        switch ($name) {
+            'android-certificate-fingerprint' {
+                $digest = if ($script:fixtureFailure -eq 'changed-pin-and-signer') { 'c' * 64 } else { 'a' * 64 }
+                return [pscustomobject]@{ Status=$status; Output=$digest }
+            }
+            'published-android-signer' {
+                if ($tool -cne 'python.exe' -or $arguments[1] -cne 'signer-fingerprint' -or
+                    $arguments[-1] -cne $priorApk) { throw 'Wrong baseline signer input' }
+                $digest = if ($script:fixtureFailure -in @('changed-signer','changed-pin-and-signer')) {
+                    'c' * 64
+                } else { 'a' * 64 }
+                return [pscustomobject]@{ Status=$status; Output=$digest }
+            }
+            'artifact-provenance' {
+                $workflow = if ($arguments[2].EndsWith('.apk')) { 'android-release.yml' } else { 'windows-ci.yml' }
+                if ($tool -cne 'gh.exe' -or $plan.SourceCommit -cnotin $arguments -or
+                    "2HIK4/Todorbit/.github/workflows/$workflow" -cnotin $arguments -or
+                    'refs/heads/feature/todorbit-beta27-refinement' -cnotin $arguments -or
+                    '--deny-self-hosted-runners' -cnotin $arguments) { throw 'Missing provenance constraints' }
+                if ($script:fixtureFailure -eq 'change-artifact') {
+                    try { [IO.File]::AppendAllText($script:fixtureAndroidPackage, 'changed concurrently') }
+                    catch {
+                        $script:blockedWrite = $true
+                        $status = 'FAIL'
+                    }
+                }
+            }
+            'android-apk-signature' {
+                if ($tool -cne 'python.exe' -or $arguments[1] -cne 'signed-metadata' -or
+                    $arguments[-1] -cne ('a' * 64)) { throw 'Missing signer pin' }
+            }
+            default { throw 'Unexpected verifier' }
+        }
+        [pscustomobject]@{ Status=$status }
+    }
+    $passed = Invoke-ReleaseSigningVerification $plan.Id
+    $calls = $script:fixtureCalls.ToArray()
+    $failures = @(foreach ($boundary in 'android-certificate-fingerprint','changed-signer','changed-pin-and-signer',
+            'artifact-provenance','android-apk-signature','change-artifact') {
+        $script:fixtureFailure = $boundary
+        Invoke-ReleaseSigningVerification $plan.Id
+    })
+    $script:fixtureFailure = $null
+    $exclusive = [IO.File]::Open($priorApk, 'Open', 'ReadWrite', 'None')
+    try { $unreadable = Invoke-ReleaseSigningVerification $plan.Id }
+    finally { $exclusive.Dispose() }
+    [pscustomobject]@{
+        Fixture=$passed; CheckCalls=$calls; Failures=$failures
+        BlockedWrite=$script:blockedWrite; UnreadableBaseline=$unreadable
+    } | ConvertTo-Json -Depth 8
+} $plan
+""")
+        report = json.loads(result)
+        self.assertEqual(report["Fixture"]["Status"], "Passed", report["Fixture"])
+        self.assertFalse(report["Fixture"]["ProductionAuthorized"])
+        self.assertEqual(len(report["Fixture"]["Checks"]), 8)
+        self.assertEqual(report["CheckCalls"].count("artifact-provenance"), 5)
+        self.assertEqual(report["CheckCalls"].count("android-apk-signature"), 3)
+        self.assertTrue(report["BlockedWrite"])
+        self.assertIn("differs from the reviewed policy", report["Failures"][2]["Detail"])
+        self.assertEqual(report["UnreadableBaseline"]["Status"], "Blocked")
+        self.assertIn("file is in use", report["UnreadableBaseline"]["Detail"])
+        self.assertIn("Todorbit-1.2.2-android-universal.apk", report["UnreadableBaseline"]["Detail"])
+        self.assertTrue(all(row["Status"] == "Blocked" and not row["ProductionAuthorized"]
+                            for row in report["Failures"]))
 
     def test_plan_recognizes_cross_worktree_resource_and_git_locks(self):
         self.git("worktree", "add", "--detach", ".buildlog/linked", "HEAD")
@@ -428,12 +634,13 @@ class TestReleaseExecution(TdatFixture):
         return process
 
     def _wait_execution(self, release_id, predicate, timeout=40):
-        deadline = time.time() + timeout
+        deadline = time.monotonic() + timeout
         last = None
-        while time.time() < deadline:
+        while time.monotonic() < deadline:
             try:
                 last = self._execution(release_id)
-            except (FileNotFoundError, KeyError, json.JSONDecodeError):
+            except (FileNotFoundError, PermissionError, KeyError, json.JSONDecodeError):
+                # Windows can briefly deny a read while the checkpoint is atomically replaced.
                 last = None
             if last and predicate(last):
                 return last
@@ -559,7 +766,7 @@ class TestReleaseExecution(TdatFixture):
 
     def test_pause_and_resume(self):
         release = self.dev("release", "plan", "Experimental")
-        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 3000}})
+        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 5000}})
         process = self._start_async("release", "start", release["Id"])
         self._wait_execution(release["Id"], lambda execution: any(
             step["Id"] == "step-2" and step["Status"] == "Running" for step in execution["Steps"]))
