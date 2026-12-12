@@ -1,13 +1,13 @@
 # Progress
 
-## TDAT owner-side approval continuation
+## TDAT release authorization simplification
 
-- Draft PR #59 now carries the supplied owner public-key pin and an owner-side
-  Stable-promotion ledger. The isolated rehearsal covers authenticated
-  compatibility, content binding, expiry, invalidation and concurrent replay.
-- Protected installation, real-candidate signatures and compatibility
-  receipts, and production adapter integration remain open. See
-  [Deferred verification](DEFERRED_VERIFICATION.md#tdat-release-manager-production-readiness-2026-12-12).
+- Retired the unused SSH approval, ledger and custom Stable merge executor.
+  TDAT keeps candidate evidence and checkpoints. Owner-authorized protected
+  GitHub PRs and the existing Android signing environment own production
+  authorization. See [Build → Test → Release](DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--release).
+- Stable does not yet contain TDAT's shared launcher, modules or verifier.
+  A tooling-only port of this change depends on that broader toolkit baseline.
 
 ## TDAT Release Manager production-readiness checkpoint (2026-12-12)
 

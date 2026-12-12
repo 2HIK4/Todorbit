@@ -157,9 +157,13 @@ authorization and the applicable release gates. Preserve branch protections.
 
 Use [TDAT Release Manager](DEVELOPER_AUTOMATION_TOOLKIT.md#release-manager)
 for deterministic planning, evidence inspection, simulation, artifact inventory
-and handoff. Apply production authority and approvals through the existing
-release owners. A TDAT simulation or local inventory carries no production
-authority.
+and handoff. For app promotion, the owner authorizes the reviewed candidate
+by merging the exact protected Stable PR in GitHub after the required evidence
+and CI pass. Public publication and deployment each require separate explicit
+owner authorization. Signing environment approval applies to its signing job.
+A TDAT simulation or local inventory carries no production authority. A
+tooling-only PR may use normal protected integration when explicitly authorized
+and independently shown to exclude app release changes.
 
 ### J. Review independently when warranted
 

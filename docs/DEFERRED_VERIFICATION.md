@@ -2,33 +2,15 @@
 
 ## TDAT Release Manager production readiness (2026-12-12)
 
-- **BLOCKED — protected activation.** The supplied public SSH key and derived
-  fingerprint are staged for review. The owner-side helper verifies the
-  pinned signature, expires and invalidates requests, and reserves each
-  operation and source once in a durable ledger. The Stable adapter now binds
-  reservation and reconciliation to an exact protected PR. Independent review,
-  owner-controlled enrollment and the exclusive GitHub update rule remain open. See
-  [owner-side approval](DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval).
-- **BLOCKED — signing gate.** `dev release verify-signing <id> -Json` checks
-  the five GitHub download packages and corroborates the Android signer with
-  the staged Stable universal APK. Verify the Play bundle and attested
-  release metadata in the existing workflow. A protected consumer and a
-  real-candidate run of the TDAT verification path are still required.
-- **BLOCKED — Stable compatibility.** The detailed audit and promotion
-  request observe the protected Stable head and published release digests.
-  Run the required candidate upgrade and migration scenarios on isolated
-  Windows and Android installations. Bind receipts to the original packages,
-  candidate packages and source, then recheck the live baseline before the
-  protected operation. Bind authorization to any other operation inputs,
-  including Pages and update-feed payloads.
-- **BLOCKED — delivery.** Exact-head independent review and mandatory CI are
-  required before Experimental integration. Stable integration requires
-  explicit owner authorization and production evidence. Resume on
-  `codex/tdat-release-production` with `dev release audit -Detailed -Json`,
-  `dev release verify-signing <id> -Json` once real inventories exist, and
-  `dev task verify task-20261212-083846-7ceba4e9` for this worktree's candidate
-  verification. Use `-TimeoutSeconds 900` for the release tooling suite.
-  Retain the checkout and its receipts while gates are pending.
+- **BLOCKED — app signing and compatibility evidence.** For a future app
+  candidate, verify the exact signed Android APKs and Play bundle, the Windows
+  build provenance, and isolated upgrade and migration from current Stable.
+  The owner reviews the receipts on the exact protected Stable PR. Follow the
+  [Build → Test → Release workflow](DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--release).
+- Source-only tooling integration follows the protected PR and scoped
+  verification process. A tooling PR needs no app version change, new packages,
+  or public release. Production publication and deployment remain separate
+  owner decisions.
 
 ## TDAT Release Manager continuation (2026-12-11)
 

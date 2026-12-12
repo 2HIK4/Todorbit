@@ -187,108 +187,42 @@ per-file verification results. Play bundles and release metadata still follow
 their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
 and [Release](RELEASE.md).
 
-#### Owner-side Stable-promotion approval
+#### Build → Test → Release
 
-Run the owner-side tools on the owner's Windows executor, isolated from coding
-agents and their GitHub credentials. Use `C:\TDAT-Owner\Todorbit` for the
-reviewed checkout and `C:\TDAT-Owner\release-approvals.sqlite3` for the sole
-ledger. Preserve the ledger and its SQLite recovery files. Reconcile any
-interrupted reservation before operating again. A restored ledger must preserve
-all reservations, including unresolved ones.
+1. **Build.** Use TDAT to plan and checkpoint the candidate. Stage the exact
+   packages and preserve their inventory. The owner approves the exact Android
+   signing job in the protected `android-signing` environment. Windows
+   retains unsigned packages with verified build provenance.
+2. **Test.** Run candidate preflight, required CI and `dev release verify-signing`.
+   For app promotion, exercise Windows and Android upgrade and migration from
+   the published Stable packages in isolated environments. Put passing receipts
+   on the promotion PR with their tested baseline, candidate commit and package
+   digests. Include independent review when required. Reuse matching receipts
+   and regenerate evidence after a change to those inputs. Tooling-only
+   integration uses the applicable tooling checks and protected PR process.
+3. **Release.** The owner reviews the exact head, Stable base, package and
+   compatibility evidence, and required CI. Merge the protected PR in GitHub
+   with normal protections. A Stable merge grants no authority to publish a
+   public release or deploy Pages or an update feed. Those require separate
+   explicit owner approval through their existing release procedures.
 
-Give the dedicated GitHub App Contents write access only to Todorbit. On the
-owner executor, use its installation token for merges and a separate
-owner-admin credential for auditing the full ruleset, including bypass actors.
-Before arming promotion, remove agents' access to repo-write and administrator
-credentials. Those permissions can change a PR target or repository policy
-outside the executor. Keep existing Stable ruleset `28308507` active with its
-strict Actions CI Gate and PR merge rules. Remove its bypass entries. Add a
-separate update-only ruleset for `refs/heads/main`, with the dedicated App as
-the only actor permitted to merge updates through PRs. This restriction grants
-no exception to the separate CI, PR, deletion or force-push rules. The
-executor fails closed if either ruleset differs.
+After an interrupted merge, inspect the same GitHub PR for its merged state,
+head and recorded merge commit before taking any further action. Compare the
+recorded result with the protected target branch. Reuse the existing PR
+for an unresolved operation. Never open a replacement PR or initiate a
+corrective release merely because the first response was lost. Use
+`dev release rollback-plan <id>` to prepare recovery when necessary.
 
-In the protected owner terminal, stage only the public key in
-`C:\TDAT-Owner\owner-approval.pub`. Record a verification task before bringing
-the independently reviewed Experimental candidate into the owner checkout.
-Use the exact reviewed Experimental merge SHA after the protected merge.
-
-```powershell
-$root = 'C:\TDAT-Owner'
-$ledger = Join-Path $root 'release-approvals.sqlite3'
-git clone https://github.com/2HIK4/Todorbit.git "$root\Todorbit"
-Set-Location "$root\Todorbit"
-git switch -c tdat-owner-verified 9c428c51a0c3d8fd1640a25511940bff566bf8d4
-$task = (.\dev.cmd task start 'Owner Stable verification' -Json | ConvertFrom-Json).Id
-git fetch origin
-$head = Read-Host 'Exact reviewed Experimental merge SHA'
-git merge --ff-only $head
-ssh-keygen -lf "$root\owner-approval.pub" -E sha256
-python tools/dev/release_authorization.py --ledger $ledger enroll --confirm-fingerprint 'SHA256:lXSMBZf4ZckqUEmWATxHPzQPAv1BnBTUr1sTYb0MM00'
-.\dev.cmd verify governance
-.\dev.cmd task verify $task -TimeoutSeconds 900
-```
-
-Enrollment is exclusive and expects the fingerprint above. Create the Stable
-PR from the protected Experimental branch once it contains the intended
-Stable base. Stage the candidate packages and prior published universal APK
-as described above. Use the exact-source Windows build and
-[Android signed candidate workflow](ANDROID_RELEASE.md#unpublished-github-actions-candidate),
-and verify Play and release metadata through that procedure. A signing
-verification-only run is separate from the normal Android release-candidate
-lane. If the candidate version is already at the published floor, prepare the
-next approved app candidate before asking for normal release signing.
-
-Run the Windows and Android upgrade and migration checks against the actual
-published packages, and preserve their passing receipts. Create `receipts.json`
-containing the SHA-256 digests of those independently checked receipts under
-`windows-upgrade-and-migration` and `android-upgrade-and-migration`. The
-receipt index and operation payload use canonical JSON, sorted keys, compact
-separators, and one LF. The compatibility signature attests that both receipts
-passed for the exact snapshot.
-
-```powershell
-$packet = Join-Path $root 'promotion'
-$planId = Read-Host 'Verified candidate plan ID'
-$pr = [int](Read-Host 'Reviewed Stable PR number')
-$app = [int](Read-Host 'Dedicated promotion GitHub App ID')
-$key = Read-Host 'Owner SSH private-key path on this computer'
-New-Item -ItemType Directory -Path $packet -Force | Out-Null
-$request = .\dev.cmd release approval-request $planId -Operation StablePromotion -Json
-if ($LASTEXITCODE -ne 3) { throw 'Approval observation failed' }
-$request | Set-Content -Encoding ASCII "$packet\request.json"
-python tools/dev/release_authorization.py snapshot "$packet\request.json" "$packet\snapshot.json"
-python tools/dev/release_authorization.py promotion-payload "$packet\request.json" $pr "$packet\payload.json"
-python tools/dev/release_authorization.py compatibility-statement "$packet\snapshot.json" "$packet\receipts.json" "$packet\compatibility.json"
-ssh-keygen -Y sign -f $key -n 'tdat-stable-compatibility@todorbit' "$packet\compatibility.json"
-$env:TDAT_RULES_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Owner ruleset audit token' -AsSecureString)).Password
-python tools/dev/release_promotion.py --ledger $ledger --app-id $app context $planId "$packet\payload.json" "$packet\compatibility.json" "$packet\compatibility.json.sig" "$packet\context.json"
-python tools/dev/release_authorization.py --ledger $ledger issue "$packet\context.json" "$packet\approval.json" --compatibility "$packet\compatibility.json" --compatibility-signature "$packet\compatibility.json.sig"
-ssh-keygen -Y sign -f $key -n 'tdat-release-approval@todorbit' "$packet\approval.json"
-```
-
-Only the owner runs the two signing commands, after inspecting the snapshot,
-receipts, payload and approval. Stop on any command failure. The approval
-expires after one hour. When the exact Stable promotion is authorized, use
-the separate installation token and the same packet. The executor regenerates
-the TDAT evidence, checks protections and the PR, reserves the operation, and
-sends one merge with the expected head. It verifies the merge parents, tree
-and resulting Stable head before reporting `merged`.
-
-```powershell
-$env:TDAT_PROMOTION_TOKEN = [Net.NetworkCredential]::new('', (Read-Host 'Promotion App installation token' -AsSecureString)).Password
-python tools/dev/release_promotion.py --ledger $ledger --app-id $app promote $planId "$packet\payload.json" "$packet\compatibility.json" "$packet\compatibility.json.sig" "$packet\approval.json" "$packet\approval.json.sig"
-# If the result is ambiguous, observe it without a second merge.
-python tools/dev/release_promotion.py --ledger $ledger --app-id $app reconcile
-Remove-Item Env:\TDAT_PROMOTION_TOKEN,Env:\TDAT_RULES_TOKEN -ErrorAction SilentlyContinue
-```
-
-An unresolved reservation blocks every new promotion. A changed context
-invalidates an authentic approval on presentation. Use `invalidate <nonce>`
-for unused requests. To abandon an unresolved merge, close the Stable PR and
-keep it closed. Reconciliation records `closed-unmerged` only while Stable
-still equals the reserved base. The original nonce and source stay consumed.
-This adapter only merges a protected Stable PR.
+The owner account used to approve and merge is the trust boundary. TDAT
+performs no privileged GitHub operation and grants no approval. The Android
+environment protects its signing job and secrets. It does not govern PR
+merges, Releases or Pages. GitHub records the merge actor and prevents a
+second merge of the same PR. It does not consume or attest an artifact-bound
+approval, prevent another authorized writer from merging, or enforce an
+owner-only merge with the current rulesets. Keep owner credentials out of
+untrusted automation, apply normal branch protections and never use a bypass
+to complete a release. Evidence review and separate publication authorization
+are maintainer responsibilities.
 
 ---
 

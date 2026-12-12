@@ -358,13 +358,13 @@ function Update-ReleaseGateResults($Plan) {
             'Changed verification' { Get-ReleaseChangedEvidence }
             'Package configuration' { Get-ReleasePackageEvidence $Plan $context }
             'Signing prerequisites' {
-                New-ReleaseBlockedEvidence $gate 'Requires an authenticated offline signing handoff and independent signed-artifact verification.'
+                New-ReleaseBlockedEvidence $gate 'Use the protected Android signing workflow and verify the exact package provenance and signer evidence with dev release verify-signing.'
             }
             'Owner approval' {
-                New-ReleaseBlockedEvidence $gate 'No owner approval authority is configured for the exact source, verified artifact digests and production operations.'
+                New-ReleaseBlockedEvidence $gate 'The owner approves the exact operation in GitHub after reviewing the candidate evidence. TDAT does not grant production authorization.'
             }
             'Stable-promotion compatibility' {
-                New-ReleaseBlockedEvidence $gate 'Requires verified candidate-to-Stable compatibility, current published state and approval of this promotion.'
+                New-ReleaseBlockedEvidence $gate 'Review the Windows and Android upgrade and migration receipts against the current Stable baseline on the promotion PR.'
             }
         }
         }
@@ -1843,7 +1843,12 @@ function Get-ReleaseApprovalRequest {
                     windows=$windows.InventoryHash; android=$android.InventoryHash
                 }
             }
-            $result.Blocker = 'No authenticated mechanism is configured to approve this operation and candidate.'
+            $result.Blocker = switch ($Operation) {
+                'StablePromotion' { 'Owner action: review the candidate and compatibility evidence, then merge the exact protected Stable PR in GitHub.' }
+                'Publish' { 'Owner action: approve the exact public release and asset digests in GitHub separately from any Stable merge.' }
+                'SigningHandoff' { 'Owner action: approve the exact protected Android signing job in GitHub and verify the resulting package evidence.' }
+                default { 'Owner action: explicitly approve this separate deployment through its documented GitHub release procedure.' }
+            }
         }
         return $result
     } finally {
