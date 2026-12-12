@@ -207,6 +207,51 @@ void main() {
     expect(triggers, hasLength(portableSyncTables.length * 3));
   });
 
+  test('checklist Undo journals a recreation of the deleted UUID', () async {
+    final task = await repository.addTask(const TaskDraft(title: 'Packing'));
+    await repository.addChecklistItem(task.id, 'Water');
+    var item = (await repository.checklistItems()).single;
+    await repository.updateChecklistItem(item, done: true);
+    item = (await repository.checklistItems()).single;
+    await activate();
+
+    final deletion = await repository.removeChecklistItem(item);
+    expect(await repository.checklistItems(), isEmpty);
+    await repository.restoreChecklistItem(deletion);
+    final restored = (await repository.checklistItems()).single;
+    expect(restored.id, item.id);
+    expect(restored.done, isTrue);
+    expect(restored.position, item.position);
+    expect(restored.updatedAt.isAfter(item.updatedAt), isTrue);
+    final revisions = (await pending())
+        .where(
+          (entry) =>
+              entry['entity'] == 'task_checklist' &&
+              jsonDecode(entry['record_key'] as String)['id'] == item.id,
+        )
+        .toList();
+    expect(revisions, hasLength(3));
+    expect(revisions[1]['after_json'], isNull);
+    expect(revisions[2]['before_json'], isNull);
+    final payload = jsonDecode(revisions[2]['after_json'] as String) as Map;
+    expect(payload['created_at'], deletion.createdAt);
+    expect(payload['title'], item.title);
+    expect(revisions[2]['parent_id'], revisions[1]['operation_id']);
+    await expectLater(
+      repository.restoreChecklistItem(deletion),
+      throwsA(anything),
+    );
+    expect((await repository.checklistItems()).single.id, item.id);
+    final newerDeletion = await repository.removeChecklistItem(restored);
+    await expectLater(
+      repository.restoreChecklistItem(deletion),
+      throwsStateError,
+    );
+    expect(await repository.checklistItems(), isEmpty);
+    await repository.restoreChecklistItem(newerDeletion);
+    expect((await repository.checklistItems()).single.id, item.id);
+  });
+
   test(
     'mutation, revision ancestry and journal roll back as one transaction',
     () async {

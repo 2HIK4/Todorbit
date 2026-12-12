@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/features/workspace/checklist_item_dialog.dart';
+import 'package:life_manager/features/shared/checklist_entry.dart';
 import 'package:life_manager/features/workspace/task_composition_section.dart';
 import 'package:life_manager/domain/task_view_preferences.dart';
 
@@ -86,13 +87,14 @@ void main() {
         expect(text.maxLines, 2);
         expect(text.overflow, TextOverflow.ellipsis);
         expect(find.byType(SelectionArea), findsOneWidget);
-        if (find.text('Show more').evaluate().isNotEmpty) {
-          await tester.tap(find.text('Show more'));
+        if (width == 310) {
+          expect(find.byTooltip('Expand checklist item'), findsOneWidget);
+          await tester.tap(find.byTooltip('Expand checklist item'));
           await tester.pumpAndSettle();
           expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
-          await tester.ensureVisible(find.text('Show less'));
+          await tester.ensureVisible(find.byTooltip('Collapse checklist item'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Show less'));
+          await tester.tap(find.byTooltip('Collapse checklist item'));
           await tester.pumpAndSettle();
           expect(tester.widget<Text>(find.text(longText)).maxLines, 2);
         }
@@ -127,9 +129,74 @@ void main() {
     );
     expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
     expect(find.byType(SelectionArea), findsOneWidget);
-    expect(find.text('Show more'), findsNothing);
+    expect(find.byTooltip('Expand checklist item'), findsNothing);
     await tester.binding.setSurfaceSize(null);
   });
+
+  testWidgets(
+    'multiline entry grows to three lines and submits with desktop Enter',
+    (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final submitted = <String>[];
+      final field = find.byType(TextField);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              child: ChecklistEntry(
+                fieldKey: const ValueKey('entry'),
+                controller: controller,
+                tooltip: 'Add checklist item',
+                onAdd: () {
+                  submitted.add(controller.text);
+                  controller.clear();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final initialHeight = tester.getSize(field).height;
+      await tester.enterText(field, 'First line');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'First line\n');
+      expect(tester.getSize(field).height, greaterThan(initialHeight));
+      await tester.enterText(field, 'A\nB\nC');
+      await tester.pumpAndSettle();
+      final threeLines = tester.getSize(field).height;
+      final overflow = List.filled(20, longText).join(' ');
+      await tester.enterText(field, overflow);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(field).height, threeLines);
+
+      controller.value = const TextEditingValue(
+        text: 'composing',
+        selection: TextSelection.collapsed(offset: 9),
+        composing: TextRange(start: 0, end: 9),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(submitted, isEmpty);
+      await tester.enterText(field, 'A\nB');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(submitted, ['A\nB']);
+      expect(tester.getSize(field).height, initialHeight);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'checklist editor width follows viewport and stays fixed while typing',

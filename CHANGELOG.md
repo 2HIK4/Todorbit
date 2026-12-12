@@ -23,6 +23,11 @@
 
 ## Unreleased development
 
+- Task checklists support immediate item removal with Undo, multiline entry,
+  and drag or menu reordering. Checklist headers let you rename, add, move,
+  and collapse individual checklists. Checklist work is staged for Todorbit
+  Dev review.
+
 ## 1.0.19-beta.31+54 (Experimental)
 
 - Fix Sync apply-loop starvation past the 128-group cycle budget when blocked `recordConflict` groups coexist with unblocked groups, schedule automatic `SyncEngine` continuation after `_running` release without dropping `localOnly` watcher timers, propagate live `waiting` counts and immediate pairing UI states (`Setting up sync` / `Initial sync in progress`), and prevent untouched fresh profiles from emitting factory-default `portable_preferences` roots on workspace join.

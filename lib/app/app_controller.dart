@@ -927,8 +927,20 @@ class AppController extends ChangeNotifier {
     await refreshAfterLocalChange();
   }
 
-  Future<void> removeChecklistItem(TaskChecklistItem item) async {
-    await repository.removeChecklistItem(item);
+  Future<void> removeChecklistItem(
+    TaskChecklistItem item, {
+    void Function(DeletedChecklistItem)? onCommitted,
+  }) async {
+    final deletion = await repository.removeChecklistItem(item);
+    onCommitted?.call(deletion);
+    await refreshAfterLocalChange();
+  }
+
+  Future<void> reorderChecklistItem(
+    TaskChecklistItem item,
+    TaskChecklistItem target,
+  ) async {
+    await repository.reorderChecklistItem(item, target);
     await refreshAfterLocalChange();
   }
 

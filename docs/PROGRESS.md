@@ -1,5 +1,23 @@
 # Progress
 
+## Checklist interaction batch (2026-12-12)
+
+The `codex/checklist-ux` worktree is based on Experimental `f0bd77b`.
+Saved and draft checklists share grouped headers, scoped deletion Undo,
+multiline entry, and item ordering. Legacy items retain their IDs and creation
+metadata. Renaming or moving the legacy checklist creates its normal group
+record in a transaction. Undo advances the local revision and checks that Sync
+still recognizes the deletion. Schema and wire format remain compatible.
+
+The focused TDAT receipt is in
+`.buildlog/verify/20261212-123650-6754/result.json`. The Windows review candidate
+uses a dedicated `checklist-review-1.0.20-dev.2` artifact directory.
+OpenCode's branch edits a separate portion of the controller and adds an entry
+at the same changelog heading. Recheck the merged diff and CI after the other
+development branch lands. Owner acceptance remains open in
+[Manual acceptance](MANUAL_ACCEPTANCE.md#checklist-interaction-batch).
+
+
 ## TDAT release authorization simplification
 
 - Retired the unused SSH approval, ledger and custom Stable merge executor.

@@ -2,6 +2,7 @@ import 'test_privacy.dart';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/app/app_controller.dart';
@@ -9,6 +10,7 @@ import 'package:life_manager/data/app_database.dart';
 import 'package:life_manager/data/life_repository.dart';
 import 'package:life_manager/domain/models.dart';
 import 'package:life_manager/main.dart';
+import 'package:life_manager/features/workspace/checklist_groups_section.dart';
 import 'package:life_manager/features/workspace/task_editor.dart';
 import 'package:life_manager/features/workspace/task_details_view.dart';
 
@@ -56,6 +58,174 @@ void main() {
     }
   });
 
+  testWidgets(
+    'saved checklist removes immediately, preserves text undo and restores in order',
+    (tester) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repo = LifeRepository(database);
+      final task = await repo.addTask(const TaskDraft(title: 'Packing'));
+      for (final title in ['Map', 'Water', 'Food']) {
+        await repo.addChecklistItem(task.id, title);
+      }
+      final initial = await repo.checklistItems();
+      await repo.updateChecklistItem(initial[1], done: true);
+      final controller = AppController(repo);
+      await controller.refresh();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appControllerProvider.overrideWith((ref) => controller)],
+          child: MaterialApp(
+            theme: ThemeData(platform: TargetPlatform.windows),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ChecklistGroupsSection(taskId: task.id),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> remove(String title) async {
+        await tester.tap(find.byTooltip('Checklist actions for $title'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove item?'), findsNothing);
+      }
+
+      Future<void> ctrlZ() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await remove('Water');
+      expect(find.text('Water'), findsNothing);
+      await remove('Map');
+      expect((await repo.checklistItems()).map((i) => i.title), ['Food']);
+      expect(find.textContaining('Ctrl+Z'), findsOneWidget);
+
+      final field = find.byType(TextField);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.enterText(field, 'Draft');
+      await tester.pump(const Duration(milliseconds: 600));
+      await ctrlZ();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect((await repo.checklistItems()).map((i) => i.title), ['Food']);
+
+      tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode
+          .unfocus();
+      await tester.pump();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect((await repo.checklistItems()).map((i) => i.title), [
+        'Map',
+        'Food',
+      ]);
+      await ctrlZ();
+      final restored = await repo.checklistItems();
+      expect(restored.map((i) => i.id), initial.map((i) => i.id));
+      expect(restored.map((i) => i.position), initial.map((i) => i.position));
+      expect(restored[1].done, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'legacy and named checklists collapse independently and can move',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final repo = LifeRepository(database);
+      final task = await repo.addTask(const TaskDraft(title: 'Packing'));
+      await repo.addChecklistItem(task.id, 'Map');
+      final group = await repo.addChecklistGroup(task.id, 'Supplies');
+      await repo.addChecklistItem(task.id, 'Water', groupId: group.id);
+      await repo.addChecklistItem(task.id, 'Food', groupId: group.id);
+      final controller = AppController(repo);
+      await controller.refresh();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appControllerProvider.overrideWith((ref) => controller)],
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(platform: TargetPlatform.android),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(1.5)),
+                  child: SingleChildScrollView(
+                    child: ChecklistGroupsSection(taskId: task.id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Checklist')).dy,
+        lessThan(tester.getTopLeft(find.text('Supplies')).dy),
+      );
+      await tester.tap(find.text('Checklist'));
+      await tester.pumpAndSettle();
+      expect(find.text('Map'), findsNothing);
+      expect(find.text('Water'), findsOneWidget);
+
+      final items = await repo.checklistItems();
+      final water = items.firstWhere((i) => i.title == 'Water');
+      final food = items.firstWhere((i) => i.title == 'Food');
+      final row = find.byKey(ValueKey(water.id));
+      final dragHandle = find.descendant(
+        of: row,
+        matching: find.byTooltip('Drag to reorder'),
+      );
+      final gesture = await tester.startGesture(tester.getCenter(dragHandle));
+      await gesture.moveBy(const Offset(0, 25));
+      await tester.pump();
+      await gesture.moveTo(
+        tester.getBottomRight(find.byKey(ValueKey(food.id))) -
+            const Offset(15, -40),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        (await repo.checklistItems())
+            .where((i) => i.groupId == group.id)
+            .map((i) => i.title),
+        ['Food', 'Water'],
+      );
+
+      await tester.tap(find.byTooltip('Checklist actions: Supplies'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move up'));
+      await tester.pumpAndSettle();
+      expect((await repo.checklistGroups()).map((g) => g.title), [
+        'Supplies',
+        'Checklist',
+      ]);
+      final map = (await repo.checklistItems()).singleWhere(
+        (i) => i.title == 'Map',
+      );
+      expect(map.id, items.singleWhere((i) => i.title == 'Map').id);
+      expect(map.groupId, (await repo.checklistGroups()).last.id);
+      expect(find.text('Map'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('task details add a checklist item and a real subtask', (
     tester,
   ) async {
@@ -83,7 +253,7 @@ void main() {
       await tester.tap(find.text('Course'));
       await tester.pumpAndSettle();
       expect(find.text('Task Details'), findsOneWidget);
-      final checklist = find.widgetWithText(TextField, 'New checklist item');
+      final checklist = find.byKey(const ValueKey('saved-checklist-entry'));
       final editorScroll = find
           .descendant(
             of: find.byType(TaskDetailsView),

@@ -65,6 +65,15 @@ changes from Beta 31.
 | **F05** | **Reusable Task, Project & Recurring Routine Templates**<br>Save existing task/project definitions (`showSaveTemplateDialog`), apply templates with target scheduling (`TemplatesDialog`) | Reuse structured task/project definitions for recurring workflows without duplicating completion or attachment state. Save a recurring routine template and apply it relative to a new start date. | Windows, Android | Released in Experimental | [templates_dialog.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/lib/features/templates/templates_dialog.dart), [template_repository.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/lib/data/template_repository.dart)<br>Tests: [template_repository_test.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/test/template_repository_test.dart) | Templates intentionally omit attachments, checklists, subtasks, work history, and external links. |
 | **F06** | **Recoverable Archive & Trash (`ArchiveTrashDialog`)**<br>Separate Archive and Trash tabs, multi-select restore or permanent deletion, 30-day retention display, linked-record safeguards | Recover accidentally deleted tasks, categories, projects, events, sessions, or series before confirming permanent purge. Restore an individual archived task or a recurring series. | Windows, Android | Released in Experimental | [trash.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/lib/domain/trash.dart), [trash_dialog.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/lib/features/workspace/trash_dialog.dart), [trash_repository.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/lib/data/trash_repository.dart)<br>Tests: [trash_repository_test.dart](https://github.com/2HIK4/Todorbit/blob/253f4ed560018bfbb9acc9f1e110c823c77041d1/test/trash_repository_test.dart) | The 30-day indicator is informational. Permanent purge requires confirmation. |
 
+**F03 in Todorbit Dev review.** The task editor and details view put the
+default checklist first on existing data. Use a checklist's menu to rename,
+add, or move a checklist, and its header to collapse it independently. Use the
+item handle or **Move up** and **Move down** to reorder items. **Remove** offers
+**Undo** in the bottom notification and Ctrl+Z on Windows while the checklist
+has focus. On Windows, Enter adds an item and Shift+Enter inserts a newline.
+On Android, the multiline keyboard inserts newlines and the plus button adds
+the item. The separate Subtasks section retains its existing actions.
+
 ---
 
 ## 2. Workspace Views, Navigation & Search (`5`)

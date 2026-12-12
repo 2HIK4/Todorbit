@@ -1,5 +1,16 @@
 # Deferred Verification Backlog
 
+## Checklist interaction batch (2026-12-12)
+
+- **NOT RUN** for consolidated owner acceptance and physical Android and
+  Windows input. Use [Checklist interaction batch](MANUAL_ACCEPTANCE.md#checklist-interaction-batch).
+- **NOT RUN** for the broad local TDAT Changed run. The impact plan selects
+  transitive suites through shared task composition, Sync and shortcut code.
+  Run the required CI checks on the protected development PR before merge.
+  Review the Checklist Undo journal test and source independently as part of
+  the PR review.
+
+
 ## TDAT Release Manager production readiness (2026-12-12)
 
 - **BLOCKED — app signing and compatibility evidence.** For a future app

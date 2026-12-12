@@ -1,5 +1,28 @@
 # Persistent test run ledger
 
+## Checklist interaction batch (2026-12-12)
+
+- **PASS** for `dev verify feature checklists -Resume` at 12:39 +03:00 on the
+  `codex/checklist-ux` patch from `f0bd77b`. The TDAT receipt
+  `.buildlog/verify/20261212-123650-6754/result.json` includes format, static
+  analysis, 46 tests across six suites, and the whitespace check. The
+  composition and Sync journal suites reused matching receipts from
+  `.buildlog/verify/20261212-123131-1693/result.json`. The Sync test proves
+  creation metadata and the original UUID survive recreation, and a
+  superseded deletion cannot be replayed.
+- **PASS** for three TDAT offscreen renders (1080p, compact desktop, and
+  320 dp dark at 150% text). The updated label fits the compact input.
+  Capture log: .buildlog/verify/bounded-logs/proc-20261212-124000-8428.log.
+- **PASS** for eight shared Calendar Undo/Redo shortcut cases. Receipt:
+  .buildlog/verify/20261212-124023-3882/result.json.
+- **BLOCKED** for `dev runtime android -Json`. The host reported no online
+  16 KiB emulator and no verified candidate APK. Narrow-screen, text scaling
+  and touch-handle checks ran in Flutter host widgets.
+- **NOT RUN** for the broad local Changed plan. Defer the transitive suites
+  to the protected development PR and record the owner device/native input
+  checks separately.
+
+
 ## PR #56 independent review corrections
 
 - **FAIL** on `742a91c` with regression assertions for preflight source drift,

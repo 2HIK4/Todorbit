@@ -1,3 +1,11 @@
+/// The stored creation timestamp survives deletion and recreation verbatim.
+class DeletedChecklistItem {
+  const DeletedChecklistItem(this.item, this.createdAt, {this.syncRevision});
+  final TaskChecklistItem item;
+  final String createdAt;
+  final ({String workspace, String revision})? syncRevision;
+}
+
 class TaskChecklistItem {
   const TaskChecklistItem({
     required this.id,

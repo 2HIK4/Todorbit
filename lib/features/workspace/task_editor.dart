@@ -31,7 +31,6 @@ import '../widget/native_widget_service.dart';
 import 'task_notification_field.dart';
 import '../../domain/task_view_preferences.dart';
 import '../shared/icon_picker.dart';
-import '../shared/checklist_entry.dart';
 import '../shared/inline_spelling_controller.dart';
 import '../../domain/recurrence.dart';
 import '../scheduling/session_editor.dart';
@@ -43,7 +42,6 @@ import '../time_tracking/time_tracking_dialog.dart';
 import '../templates/templates_dialog.dart';
 import 'series_editor.dart';
 import 'task_composition_section.dart';
-import 'checklist_item_dialog.dart';
 import 'composition_text.dart';
 import 'progressive_plan_dialog.dart';
 
@@ -109,8 +107,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
   late final TextEditingController recurrenceInterval;
   late final TextEditingController recurrenceCount;
   late final TextEditingController progressiveSteps;
-  late final InlineSpellingController checklistEntry;
-  final List<String> draftChecklist = [];
   List<DraftTaskResource> draftResources = [];
   List<DraftChecklistGroup> draftChecklistGroups = [];
   final List<_DraftSubtask> draftSubtasks = [];
@@ -158,7 +154,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     recurrenceInterval.text,
     recurrenceCount.text,
     progressiveSteps.text,
-    checklistEntry.text,
     status.name,
     priority,
     categoryId,
@@ -174,7 +169,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     alarmForFamily,
     schedulingLocked,
     iconKey,
-    draftChecklist,
     [
       for (final group in draftChecklistGroups) [group.title, group.items],
     ],
@@ -304,9 +298,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     recurrenceInterval = TextEditingController(text: '1');
     recurrenceCount = TextEditingController();
     progressiveSteps = TextEditingController();
-    checklistEntry = InlineSpellingController(
-      enabled: workspace.taskViewPreferences.spellCheckEnabled,
-    );
     schedulingLocked = task?.schedulingLocked ?? false;
     status = task?.status ?? TaskStatus.notStarted;
     priority = task?.priority ?? 0;
@@ -351,7 +342,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       recurrenceInterval,
       recurrenceCount,
       progressiveSteps,
-      checklistEntry,
     ]) {
       field.addListener(fieldChanged);
     }
@@ -387,7 +377,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     recurrenceInterval.dispose();
     recurrenceCount.dispose();
     progressiveSteps.dispose();
-    checklistEntry.dispose();
     editorScroll.dispose();
     super.dispose();
   }
@@ -482,30 +471,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$error')));
       }
-    }
-  }
-
-  void _addDraftChecklist() {
-    final value = checklistEntry.text.trim();
-    if (value.isEmpty) return;
-    setState(() {
-      draftChecklist.add(value);
-      checklistEntry.clear();
-    });
-  }
-
-  Future<void> _editDraftChecklist(int index) async {
-    final result = await editChecklistItem(
-      context,
-      title: 'Edit checklist item',
-      initialValue: draftChecklist[index],
-      spellCheckEnabled: ref
-          .read(appControllerProvider)
-          .taskViewPreferences
-          .spellCheckEnabled,
-    );
-    if (result != null && result.isNotEmpty && mounted) {
-      setState(() => draftChecklist[index] = result);
     }
   }
 
@@ -646,53 +611,9 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     }
   }
 
-  Widget _draftCompositionSection() => Column(
+  Widget _draftSubtasksSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Checklist', style: Theme.of(context).textTheme.titleSmall),
-      for (var index = 0; index < draftChecklist.length; index++)
-        ListTile(
-          dense: true,
-          title: CompositionText(
-            text: draftChecklist[index],
-            display: ref
-                .watch(appControllerProvider)
-                .taskViewPreferences
-                .compositionTextDisplay,
-          ),
-          trailing: PopupMenuButton<String>(
-            tooltip: 'Draft checklist actions',
-            onSelected: (action) {
-              if (action == 'edit') {
-                _editDraftChecklist(index);
-              } else if (action == 'remove') {
-                setState(() => draftChecklist.removeAt(index));
-              } else if (action == 'up' || action == 'down') {
-                setState(() {
-                  final item = draftChecklist.removeAt(index);
-                  draftChecklist.insert(
-                    index + (action == 'up' ? -1 : 1),
-                    item,
-                  );
-                });
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-              if (index > 0)
-                const PopupMenuItem(value: 'up', child: Text('Move up')),
-              if (index < draftChecklist.length - 1)
-                const PopupMenuItem(value: 'down', child: Text('Move down')),
-              const PopupMenuItem(value: 'remove', child: Text('Remove')),
-            ],
-          ),
-        ),
-      ChecklistEntry(
-        fieldKey: const ValueKey('draft-checklist-entry'),
-        controller: checklistEntry,
-        onAdd: _addDraftChecklist,
-        tooltip: 'Add draft checklist item',
-      ),
       const SizedBox(height: 12),
       const Divider(),
       Row(
@@ -897,11 +818,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       } else if (recurrenceKind == null) {
         await controller.addTaskWithComposition(
           draft,
-          [
-            ...draftChecklist,
-            if (checklistEntry.text.trim().isNotEmpty)
-              checklistEntry.text.trim(),
-          ],
+          const [],
           [
             for (final child in draftSubtasks)
               TaskDraft(
@@ -952,11 +869,6 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                     .where((s) => s.isNotEmpty)
                     .toList(),
           repeatPlanAtEnd: repeatPlanAtEnd,
-          checklist: [
-            ...draftChecklist,
-            if (checklistEntry.text.trim().isNotEmpty)
-              checklistEntry.text.trim(),
-          ],
           subtasks: draftChildren,
           resources: draftResources,
           onCommitted: adoptCommittedTask,
@@ -1296,7 +1208,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     final theme = Theme.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      for (final field in [title, notes, checklistEntry]) {
+      for (final field in [title, notes]) {
         field.enabled = controller.taskViewPreferences.spellCheckEnabled;
       }
     });
@@ -1853,13 +1765,18 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                                   'Checklists, subtasks and resources belong to the first occurrence.',
                                 ),
                               DraftChecklistGroups(
-                                groups: draftChecklistGroups,
+                                spellCheckEnabled: controller
+                                    .taskViewPreferences
+                                    .spellCheckEnabled,
+                                display: controller
+                                    .taskViewPreferences
+                                    .compositionTextDisplay,
                                 onChanged: (value) => setState(
                                   () => draftChecklistGroups = value,
                                 ),
                               ),
                               if (widget.parentTaskId == null)
-                                _draftCompositionSection(),
+                                _draftSubtasksSection(),
                             ],
                           ),
                         if (currentTask == null)
