@@ -2399,14 +2399,9 @@ reruns remain recorded, including intermediate build supersession reasons.
 
 [Current receipt](FINAL_STABILIZATION_2026_11_07.md). New checks 001, 005, 007, 008 and 009; exact logs/hashes outside Git. Reused Standard/Private matrices; GUI restore and final beta artifacts pending. Recovery app and emulator closed; recovery approval held.
 
-Consult this index **before every test** with [Testing](TESTING.md#verification-ledger).
-Keep existing detailed task receipts authoritative; add one linked receipt per
-task, rather than another testing framework or copied historical outputs. Every
-execution/failure/rerun and meaningful reuse/skip belongs in its receipt, including
-timestamp/offset, source identity, command, scope, purpose, result and necessity.
-Reuse requires unchanged relevant source, assertions, dependencies, configuration
-and equivalent environment. A commit alone does not identify a dirty tree; use a
-small manifest of SHA-256 hashes for the affected files, or a patch hash.
+Use this index to recover relevant critical or release evidence. Follow the
+current [verification policy](TESTING.md#verification-ledger) for test
+selection, receipt reuse and reporting.
 
 | Date / task | Source / scope | Receipt and reuse limits |
 | --- | --- | --- |
