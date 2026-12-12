@@ -1,5 +1,15 @@
 # Progress
 
+## Todorbit 1.0.21+58 Windows regression recovery (2026-12-12)
+
+PR #62 merged at `3fc441b`. Both candidate workflows stopped on the Windows
+Flutter regression suite. OpenCode corrected the icon picker overflow under
+large text and keyboard insets, and restored the intended event, work log, and
+Sync test interactions. Codex narrowed the scrolling fallback to keep the
+search field and actions pinned when a short desktop window has room for them.
+The corrected source requires serial Windows regression, protected PR CI, and
+fresh candidate artifacts. The release checkpoint records their exact identities.
+
 ## Approved Groups 1 and 2 release candidate (2026-12-12)
 
 The owner approved the checklist and workspace groups for a public release

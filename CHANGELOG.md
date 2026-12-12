@@ -6,7 +6,8 @@
   add fields, drag and menu reordering, and expandable long items. Item removal
   offers floating Undo, and Ctrl+Z preserves active text editing.
 - Give the Windows task list more room when no editor is open. Keep the icon
-  picker a fixed size while searching and center short result rows.
+  picker a fixed size while searching and center short result rows. In tight
+  layouts, scroll the picker controls and results together to keep them usable.
 - Collapse each category's projects independently and preserve the state in
   navigation settings and settings transfers.
 

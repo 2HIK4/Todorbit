@@ -311,11 +311,11 @@ void main() {
     ]) {
       final local =
           (await left.customSelect('SELECT * FROM $table ORDER BY 1,2').get())
-              .map((r) => r.data)
+              .map((r) => Map<String, Object?>.of(r.data))
               .toList();
       final remoteRows =
           (await right.customSelect('SELECT * FROM $table ORDER BY 1,2').get())
-              .map((r) => r.data)
+              .map((r) => Map<String, Object?>.of(r.data))
               .toList();
       // This fixture intentionally gives the receiver a 2050 CAS clock.
       // Remote materialization advances local revision tokens independently.

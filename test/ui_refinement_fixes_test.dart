@@ -80,6 +80,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Work Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('Work Log').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Work Log'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Add manual time'));
