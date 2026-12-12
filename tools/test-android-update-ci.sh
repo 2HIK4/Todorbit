@@ -25,5 +25,8 @@ for name in candidate.apk wrong-package.apk wrong-signer.apk wrong-abi.apk newer
   test "$actual" = "$(sha256sum "$fixture" | cut -d ' ' -f 1)"
   adb -s "$device" shell rm "$staged"
 done
-# The integration runner can connect directly to the device VM service.
-flutter test --no-dds integration_test/android_drive_updates_test.dart --flavor github -d "$device"
+# Use the same driver as the local emulator harness to report test results
+# directly from the VM service, without starting a DDS golden-file proxy.
+flutter drive --no-dds --debug --no-pub --flavor github \
+  --driver=test_driver/android_workflow_driver.dart \
+  --target=integration_test/android_drive_updates_test.dart -d "$device"
