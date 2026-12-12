@@ -102,11 +102,127 @@ session receipt. Native input requires explicit foreground opt-in.
 | `dev task` | `start\|status\|checkpoint\|pause\|resume\|verify\|finish\|report [task-id] [note]` | Manages persistent resumable task state under `.buildlog/tdat/tasks/`. |
 | `dev memory` | `list\|search\|add [title/query]` | Stores and searches lightweight provenance-bound engineering memory under `.buildlog/tdat/memory/`. |
 | `dev worktree` | `status\|plan [--json]` | Reports worktree ownership, dirty state and conservative cleanup recommendations without deletion. |
-| `dev release` | `plan\|preflight\|start\|pause\|resume\|status\|report\|artifacts\|verify-artifacts\|audit\|rollback-plan [release-id]` | Records local preflight evidence, runs a checkpointed simulation, checks staged artifact inventories and prepares read-only recovery reports. |
+| `dev release` | `initiate\|plan\|preflight\|start\|pause\|resume\|status\|report\|artifacts\|verify-artifacts\|audit\|rollback-plan [release-id]` | Reconciles live public releases, records local preflight checks and runs isolated simulations. |
 | `dev evidence` | `lookup <fingerprint> [--json]` | Reports whether verification evidence is accepted and why. |
 | `dev self-test`| | Runs toolkit self-tests, including synthetic Smart Import fixtures and native evidence negative controls. |
 
 ### Release Manager
+
+#### Live release reconciliation
+
+Use live TDAT for a coordinated public Stable or Experimental release on the
+clean candidate source. Use the existing Dev update workflow for private builds.
+The release module, policy and workflow titles must be present on the relevant
+protected refs. A maintenance or historical run with no input-bearing title
+needs its original release procedure and evidence. TDAT cannot infer input
+equivalence from its version or SHA alone.
+
+~~~powershell
+.\dev.cmd release initiate Stable -UpdateVersion 1.0.21 -UpdateBuild 58 -BaselineRef v1.0.20 -ReleaseNotesPath docs/TODORBIT_1_0_21_RELEASE_NOTES.md -SmartImport -Json
+.\dev.cmd release status <release-id> -Json
+.\dev.cmd release resume <release-id> -Json
+.\dev.cmd release report <release-id> -Detailed -Json
+~~~
+
+Initiate creates or adopts the existing plan for the exact source, release
+channel, baseline, notes file and package flags. The examples use a historical
+version. Initiate new work using the current protected source and version.
+The canonical continuation is `dev release resume <release-id> [-Json]`. Use `dev release resume <release-id> -Json` for a machine-readable result. Resume performs one bounded reconciliation. It returns exit code 0 for
+`Complete`, 3 for a blocker or wait, and 1 for a command or input error.
+Status and report are read-only local views of the last observation. They can
+run while GitHub is unavailable. Use resume for a fresh completion check. The
+same release JSON stores signing, adopted run and release IDs, prior
+observations, the next action and the final receipt. Continue from the same
+checkout and explicit release ID after an interruption or agent change.
+Preserve the plan, staged files and TDAT receipts when moving worktrees.
+Worktree-bound verification must be re-established after a move.
+
+#### Candidate and owner handovers
+
+1. Use the next action from resume. Follow the [Release guide](RELEASE.md) for
+   the required protected operations. Candidate workflows show their exact
+   non-secret dispatch inputs in their GitHub titles. TDAT verifies those
+   titles together with workflow path, protected source, event, job, run and
+   attempt. A matching, running or failed job remains the same operation.
+   Ambiguous legacy runs, duplicates and missing previously adopted IDs block.
+2. Stage artifacts with the existing inventory commands. Run
+   `dev release verify-signing <release-id>` after both jobs in the same exact candidate run
+   pass. It records the hosted attestation run and attempt for each artifact.
+   Android signing keeps the prior published signer check. Stage the previous
+   Stable universal APK under the plan's `baseline` directory. Windows
+   inventory filenames use `<version>+<build>`. Keep the original public
+   filenames and identical bytes in `public`. Windows keeps provenance
+   verification and its unsigned disclosure. Stage the normalized
+   13 GitHub upload files in the release directory's `public` subfolder.
+   Keep the Play bundle and its checksum manifest outside it.
+3. Run the exact signed x64 16 KiB upgrade as directed by the resume output.
+   Use `AcceptanceTemplate` from JSON status to prepare `acceptance.json`
+   beside `public`. Preserve the generated bindings and populate each
+   receipt's filename, SHA-256, result and observation detail. Attach evidence
+   for the Windows portable upgrade, Windows installer, applicable platform
+   acceptance and migration disposition. Record the exact package feed pins
+   and required feature acceptance, including Smart Import when enabled. For a same-schema release, record
+   `SameSchema` on the migration entry with evidence of both schemas. For a
+   changed schema, include passing migration evidence. TDAT validates the
+   bindings and bytes. The owner reviews what was actually exercised.
+4. Stage the authorized draft. A partial draft reports exactly which approved
+   files are missing. Conflicting bytes or a mismatched tag require separate
+   recovery through the [Release guide](RELEASE.md). Include
+   `TDAT release <release-id> <source-sha>` on its own line in the protected
+   promotion PR body, or bind an existing PR using
+   `dev release resume <release-id> -PullRequest <number> -PromotionHead <sha>`.
+   Bind the final signed head. If an unapproved open PR needs a correction,
+   bind its new head with the same PR number and the current
+   `-ExpectedRevision` before approval or publication. TDAT observes
+   the required check set for the protected target, the exact-head results
+   and merge reachability. Branch protection remains authoritative.
+5. When TDAT emits an owner action, review its PR, manifest and approval
+   fingerprint. Record the supplied `TDAT approve <operation> <head> <fingerprint>`
+   as an exact owner comment on that PR. It records existing separate
+   authorization for promotion, publication or Pages. Complete each operation
+   using its normal GitHub controls. The fingerprint binds the acceptance
+   record, signed feed, PR head/base and release ID. Owner comments do not
+   satisfy environment approvals, grant permissions or bypass GitHub.
+   Offline private-key custody stays with the owner. Resume when the
+   operation changes state. Existing Pages workflow protections still apply.
+6. Resume after publishing and deploying. A complete result includes the exact
+   public tag, reviewed asset inventory, prior baseline, each gate result,
+   authorization references, Pages run and verified anonymous website and
+   signed feed. `FinalReceipt` contains a deterministic fingerprint. Export it
+   from the JSON report for handoff. If a fresh observation blocks, preserve
+   the historical receipt and investigate the new state.
+
+#### Evidence and recovery
+
+Live gates require exact current Governance and Changed evidence from TDAT.
+Package configuration is reused only while the clean source, verification
+configuration and saved log digest match. Candidate signing evidence is
+valid for the approved policy, checkout inputs, run attempt and public bytes.
+A changed run attempt, source, build flag, signer baseline, receipt or
+published digest blocks reuse at its affected gate. Hosted and owner evidence
+have separate checks. A simulation, local assertion or GitHub release label
+cannot substitute for them.
+
+The observer has a finite execution window and issues read-only GitHub
+requests. It records available failure classifications, failed job IDs,
+observed retry attempts and recovery decisions. An unchanged source/test,
+signing, authorization or unknown failure requires diagnosis. A known
+transient can suggest at most one same-run failed-jobs retry subject to the
+repository's retry policy and the operator's authorization. The observer
+performs zero hosted retries. Missing diagnostics remain unknown. Resume
+after a state change instead of polling with an agent. For a partial release,
+reuse the existing tag, draft, PR and deployment and follow the reported
+blocker. Any corrective publication or feed operation has its own approval.
+
+For a normal coordinated release, one dispatch of the protected Android candidate
+workflow runs the existing Windows prerequisite with the same Smart Import
+and signed-feed inputs. That unchanged Windows job builds and attests the
+Windows packages. Android signing still depends on its success. Download both
+artifact sets from this single run. The standalone Windows workflow remains
+available for other verification paths. TDAT requires both named hosted jobs
+and checks that their package attestations identify the accepted invocation.
+
+#### Simulation and local preflight
 
 1. Create a plan on the exact source revision with
    `dev release plan Experimental -UpdateVersion 1.2.3-beta.1 -UpdateBuild 58`.

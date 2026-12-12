@@ -1,5 +1,17 @@
 # Persistent test run ledger
 
+## TDAT live release reconciliation, Phase 2 (2026-12-12)
+
+- **PASS** for 11 focused replay and launcher tests against implementation
+  checkpoint `f664bf7`. Receipt `.buildlog/verify/20261212-221119-1824/result.json`.
+  The final latest-Stable check was verified by the nine focused replay cases.
+- **PASS** for focused Release Manager continuation, protected signing proof,
+  launcher contracts, registry and governance checks. See the
+  [Phase 2 verification evidence](TDAT_RELEASE_AUTOMATION_PHASE_2.md#verification-evidence).
+- **FAIL** for the full local Changed run. The existing release-worktree test
+  module exceeded its 300-second watchdog. Its directly affected cases passed
+  separately. Follow the [deferred check](DEFERRED_VERIFICATION.md#tdat-live-release-reconciliation-phase-2-2026-12-12).
+
 ## Approved Groups 1 and 2 candidate (2026-12-12)
 
 - **PASS** for the focused TDAT combined navigation and workspace checks in

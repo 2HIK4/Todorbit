@@ -542,6 +542,17 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
             }
             default { throw 'Unexpected verifier' }
         }
+        if ($plan.Live) {
+            $log = Join-Path $root 'attestation-fixture.log'
+            $invocation = if ($script:fixtureFailure -eq 'wrong-attempt') { 3 } elseif ($arguments[2].EndsWith('.apk')) { 2 } else { 1 }
+            $output = "Loaded digests before verification" + [Environment]::NewLine +
+                "https://github.com/2HIK4/Todorbit/actions/runs/42/attempts/$invocation"
+            Set-Content -LiteralPath $log -Value $output
+            if ($name -eq 'artifact-provenance' -and '--jq' -cnotin $arguments) {
+                throw 'Missing invocation projection'
+            }
+            return [pscustomobject]@{ Status=$status; Output=$output; LogFile=$log }
+        }
         [pscustomobject]@{ Status=$status }
     }
     $passed = Invoke-ReleaseSigningVerification $plan.Id
@@ -555,8 +566,20 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
     $exclusive = [IO.File]::Open($priorApk, 'Open', 'ReadWrite', 'None')
     try { $unreadable = Invoke-ReleaseSigningVerification $plan.Id }
     finally { $exclusive.Dispose() }
+    $plan | Add-Member -NotePropertyName Live -NotePropertyValue ([pscustomobject]@{
+        SchemaVersion=1; Inputs=[pscustomobject]@{ BaselineTag='v1.2.2' }
+        KnownRuns=[pscustomobject]@{
+            Windows=[pscustomobject]@{ Status='Passed'; RunId=42; Attempt=1 }
+            Android=[pscustomobject]@{ Status='Passed'; RunId=42; Attempt=2 }
+        }
+    })
+    [void](Save-ReleaseState $plan)
+    $livePassed = Invoke-ReleaseSigningVerification $plan.Id
+    $script:fixtureFailure = 'wrong-attempt'
+    $wrongAttempt = Invoke-ReleaseSigningVerification $plan.Id
     [pscustomobject]@{
         Fixture=$passed; CheckCalls=$calls; Failures=$failures
+        LiveFixture=$livePassed; WrongAttempt=$wrongAttempt
         BlockedWrite=$script:blockedWrite; UnreadableBaseline=$unreadable
     } | ConvertTo-Json -Depth 8
 } $plan
@@ -565,6 +588,9 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         self.assertEqual(report["Fixture"]["Status"], "Passed", report["Fixture"])
         self.assertFalse(report["Fixture"]["ProductionAuthorized"])
         self.assertEqual(len(report["Fixture"]["Checks"]), 8)
+        self.assertEqual(report["LiveFixture"]["Status"], "Passed", report["LiveFixture"])
+        self.assertIn("does not identify", report["WrongAttempt"]["Detail"])
+        self.assertEqual(report["WrongAttempt"]["Status"], "Blocked")
         self.assertEqual(report["CheckCalls"].count("artifact-provenance"), 5)
         self.assertEqual(report["CheckCalls"].count("android-apk-signature"), 3)
         self.assertTrue(report["BlockedWrite"])

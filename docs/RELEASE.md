@@ -1,5 +1,10 @@
 # Windows v1.0 release preparation
 
+Use [TDAT live release reconciliation](DEVELOPER_AUTOMATION_TOOLKIT.md#live-release-reconciliation)
+to start, observe and resume a coordinated public release. Keep the release ID
+and evidence across handoffs. Follow this guide for required verification,
+owner approval and protected GitHub actions.
+
 ## Signed feed migration and approval
 
 Exercise features on Todorbit Dev in Release mode before building public

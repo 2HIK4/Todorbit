@@ -6,6 +6,8 @@ Import-Module (Join-Path $PSScriptRoot 'Orchestration.psm1') -DisableNameCheckin
 Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Worktree.psm1') -DisableNameChecking
 
+. (Join-Path $PSScriptRoot 'ReleaseLive.ps1')
+
 $script:ReleaseExecutionStatuses = @('Pending','Running','Passed','Failed','Blocked','Paused','Interrupted')
 $script:ReleaseExecutionTransitions = @{
     Pending     = @('Running','Paused','Blocked','Failed')
@@ -76,7 +78,7 @@ function Write-ReleaseJsonAtomic([string]$Path, $Value) {
     $dir = Split-Path -Parent $Path
     if (-not (Test-ReleaseCanonicalPath $Path (Get-ReleaseRepositoryRoot))) { throw 'Noncanonical release output path.' }
     New-ReleaseDirectory $dir
-    $json = $Value | ConvertTo-Json -Depth 12
+    $json = $Value | ConvertTo-Json -Depth 25
     $tmp = "$Path.tmp.$([Guid]::NewGuid().ToString('N'))"
     $bytes = [Text.Encoding]::UTF8.GetBytes($json)
     $stream = [IO.File]::Open($tmp, 'CreateNew', 'Write', 'None')
@@ -468,6 +470,9 @@ function Get-ReleasePlan {
         $plan | Add-Member -Force -NotePropertyName Execution -NotePropertyValue (New-ReleaseExecutionState)
     }
     Assert-ReleaseExecutionState $plan
+    if ($plan.PSObject.Properties['Live'] -and ($plan.Live.SchemaVersion -ne 1 -or -not $plan.Live.Inputs)) {
+        throw 'Live release checkpoint uses an unsupported schema.'
+    }
     return $plan
 }
 
@@ -476,7 +481,8 @@ function New-ReleasePlan {
     param(
         [Parameter(Mandatory=$true)][string]$Track,
         [Parameter(Mandatory=$true)][string]$Version,
-        [Parameter(Mandatory=$true)][int]$Build
+        [Parameter(Mandatory=$true)][int]$Build,
+        $Live
     )
     $policy = Get-ReleasePolicy
     if ($Track -notin @('Dev','Experimental','Stable') -or
@@ -514,6 +520,7 @@ function New-ReleasePlan {
         CreatedAt = (Get-Date -Format 'o')
         UpdatedAt = (Get-Date -Format 'o')
     }
+    if ($Live) { $plan | Add-Member -NotePropertyName Live -NotePropertyValue $Live }
     $lock = Enter-ReleaseLock $id
     try { return Save-ReleaseState $plan }
     finally { $lock.Dispose() }
@@ -1512,10 +1519,10 @@ function Invoke-ReleaseSigningVerification {
     $plan = Get-ReleasePlan -ReleaseId $ReleaseId
     if (-not $plan) { throw 'No release plan found.' }
     $result = [pscustomobject]@{
-        ReleaseId=$plan.Id; SourceCommit=$plan.SourceCommit; Status='Blocked'
+        ReleaseId=$plan.Id; SourceCommit=$plan.SourceCommit; Build=$plan.Build; Status='Blocked'
         Policy='WindowsBuildProvenanceAndAndroidProductionSigner'; ProductionAuthorized=$false
         InputFingerprint=$null; WindowsInventory=$null; AndroidInventory=$null; AndroidSignerSha256=$null
-        StableBaselineFingerprint=$null; Stage='Inventory'; Problems=@()
+        StableBaselineFingerprint=$null; StableBaselineTag=$null; Stage='Inventory'; Problems=@()
         Checks=[Collections.Generic.List[object]]::new(); Detail=$null
     }
     $repository = '2HIK4/Todorbit'
@@ -1559,6 +1566,7 @@ function Invoke-ReleaseSigningVerification {
             return $result
         }
         $result.StableBaselineFingerprint = $stable.Fingerprint
+        $result.StableBaselineTag = $stable.Tag
         $publishedName = "Todorbit-$($stable.Tag.Substring(1))-android-universal.apk"
         $publishedPackage = $stable.Packages | Where-Object Name -ceq $publishedName
         $publishedPath = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/baseline/$publishedName"
@@ -1602,15 +1610,33 @@ function Invoke-ReleaseSigningVerification {
                     $result.Detail = "Artifact changed after inventory: $($artifact.Name)."
                     return $result
                 }
-                $attestation = Invoke-ReleaseCheck 'artifact-provenance' 'gh.exe' @(
+                $arguments = @(
                     'attestation','verify',$path,'--hostname','github.com','--repo',$repository,
                     '--signer-workflow',"$repository/.github/workflows/$workflow",
                     '--signer-digest',$plan.SourceCommit,'--source-digest',$plan.SourceCommit,
                     '--source-ref',$sourceRef,'--deny-self-hosted-runners'
                 )
+                $run = if ($plan.Live) { $plan.Live.KnownRuns.($inventory.Platform) }
+                if ($plan.Live -and (-not $run -or $run.Status -ne 'Passed')) {
+                    $result.Detail = "Observe the exact passing $($inventory.Platform) candidate through release resume first."
+                    return $result
+                }
+                if ($run) {
+                    $arguments += @('--format','json','--jq','.[].verificationResult.statement.predicate.runDetails.metadata.invocationId')
+                }
+                $attestation = Invoke-ReleaseCheck 'artifact-provenance' 'gh.exe' $arguments
+                $invocation = if ($run) { "https://github.com/$repository/actions/runs/$($run.RunId)/attempts/$($run.Attempt)" }
+                if ($run -and $attestation.Status -eq 'PASS') {
+                    $attested = @(([string]$attestation.Output -split '\r?\n') | ForEach-Object { $_.Trim() })
+                    if ($invocation -cnotin $attested) {
+                        $result.Detail = "Attestation for $($artifact.Name) does not identify the adopted run and attempt."
+                        return $result
+                    }
+                }
                 $result.Checks.Add([pscustomobject]@{
                     Artifact=$artifact.Name; Sha256=$artifact.Sha256; Kind='Provenance'
-                    Status=$attestation.Status; Log=$attestation.LogFile
+                    Status=$attestation.Status; Log=$attestation.LogFile; Invocation=$invocation
+                    LogSha256=$(if ($run -and $attestation.Status -eq 'PASS') { Get-ReleaseFileHash $attestation.LogFile })
                 })
                 if ($attestation.Status -ne 'PASS') {
                     $result.Detail = "Build provenance could not be verified for $($artifact.Name)."
@@ -1624,6 +1650,7 @@ function Invoke-ReleaseSigningVerification {
                     $result.Checks.Add([pscustomobject]@{
                         Artifact=$artifact.Name; Sha256=$artifact.Sha256; Kind='ApkSignature'
                         Status=$signed.Status; Log=$signed.LogFile
+                        LogSha256=$(if ($plan.Live -and $signed.Status -eq 'PASS') { Get-ReleaseFileHash $signed.LogFile })
                     })
                     if ($signed.Status -ne 'PASS') {
                         $result.Detail = "The production APK signature or package checks failed for $($artifact.Name)."
@@ -1860,7 +1887,7 @@ function Get-ReleaseRecoveryPlan([string]$ReleaseId) {
     $report = Get-ReleaseExecutionReport -ReleaseId $ReleaseId
     [pscustomobject]@{
         ReleaseId=$report.ReleaseId; SourceCommit=$report.SourceCommit
-        RecoveryCommand=$report.NextCommand; StateRevision=$report.Revision; ApplyAllowed=$false
+        RecoveryCommand=$(if ($report.Mode -eq 'LiveObservation') { $report.ResumeCommand } else { $report.NextCommand }); StateRevision=$report.Revision; ApplyAllowed=$false
         Steps=@(
             'Preserve the release record, CI receipts, package digests and last known good published identities.'
             'Reconcile release/tag existence, commit and asset digests, signed feed sequence, and Pages deployment from their authoritative services.'
@@ -1875,6 +1902,7 @@ function Get-ReleaseExecutionReport {
     param([string]$ReleaseId, [switch]$Detailed)
     $plan = Get-ReleasePlan -ReleaseId $ReleaseId
     if (-not $plan) { throw "Release '$ReleaseId' not found." }
+    if ($plan.Live) { return Get-ReleaseLiveReport $plan -Detailed:$Detailed }
     $execution = $plan.Execution
     $steps = @($execution.Steps)
     $currentInput = if ($steps.Count -gt 0) { Get-ReleaseExecutionInputFingerprint $plan }
@@ -1972,4 +2000,4 @@ function Get-ReleaseExecutionReport {
     return $report
 }
 
-Export-ModuleMember -Function Get-ReleasePolicy,New-ReleasePlan,Get-ReleasePlan,Invoke-ReleasePreflight,Invoke-ReleaseSimulation,Start-ReleaseExecution,Resume-ReleaseExecution,Suspend-ReleaseExecution,Resolve-ReleaseReconciliation,Get-ReleaseExecutionReport,Invoke-ReleaseArtifactInventory,Invoke-ReleaseSigningVerification,Get-ReleaseRepositoryAudit,Get-ReleaseRecoveryPlan,Get-ReleaseCleanupPlan,Get-ReleaseApprovalRequest,Get-ReleaseCiObservation
+Export-ModuleMember -Function Initialize-ReleaseLive,Resume-ReleaseLive,Set-ReleaseLiveSigning,Get-ReleasePolicy,New-ReleasePlan,Get-ReleasePlan,Invoke-ReleasePreflight,Invoke-ReleaseSimulation,Start-ReleaseExecution,Resume-ReleaseExecution,Suspend-ReleaseExecution,Resolve-ReleaseReconciliation,Get-ReleaseExecutionReport,Invoke-ReleaseArtifactInventory,Invoke-ReleaseSigningVerification,Get-ReleaseRepositoryAudit,Get-ReleaseRecoveryPlan,Get-ReleaseCleanupPlan,Get-ReleaseApprovalRequest,Get-ReleaseCiObservation

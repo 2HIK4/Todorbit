@@ -1,4 +1,5 @@
 name: Android 16 KiB artifact runtime
+run-name: 'TDAT Android 16KiB candidate=${{ inputs.candidate_run_id }} apk=${{ inputs.sha256 }} baseline=${{ inputs.previous_asset_id }}:${{ inputs.previous_sha256 }} asset=${{ inputs.asset_id }} debug=${{ inputs.smart_import_debug }} downloads=${{ inputs.beta26_testing_downloads }}'
 on:
   push:
     branches: [feature/android-mobile]

@@ -1,5 +1,17 @@
 # Deferred Verification Backlog
 
+## TDAT live release reconciliation, Phase 2 (2026-12-12)
+
+- **FAIL** for the full local Changed run due to the legacy
+  `tools/dev/test_release_worktree.py` watchdog timeout. Focused signing,
+  resume and read-only compatibility cases passed separately. Execute the
+  remaining legacy cases in bounded groups or through protected integration
+  CI on the submitted source. Preserve the [Phase 2 evidence](TDAT_RELEASE_AUTOMATION_PHASE_2.md#verification-evidence).
+- **NOT RUN** for production package issuance or Pages deployment. A
+  separately authorized release with the updated protected workflows can
+  verify the combined candidate and live deployment path. Independent
+  integration review and normal required CI remain pending.
+
 ## Checklist interaction batch (2026-12-12)
 
 - **NOT RUN** for consolidated owner acceptance and physical Android and

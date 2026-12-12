@@ -1,5 +1,15 @@
 # Progress
 
+## TDAT live release reconciliation, Phase 2 (2026-12-12)
+
+Branch `codex/tdat-release-automation` includes the Phase 1 audit commit
+`0e0324e`. The live plan observes protected GitHub operations, records owner
+handoffs and maintains exact-input evidence across resume calls. Production
+publication, signing, deployment and GitHub writes stay with the established
+release procedures. Use the [live commands](DEVELOPER_AUTOMATION_TOOLKIT.md#live-release-reconciliation)
+and [Phase 2 evidence](TDAT_RELEASE_AUTOMATION_PHASE_2.md) for verification scope,
+release replay results and remaining limitations.
+
 ## Todorbit 1.0.21+58 Windows regression recovery (2026-12-12)
 
 PR #62 merged at `3fc441b`. Both candidate workflows stopped on the Windows

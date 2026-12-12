@@ -1,15 +1,15 @@
 {
     "Version":  "2.0.0",
-    "GeneratedAt":  "2026-12-12T12:20:31.0363970+03:00",
-    "TotalTests":  259,
+    "GeneratedAt":  "2026-12-12T21:55:08.7666535+03:00",
+    "TotalTests":  260,
     "Metrics":  {
-                    "TotalExecutableSuites":  255,
+                    "TotalExecutableSuites":  256,
                     "DeveloperTools":  4,
                     "DartUnitAndWidgetSuites":  223,
                     "IntegrationSuites":  3,
-                    "ToolTestSuites":  29,
+                    "ToolTestSuites":  30,
                     "SupportHelperFiles":  16,
-                    "EstimatedIndividualTestCases":  1549
+                    "EstimatedIndividualTestCases":  1569
                 },
     "SupportHelpers":  [
                            "test/seed_isolated_calendar_profile.dart",
@@ -5069,6 +5069,26 @@
                                     ],
                       "EvidenceReuse":  "Ineligible",
                       "Description":  "Developer tool/architecture test: test_public_launcher_contracts",
+                      "Prerequisites":  [
+                                            "python"
+                                        ]
+                  },
+                  {
+                      "Id":  "tool:test_release_live",
+                      "Type":  "python_test",
+                      "Path":  "tools/dev/test_release_live.py",
+                      "Command":  "python -m unittest discover -s tools/dev -p test_release_live.py",
+                      "Tier":  "Level1_Fast",
+                      "Features":  [
+                                       "architecture",
+                                       "dev-tools"
+                                   ],
+                      "Platforms":  [
+                                        "Windows",
+                                        "Host"
+                                    ],
+                      "EvidenceReuse":  "Ineligible",
+                      "Description":  "Developer tool/architecture test: test_release_live",
                       "Prerequisites":  [
                                             "python"
                                         ]
