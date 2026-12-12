@@ -996,7 +996,10 @@ try {
             'verify-signing' {
                 $signing = Invoke-ReleaseSigningVerification -ReleaseId $releaseId
                 if ($Json) { $signing | ConvertTo-Json -Depth 6 }
-                else { Write-Host "Signing evidence: $($signing.Status) | $($signing.Detail)" }
+                else {
+                    Write-Host "Signing evidence: $($signing.Status) | stage: $($signing.Stage) | $($signing.Detail)"
+                    foreach ($problem in $signing.Problems) { Write-Host "  $problem" }
+                }
                 if ($signing.Status -ne 'Passed') { exit 3 }
             }
             'rollback-plan' {

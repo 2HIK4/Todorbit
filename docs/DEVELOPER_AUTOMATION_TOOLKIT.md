@@ -169,11 +169,15 @@ head or published package digest changes the next request fingerprint. An
 upgrade and migration receipt for that candidate and baseline is still required.
 
 After staging inventories, run `dev release verify-signing <id> -Json` to check
-the five download packages. TDAT verifies GitHub-hosted build provenance for
+the five download packages. Stage the published Stable universal APK under
+`.buildlog/tdat/releases/<id>/baseline/` using its published filename.
+The detailed audit reports the tag and package name. TDAT checks the staged
+APK against the hosted digest and compares its verified signer with the
+protected Android signing environment's public certificate fingerprint.
+TDAT verifies GitHub-hosted build provenance for
 both platforms against the named workflows, Experimental ref and exact source
 commit. On Android it independently checks the APK signature and package
-against the public certificate fingerprint configured in the protected signing
-environment. The Windows policy requires build provenance for the unsigned
+against that confirmed fingerprint. The Windows policy requires build provenance for the unsigned
 Windows binaries. The command reads existing packages and evidence and reports
 per-file verification results. Play bundles and release metadata still follow
 their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)

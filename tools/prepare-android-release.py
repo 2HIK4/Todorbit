@@ -80,10 +80,17 @@ def verify_project_notices(file):
         raise ValueError(f'{file.name} contains an outdated project third-party notice')
 
 
-def verify_apk(file, version, code, expected, expected_abis):
+def apk_signer_digest(file):
     signature = run('apksigner', 'verify', '--verbose', '--print-certs', str(file))
-    certs = re.findall(r'Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]+)', signature)
-    if len(certs) != 1 or certs[0].lower() != expected or 'CN=Android Debug' in signature:
+    certs = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$',
+                       signature, re.MULTILINE)
+    if len(certs) != 1 or 'CN=Android Debug' in signature:
+        raise ValueError('APK must have exactly one non-debug signer')
+    return certs[0].lower()
+
+
+def verify_apk(file, version, code, expected, expected_abis):
+    if apk_signer_digest(file) != expected:
         raise ValueError('APK signer is not the approved production identity')
     abis = verify_apk_metadata(file, version, code, expected_abis)
     run('python', str(Path(__file__).with_name('verify-android-artifact.py')), str(file))
@@ -175,6 +182,11 @@ def published_floor():
 
 def main():
     import sys
+    if sys.argv[1:2] == ['signer-fingerprint']:
+        signer = argparse.ArgumentParser()
+        signer.add_argument('artifact', type=Path)
+        print(apk_signer_digest(signer.parse_args(sys.argv[2:]).artifact))
+        return
 
     if sys.argv[1:2] in (['metadata'], ['signed-metadata']):
         signed = sys.argv[1] == 'signed-metadata'

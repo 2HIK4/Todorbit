@@ -13,6 +13,11 @@
   `20261212-083637-8785`. Package configuration passed. Changed verification
   was blocked because the baseline had no candidate-specific task receipt.
   Audit, cleanup dry run and rollback planning preserved repository state.
+- **PASS (process termination rehearsal).** Plan
+  `release-20261212-084920-eaa5e5f5` on `fbbcc3e` recovered from an
+  actual worker termination at step 2. Resume completed all 13 stages in
+  18.02 s. The completed first stage remained at one attempt and the
+  abandoned stage completed on its second attempt.
 - **PASS (hosted observation).** `dev release audit -Detailed` observed
   protected Stable head `31a156e42c7a4f6ee2755e99e74ad2535d60900b` and five
   published package digests for `v1.0.20`.

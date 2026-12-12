@@ -336,6 +336,16 @@ if ((Get-ReleasePlan -ReleaseId '{release['Id']}').Revision -ne $plan.Revision) 
 
     def test_inventory_rejects_edited_record_with_original_inventory_hash(self):
         self._package_fixture("print('{\"passed\": true}')\n")
+        (self.repo / "tools/prepare-android-release.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "try:\n Path(sys.argv[2]).write_bytes(b'replacement')\n"
+            "except PermissionError:\n sys.exit(0)\n"
+            "raise SystemExit('Package was writable during metadata verification')\n",
+            encoding="utf-8",
+        )
+        self.git("add", "tools/prepare-android-release.py")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Exercise metadata read lock")
         plan = self.dev("release", "plan", "Stable", "-UpdateVersion", "1.2.3", "-UpdateBuild", "4")
         state = self.repo / ".buildlog/tdat/releases" / plan["Id"]
         directory = state / "packages/Android"
@@ -398,6 +408,8 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.4 -Build 5
             InventoryHash=(Get-ReleaseTextHash $platform)
         }
     }
+    $script:fixtureDrift = $false
+    function Test-ReleaseArtifactSnapshot($plan, $inventory) { return -not $script:fixtureDrift }
 
     $initial = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
     $script:fixtureRelease.assets = @($script:fixtureRelease.assets[4..0])
@@ -412,20 +424,31 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.4 -Build 5
     $script:fixtureBranch.protected = $true
     $script:fixtureRelease.assets[0].digest = 'unavailable'
     $missingDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
-    @($initial,$reordered,$updatedHead,$updatedAsset,$published,$unprotected,$missingDigest) |
+    $script:fixtureRelease.assets[0].digest = @('sha256:' + 'd' * 64)
+    $arrayDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureBranch.commit.sha = @('c' * 40)
+    $arrayCommit = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureBranch.commit.sha = 'c' * 40
+    $script:fixtureDrift = $true
+    $changed = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    @($initial,$reordered,$updatedHead,$updatedAsset,$published,$unprotected,$missingDigest,$arrayDigest,$arrayCommit,$changed) |
         ConvertTo-Json -Depth 8
 } $plan.Id
 """)
-        initial, reordered, updated_head, updated_asset, publish, unprotected, missing = json.loads(result)
+        requests = json.loads(result)
+        initial, reordered, updated_head, updated_asset, publish = requests[:5]
         self.assertEqual(initial["StableBaseline"]["Tag"], "v1.2.3")
         self.assertEqual(len(initial["StableBaseline"]["Packages"]), 5)
         self.assertEqual(len(initial["RequestFingerprint"]), 64)
         self.assertEqual(initial["RequestFingerprint"], reordered["RequestFingerprint"])
         self.assertEqual(len({r["RequestFingerprint"] for r in (initial, updated_head, updated_asset, publish)}), 4)
-        for blocked in (unprotected, missing):
+        for blocked in requests[5:9]:
             self.assertIsNone(blocked["RequestFingerprint"])
             self.assertIn("protected Stable head", blocked["Blocker"])
-        self.assertTrue(all(not request["Authorized"] for request in json.loads(result)))
+        self.assertIsNone(requests[9]["RequestFingerprint"])
+        self.assertIn("Candidate packages or source changed", requests[9]["Blocker"])
+        self.assertTrue(all(not request["Authorized"] for request in requests))
 
     def test_signing_verification_checks_each_artifact_and_never_grants_authority(self):
         result = self.run_ps("""
@@ -443,6 +466,17 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
     foreach ($abi in 'universal','arm64','x64') {
         Set-Content -LiteralPath (Join-Path $android "Todorbit-1.2.3-android-$abi.apk") -Value $abi
     }
+    $baseline = Join-Path (Get-ReleaseStatePath) "$($plan.Id)/baseline"
+    $null = New-Item -ItemType Directory -Path $baseline
+    $priorName = 'Todorbit-1.2.2-android-universal.apk'
+    $priorApk = Join-Path $baseline $priorName
+    Set-Content -LiteralPath $priorApk -Value 'synthetic published baseline'
+    $priorDigest = 'sha256:' + (Get-ReleaseFileHash $priorApk)
+    function Get-ReleaseStableBaseline {
+        [pscustomobject]@{ Tag='v1.2.2'; Fingerprint=('b' * 64); Packages=@(
+            [pscustomobject]@{ Name=$priorName; Digest=$priorDigest }
+        ) }
+    }
     function Invoke-ReleaseArtifactInventory($id, $platform, [switch]$Verify) {
         $snapshot = Get-ReleaseArtifactInventory $plan $platform
         $identity = Get-ReleaseTextHash (ConvertTo-Json -InputObject @($snapshot.Artifacts) -Depth 5 -Compress)
@@ -459,6 +493,12 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         switch ($name) {
             'android-certificate-fingerprint' {
                 return [pscustomobject]@{ Status=$status; Output=('a' * 64) }
+            }
+            'published-android-signer' {
+                if ($tool -cne 'python.exe' -or $arguments[1] -cne 'signer-fingerprint' -or
+                    $arguments[-1] -cne $priorApk) { throw 'Wrong baseline signer input' }
+                $digest = if ($script:fixtureFailure -eq 'changed-signer') { 'c' * 64 } else { 'a' * 64 }
+                return [pscustomobject]@{ Status=$status; Output=$digest }
             }
             'artifact-provenance' {
                 $workflow = if ($arguments[2].EndsWith('.apk')) { 'android-release.yml' } else { 'windows-ci.yml' }
@@ -481,7 +521,8 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
     }
     $passed = Invoke-ReleaseSigningVerification $plan.Id
     $calls = $script:fixtureCalls.ToArray()
-    $failures = @(foreach ($boundary in 'android-certificate-fingerprint','artifact-provenance','android-apk-signature','change-artifact') {
+    $failures = @(foreach ($boundary in 'android-certificate-fingerprint','changed-signer',
+            'artifact-provenance','android-apk-signature','change-artifact') {
         $script:fixtureFailure = $boundary
         Invoke-ReleaseSigningVerification $plan.Id
     })

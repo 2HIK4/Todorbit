@@ -11,8 +11,8 @@
   atomically reserve the authorization before attempting the operation and
   reconcile ambiguous attempts against the external service before retrying.
 - **BLOCKED — signing gate.** `dev release verify-signing <id> -Json` checks
-  the five GitHub download packages. Independently verify the Android signer
-  against the prior approved signer and verify the Play bundle and attested
+  the five GitHub download packages and corroborates the Android signer with
+  the staged Stable universal APK. Verify the Play bundle and attested
   release metadata in the existing workflow. A protected consumer and a
   real-candidate run of the TDAT verification path are still required.
 - **BLOCKED — Stable compatibility.** The detailed audit and promotion
