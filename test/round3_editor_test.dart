@@ -89,6 +89,77 @@ void main() {
     },
   );
 
+  testWidgets('icon grid centers rows and keeps symmetric side spacing', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => chooseBuiltInIcon(context, current: null),
+                child: const Text('Pick icon'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Pick icon'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(Dialog);
+    final initialSize = tester.getSize(dialog);
+    final grid = find.descendant(
+      of: dialog,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final icons = find.descendant(of: grid, matching: find.byType(IconButton));
+    List<Rect> iconRects() => icons
+        .evaluate()
+        .map(
+          (element) =>
+              tester.getRect(find.byElementPredicate((e) => e == element)),
+        )
+        .toList();
+
+    final gridRect = tester.getRect(grid);
+    final all = iconRects();
+    expect(all, isNotEmpty);
+    for (final rect in all) {
+      expect(rect.size, const Size(52, 52));
+    }
+    final top = all.map((rect) => rect.top).reduce((a, b) => a < b ? a : b);
+    final firstRow = all.where((rect) => (rect.top - top).abs() < 0.5).toList();
+    final firstLeft = firstRow
+        .map((rect) => rect.left)
+        .reduce((a, b) => a < b ? a : b);
+    final firstRight = firstRow
+        .map((rect) => rect.right)
+        .reduce((a, b) => a > b ? a : b);
+    expect(
+      firstLeft - gridRect.left,
+      closeTo(gridRect.right - firstRight, 0.5),
+    );
+
+    final search = find.byType(TextField);
+    await tester.enterText(search, 'code');
+    await tester.pumpAndSettle();
+    final single = iconRects().single;
+    expect(single.center.dx, closeTo(gridRect.center.dx, 0.5));
+    expect(tester.getSize(dialog), initialSize);
+
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    expect(tester.getSize(dialog), initialSize);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('icon picker fits a compact window with large text', (
     tester,
   ) async {

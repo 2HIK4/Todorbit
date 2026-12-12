@@ -169,6 +169,7 @@ class _BuiltInIconDialogState extends State<_BuiltInIconDialog> {
                       ),
                     )
                   : Wrap(
+                      alignment: WrapAlignment.center,
                       spacing: 4,
                       runSpacing: 4,
                       children: [
