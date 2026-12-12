@@ -5,6 +5,7 @@ import base64
 from contextlib import closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -103,6 +104,9 @@ def verify_signature(raw, signature, public_key, namespace):
             [tool, "-Y", "verify", "-f", str(signers), "-I", "todorbit-owner",
              "-n", namespace, "-s", str(signature_path)],
             input=raw, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15, check=False,
+            env={k: v for k, v in os.environ.items()
+                 if k.upper() not in {"TDAT_PROMOTION_TOKEN", "TDAT_RULES_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+                                      "SSH_AUTH_SOCK"}},
         )
     if result.returncode:
         raise Rejected("Signature did not verify against the enrolled owner and evidence namespace.")

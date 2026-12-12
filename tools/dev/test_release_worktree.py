@@ -207,11 +207,15 @@ class TestProtectedReleaseApproval(unittest.TestCase):
         approval.init_ledger(second_ledger, self.public, self.fingerprint)
         raw = approval.issue(second_ledger, context, self.evidence, self.public, self.fingerprint)
         signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
-        approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
-                         promotion=payload)
+        held = approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
+                                promotion=payload)
         info[f"{repo}/pulls/70"].update(state="closed", merged=False, closed_at="2026-12-12T00:00:00Z")
         info[f"{repo}/branches/main"]["commit"]["sha"] = base
         self.assertEqual(promotion.reconcile(second_ledger, info.__getitem__)["status"], "closed-unmerged")
+        with self.assertRaisesRegex(approval.Rejected, "no longer pending"):
+            promotion.send_reserved_merge(second_ledger, info.__getitem__, lose_response, app, held["nonce"],
+                                          payload, json.loads(payload))
+        self.assertEqual(len(calls), 1)
         with self.assertRaisesRegex(approval.Rejected, "already reserved"):
             approval.reserve(second_ledger, context, self.evidence, raw, signature, self.public, self.fingerprint,
                              promotion=payload)

@@ -126,6 +126,19 @@ def reconcile(ledger, read, expected_nonce=None):
     return {"status": "merged", "nonce": nonce, "mergeCommit": merge_sha}
 
 
+def send_reserved_merge(ledger, read, merge, app_id, nonce, payload_raw, payload):
+    with closing(approval.open_ledger(ledger)) as db, db:
+        # Reconciliation cannot release this reservation during the checks or the one network write.
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT payload FROM promotion_attempts WHERE nonce = ? AND merge_sha IS NULL "
+                         "AND closed_unmerged = 0", (nonce,)).fetchone()
+        if row != (payload_raw,):
+            raise approval.Rejected("The reservation is no longer pending. No merge was sent.")
+        check_protection(read, app_id)
+        check_target(read, payload)
+        merge(payload["pullRequest"], {"sha": payload["candidateHead"], "merge_method": "merge"})
+
+
 def promote(ledger, read, merge, app_id, context, payload_raw, evidence, request, signature, key, fingerprint):
     payload = approval.parse_document(payload_raw)
     if (payload.get("repository") != approval.REPOSITORY or payload.get("branch") != "main"
@@ -139,16 +152,16 @@ def promote(ledger, read, merge, app_id, context, payload_raw, evidence, request
                                    promotion=payload_raw)
     # The sole Stable writer is confined to this executor and its single pending reservation.
     # Keep the reservation on every failure, including a lost response after a successful merge.
-    check_protection(read, app_id)
-    check_target(read, payload)
-    merge(payload["pullRequest"], {"sha": payload["candidateHead"], "merge_method": "merge"})
+    send_reserved_merge(ledger, read, merge, app_id, reservation["nonce"], payload_raw, payload)
     return reconcile(ledger, read, reservation["nonce"])
 
 
 def tdat_report(plan, action, *extra, allowed_exit=0):
     env = os.environ.copy()
     for name in ("TDAT_PROMOTION_TOKEN", "TDAT_RULES_TOKEN"):
-        env.pop(name, None)
+        for key in tuple(env):
+            if key.upper() == name:
+                del env[key]
     result = subprocess.run([str(ROOT / "dev.cmd"), "release", action, plan, *extra, "-Json"], cwd=ROOT,
                             env=env, capture_output=True, timeout=600, check=False)
     if result.returncode != allowed_exit:
