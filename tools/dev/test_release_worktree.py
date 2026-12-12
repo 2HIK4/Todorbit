@@ -753,12 +753,13 @@ class TestReleaseExecution(TdatFixture):
         return process
 
     def _wait_execution(self, release_id, predicate, timeout=40):
-        deadline = time.time() + timeout
+        deadline = time.monotonic() + timeout
         last = None
-        while time.time() < deadline:
+        while time.monotonic() < deadline:
             try:
                 last = self._execution(release_id)
-            except (FileNotFoundError, KeyError, json.JSONDecodeError):
+            except (FileNotFoundError, PermissionError, KeyError, json.JSONDecodeError):
+                # Windows can briefly deny a read while the checkpoint is atomically replaced.
                 last = None
             if last and predicate(last):
                 return last
@@ -884,7 +885,7 @@ class TestReleaseExecution(TdatFixture):
 
     def test_pause_and_resume(self):
         release = self.dev("release", "plan", "Experimental")
-        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 3000}})
+        self._write_scenario({"step-2": {"Mode": "pass", "DelayMilliseconds": 5000}})
         process = self._start_async("release", "start", release["Id"])
         self._wait_execution(release["Id"], lambda execution: any(
             step["Id"] == "step-2" and step["Status"] == "Running" for step in execution["Steps"]))
