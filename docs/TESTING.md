@@ -6,50 +6,24 @@ has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 
 ## TDAT and fallback verification
 
-Use TDAT as the primary automated route. Reuse eligible evidence and run the
-smallest checks that cover the affected boundaries. Extend TDAT where the
-capability is useful beyond the current check and reasonably efficient to
-implement.
-
-If TDAT cannot reasonably cover a mandatory verification, use the minimum
-external check needed to determine whether release can proceed safely. For
-every such invocation, record the TDAT gap, the release requirement that makes
-the check necessary, and the actual command, result and evidence in the test
-ledger. Defer optional checks outside TDAT.
-
-Usage limits can suspend work at a safe checkpoint. Record outstanding
-mandatory checks as release blockers. Preserve security, data integrity,
-migration, compatibility and all mandatory gates. Record owner manual
-acceptance separately from automated results.
+Use `dev verify changed` when the test scope is uncertain. It computes impact
+and reuses matching evidence. A known focused check may run directly. Diagnose
+failures before widening or repeating a run. Use `-Plan` or `-Shadow` when
+investigating the selector, and use CI for its required integration checks.
 
 ## Choose checks by changed boundary
 
-Before testing, read the repository instructions and relevant feature guidance,
-identify the affected functionality, then inspect its latest verification receipts
-and CI results. Check the command/assertions, validated commit or artifact hash,
-result, covered behavior and environment. A matching test name alone is not
-evidence that a previous pass applies.
+| Verification level | When to run |
+| --- | --- |
+| **Level 1: Fast** | During development, select the smallest meaningful check, such as a focused test, relevant analysis or documentation validation. |
+| **Level 2: Critical** | Verify affected data-safety, schema, CAS, Sync, encryption, backup/restore, recurrence, alarm or undo invariants before completion. Reuse matching evidence where eligible. |
+| **Level 3: Regression** | Widen for shared dependencies, material risk, unresolved failures or an integration gate that calls for broader coverage. |
+| **Level 4: Release Acceptance** | Follow [Release](RELEASE.md) for exact candidate checks, packaging, signing and applicable platform acceptance before publication. |
 
-Reuse a pass when the relevant implementation, dependencies/behavior, assertions
-and equivalent environment are unchanged, and release policy permits reuse.
-Explain any invalidation before rerunning. Required exact-source release CI still
-applies; an existing pass on that exact candidate satisfies it. Documentation-only
-follow-ups do not invalidate packaged runtime evidence. Do not rebuild unchanged
-artifacts or repeat local full suites merely to refresh a receipt.
-
-| Verification level | Scope | Execution policy |
-| --- | --- | --- |
-| **Level 1: Fast** | Small text, cosmetic, layout or UI edits; focused unit/widget tests; relevant static analysis (`flutter analyze --no-pub <paths>`) | Run immediately after relevant edits during coding. |
-| **Level 2: Critical** | Data safety, SQLite persistence, schema migrations, CAS revision tokens, sync exchange/journals, encryption, backup/restore, recurrence math, alarms, and undo/redo stacks | Run the smallest tests covering the changed critical boundary immediately; **never deferred**. Reuse matching valid passes; unrelated UI/docs changes do not require every critical suite. Unverified critical code cannot be marked complete. |
-| **Level 3: Deferred Regression** | Broad serial Flutter test suites, multi-module integration, cross-platform host regression, and release tooling unit tests | Batched periodically or triggered on-demand; record requirements in [Deferred verification](DEFERRED_VERIFICATION.md). |
-| **Level 4: Release Acceptance** | Packaging (Release C++ build, Inno Setup installer, signed APK), isolated registered Windows upgrades, physical display DPI checks, Android 16 KiB runtime, and real Google OAuth | Mandatory before publication; record requirements in [Deferred verification](DEFERRED_VERIFICATION.md). Never treat Levels 1â€“3 as release readiness. |
-
-These correspond to risk tiers. The local helper modes are Quick, Feature, Full
-and Governance. Critical selects explicit affected checks. Release adds CI, artifact
-and platform acceptance gates. Full Flutter suites need a concrete integration or
-release reason, not an ordinary UI edit. Record unexecuted Level 3 and Level 4 gates in
-[Deferred verification](DEFERRED_VERIFICATION.md). Diagnose a failed environment before
-retrying it; change one relevant condition or collect new diagnostic evidence.
+Reuse evidence only when source, assertions, dependencies/configuration and
+environment match the required scope and the release policy permits reuse.
+Prefer TDAT's automatic fingerprint matching. Documentation changes alone
+need no packaged runtime rerun.
 
 ### Smart Import verification
 
@@ -119,62 +93,21 @@ invariant changes. Reuse valid four-fingerprint evidence before any invocation.
 
 ## Verification ledger
 
-Start with the persistent [test run ledger](TEST_RUN_LEDGER.md), then follow its
-relevant task receipt. Before **any** test, identify changed behavior and its
-smallest covering assertion, compare prior source/dependency/configuration/
-environment fingerprints, and reuse an equivalent valid pass. A new task, a
-documentation edit, or an unrelated platform edit does not justify rerunning.
-When a widget journey uses real file or SQLite I/O, construct the store and
-executor in the same `runAsync` zone used for initialization. Bound the I/O
-waits, keep interaction assertions on the actual widget, and close and reopen
-the file-backed database when the journey claims restart persistence.
-A suite timeout alone may leave a test waiting on fake-zone futures.
+For routine work report the meaningful results once in the task or PR. Use
+TDAT receipts or hosted checks for detailed command, source and result
+evidence. Keep debugging output in ignored `.buildlog/` logs.
 
-Set the fixture's platform explicitly when a test checks platform-specific
-formatting or geometry. Assert reachability, relationship and contrast using
-the rendered control. Keep the pinned SDK's `dart` on the test process's
-`PATH` for crash-recovery cases that spawn worker processes.
+Use the [test run ledger](TEST_RUN_LEDGER.md) for evidence that needs to
+survive a critical or release handoff. Record the verified source or artifact,
+scope, environment, result and receipt. Carry forward a genuinely outstanding
+required check in [Deferred verification](DEFERRED_VERIFICATION.md) when it
+will be resumed separately. Preserve exact-candidate evidence for release.
 
-Prefer one final focused check after code stabilizes. Log necessary debugging
-reruns with the change or new evidence that invalidated the earlier result.
-
-New receipts must be linked in the persistent ledger and include local date/time
-with UTC offset, task, commit plus dirty-source fingerprint, affected paths,
-exact command, scope/purpose, Passed/Failed/Blocked/Skipped, necessity/rerun reason,
-and prior evidence or concise output location. Record meaningful skips and reuse;
-never label an unexecuted check Passed. Do not duplicate old ledgers or detailed logs.
-CI and mandatory release gates remain unchanged. Avoid builds, dependency downloads
-and environment setup unless the changed boundary actually requires them.
-
-Record **every executed verification invocation**, including failed diagnostics
-and reruns, in the task's existing acceptance/checkpoint receipt linked from
-[Progress](PROGRESS.md). Keep one compact row per invocation (a receipt may link
-to its machine-readable per-command records). Include command/test identifier,
-purpose and covered functionality, commit/artifact hash, result, new/rerun status
-and the specific reason for a rerun. Record reused evidence separately with its
-source and why it remains valid; do not imply it was executed again.
-
-Detailed output belongs under ignored `.buildlog/`, normally `.buildlog/verify/`.
-`verify.ps1` writes a schema-versioned `result.json` with the source commit,
-dirty flag, mode, UTC timestamps, planned step count, and each completed
-command, exit code, duration and log path. A successful command receipt has
-`status: passed` and a zero exit code for each executed step. Governance always executes all planned
-steps. Other modes may record cache hits or resumed steps in the skipped count. Failed and
-interrupted runs have `failed` or `running` status. Inspect command logs for
-skipped tests and record their scope. Record exact dirty-source, assertion,
-dependency and environment evidence in the task receipt before reusing a pass.
-Platform and manual checks need the same identity and result record.
-
-| Invocation / purpose | Source / artifact | Result | New or rerun / reason |
-| --- | --- | --- | --- |
-| `verify.ps1 -Mode Feature -Feature android-updates`; updater regressions | commit and linked helper receipt | pass/fail and log | rerun: changed Range validation |
-| 16 KiB cold boot, render/write/reopen; runtime compatibility | APK SHA-256, emulator/image/page size | observed result and log | rerun: prior guest system failure; controlled environment change |
-
-Before a code, dependency, assertion, artifact or environment change, identify
-which recorded results it invalidates. Rerun those checks and preserve unaffected
-passes. Minimize simultaneous emulators/builds, repeated large downloads and
-unrelated platform rebuilds; never reduce meaningful coverage or bypass signing,
-schema, backup, data-preservation or release-integrity gates to save resources.
+For widget tests with real file or SQLite I/O, construct the store and
+executor in the initialization `runAsync` zone, bound I/O and reopen the
+database when claiming restart persistence. Set the fixture platform when
+checking platform-specific rendering. Keep the pinned Dart SDK on child
+PATH for crash-recovery workers.
 
 ## Governance checks
 

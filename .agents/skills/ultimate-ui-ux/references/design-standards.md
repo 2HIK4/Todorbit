@@ -128,7 +128,7 @@ responsive controls, or keyboard operability.
 
 ## 5. UX acceptance & interaction quality standards
 
-Apply these mandatory checks before declaring any user-facing feature ready for owner acceptance:
+Apply the standards relevant to the affected journey. Select verification that exercises the changed behavior:
 
 1. **Interaction feedback and responsiveness**: Every user-initiated action (including OS drag-and-drop and async file/network operations) must have immediate visible recognition, acceptance/rejection feedback, a processing indicator for noticeable work, and automatic completion/opening without requiring an unrelated click, focus change, or screen switch. On desktop, unfocused (`AppLifecycleState.inactive`) windows must still process dropped files immediately.
 2. **Predictable layout stability**: Switching tabs, selection states, filters, documents, or content must never shift, wrap, or resize unrelated controls. Reserve space for selected-state indicators (e.g., disable dynamic checkmarks on selector chips or keep fixed button labels) and constrain dynamic content consistently across window sizes and text scales.

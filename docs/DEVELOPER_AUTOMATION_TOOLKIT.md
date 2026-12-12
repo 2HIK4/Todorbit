@@ -187,7 +187,7 @@ per-file verification results. Play bundles and release metadata still follow
 their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
 and [Release](RELEASE.md).
 
-#### Build → Test → Release
+#### Build → Test → Owner confirmation → Release
 
 1. **Build.** Use TDAT to plan and checkpoint the candidate. Stage the exact
    packages and preserve their inventory. The owner approves the exact Android
@@ -200,8 +200,9 @@ and [Release](RELEASE.md).
    digests. Include independent review when required. Reuse matching receipts
    and regenerate evidence after a change to those inputs. Tooling-only
    integration uses the applicable tooling checks and protected PR process.
-3. **Release.** The owner reviews the exact head, Stable base, package and
-   compatibility evidence, and required CI. Merge the protected PR in GitHub
+3. **Owner confirmation.** The owner confirms the behavior and reviews the
+   exact head, Stable base, package and compatibility evidence, and required CI.
+4. **Release.** After the owner authorizes promotion, merge the protected PR in GitHub
    with normal protections. A Stable merge grants no authority to publish a
    public release or deploy Pages or an update feed. Those require separate
    explicit owner approval through their existing release procedures.
@@ -390,31 +391,20 @@ During automated tool execution on Windows, running `flutter` or `dart` without 
 
 ---
 
-## 6. Permanent Automation-First Workflow for AI Agents
+## 6. TDAT in the developer workflow
 
-All AI assistants (Gemini, Claude, Codex, Antigravity) working in the Todorbit repository must adhere to the following workflow:
+Use one command that answers the current question.
 
-```mermaid
-flowchart TD
-    Start([Task Assignment]) --> Doctor[1. Run 'dev doctor'<br/>Verify environment and locks]
-    Doctor --> Context[2. Run 'dev context <feature>'<br/>Acquire entrypoints, tokens, rules]
-    Context --> Implement[3. Focused Implementation<br/>Edit domain, data, or presentation]
-    Implement --> Impact[4. Run 'dev impact'<br/>Inspect minimal verification scope]
-    Impact --> Verify[5. Run 'dev verify changed'<br/>Fast verification with evidence reuse]
-    Verify --> Quality[6. Run 'dev screenshot <scenario>'<br/>Check responsive layout & 320dp]
-    Quality --> Clean[7. Run 'dev cleanup --dry-run'<br/>Verify disposable profiles cleaned]
-    Clean --> Done([Commit & Checkpoint])
-```
-
-1. **Start with Health Check:** Run `.\dev doctor` to verify toolchains, available RAM, and lack of conflicting lock files.
-2. **Acquire Feature Context:** Never search the codebase blind. Run `.\dev context <feature>` to receive exact file paths, architectural rules, design system tokens, applicable AI skills, and historical invariants.
-3. **Run Impact-Driven Verification:** Run `.\dev verify changed`. TDAT will automatically compute the affected features, check content-addressed evidence caches, reuse unchanged passes, and run only the necessary tests.
-4. **Verify UI Responsiveness:** For UI/UX changes, run `.\dev screenshot <scenario>` to verify 1080p desktop, 320dp mobile, and 150% text scaling layouts without manual clicking.
-5. **Add Regression Tests:** Every bug fix must include an automated regression test covering the failure mode.
-6. **Register New Tests:** Run `.\dev registry refresh` to register new tests and `.\dev registry validate` to confirm 0 unregistered tests.
-7. **Clean Ephemeral Artifacts:** Run `.\dev cleanup --dry-run` followed by `.\dev cleanup` to remove temporary build logs and disposable test profiles.
-
----
+- Find an unfamiliar feature with `dev context <feature>` or `dev context
+  search`. Run `dev doctor` for setup, toolchain or lock troubleshooting.
+- Run `dev verify changed` once when you need impact-selected checks.
+  It already runs the impact selector. For a known check, use a focused
+  feature, Quick or direct invocation. Use `-Resume` after interruptions.
+- Run screenshots or live scenarios when the change calls for that evidence.
+  Clean task-owned disposable artifacts when needed.
+- Refresh and validate the registry when changing registered paths.
+  Use task and handoff commands when work needs resumable state. Release
+  operations keep their own receipts and approval requirements.
 
 ## 7. Diagnostics Playbook & Exit Codes
 
