@@ -136,8 +136,10 @@ session receipt. Native input requires explicit foreground opt-in.
    association. The package build service or signed provenance must establish
    the source that actually produced those bytes.
 6. Use `dev release audit -Detailed` to inspect local branch/worktree state
-   and open Experimental PRs. Without `-Detailed`, audit uses local Git data
-   only. `dev cleanup release -DryRun` and `dev release rollback-plan <id>`
+   and open Experimental PRs. The detailed audit also observes protected
+   `main` and the five download digests on the latest published Stable release.
+   Without `-Detailed`, audit uses local Git data only.
+   `dev cleanup release -DryRun` and `dev release rollback-plan <id>`
    produce preservation and recovery plans. Removal and corrective release
    operations follow the engineering protocol and storage maintenance procedures.
 
@@ -160,13 +162,28 @@ The command returns a blocked authorization result. The fingerprint changes
 with source, policy, inventory or operation. It can identify a handoff but
 cannot authenticate owner approval.
 
-TDAT keeps signing prerequisites, owner approval and Stable-promotion
-compatibility blocked. There is no authenticated TDAT approval producer for
-the exact candidate and each authorized operation, nor an authoritative
-candidate-to-Stable compatibility receipt. Run approved signing, protected
-integration, publication, Pages deployment and update-feed procedures through
-their existing owners. See [Release](RELEASE.md). `dev release doctor`
-validates the policy that keeps those adapters disabled.
+For `-Operation StablePromotion`, TDAT also binds the fingerprint to the hosted
+Stable head, release identity and package digests. Missing or unprotected branch
+data or incomplete published digests leave the fingerprint empty. A new Stable
+head or published package digest changes the next request fingerprint. An
+upgrade and migration receipt for that candidate and baseline is still required.
+
+After staging inventories, run `dev release verify-signing <id> -Json` to check
+the five download packages. TDAT verifies GitHub-hosted build provenance for
+both platforms against the named workflows, Experimental ref and exact source
+commit. On Android it independently checks the APK signature and package
+against the public certificate fingerprint configured in the protected signing
+environment. The Windows policy requires build provenance for the unsigned
+Windows binaries. The command reads existing packages and evidence and reports
+per-file verification results. Play bundles and release metadata still follow
+their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
+and [Release](RELEASE.md).
+
+Production gates remain blocked pending protected consumption of signing and
+compatibility evidence, owner SSH public-key enrollment, and single-use
+operation approval. Run approved production procedures through their existing
+owners. `dev release doctor` validates the policy that keeps production adapters
+disabled. Simulation results have no role in production authorization.
 
 ---
 

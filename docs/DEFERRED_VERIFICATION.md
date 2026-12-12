@@ -1,5 +1,35 @@
 # Deferred Verification Backlog
 
+## TDAT Release Manager production readiness (2026-12-12)
+
+- **BLOCKED — owner approval.** Obtain the public half of the dedicated
+  owner-controlled SSH key. Enroll it through protected review in a trust
+  source outside the candidate's control. The owner signs in their own
+  terminal. The protected consumer must verify the enrolled key and
+  domain-specific signature over an expiring request containing the
+  candidate, operation, relevant inputs and a unique request ID. It must
+  atomically reserve the authorization before attempting the operation and
+  reconcile ambiguous attempts against the external service before retrying.
+- **BLOCKED — signing gate.** `dev release verify-signing <id> -Json` checks
+  the five GitHub download packages. Independently verify the Android signer
+  against the prior approved signer and verify the Play bundle and attested
+  release metadata in the existing workflow. A protected consumer and a
+  real-candidate run of the TDAT verification path are still required.
+- **BLOCKED — Stable compatibility.** The detailed audit and promotion
+  request observe the protected Stable head and published release digests.
+  Run the required candidate upgrade and migration scenarios on isolated
+  Windows and Android installations. Bind receipts to the original packages,
+  candidate packages and source, then recheck the live baseline before the
+  protected operation. Bind authorization to any other operation inputs,
+  including Pages and update-feed payloads.
+- **BLOCKED — delivery.** Exact-head independent review and mandatory CI are
+  required before Experimental integration. Stable integration requires
+  explicit owner authorization and production evidence. Resume on
+  `codex/tdat-release-production` with `dev release audit -Detailed -Json`,
+  `dev release verify-signing <id> -Json` once real inventories exist, and
+  `dev task verify task-20261212-083846-7ceba4e9` for this worktree's candidate
+  verification. Retain the checkout and its receipts while gates are pending.
+
 ## TDAT Release Manager continuation (2026-12-11)
 
 - **BLOCKED** for automatic production operations until a trusted producer can attest the exact source, artifact digests and authorized action. Offline signing and independent signer validation remain with the existing release owners.

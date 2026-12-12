@@ -19,6 +19,20 @@ release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
 
+class SignedMetadataTests(unittest.TestCase):
+    def test_signed_metadata_passes_the_normalized_pin_to_the_apk_verifier(self):
+        command = ['prepare', 'signed-metadata', 'candidate.apk', '1.2.3', '4', 'arm64',
+                   '--certificate-sha256', ':'.join(['AB'] * 32)]
+        with patch('sys.argv', command), patch.object(release, 'verify_apk') as verifier:
+            release.main()
+            verifier.assert_called_once_with(Path('candidate.apk'), '1.2.3', 4, 'ab' * 32, ['arm64-v8a'])
+        command[-1] = 'not-a-pin'
+        with patch('sys.argv', command), patch.object(release, 'verify_apk') as verifier:
+            with self.assertRaisesRegex(ValueError, 'Expected production certificate'):
+                release.main()
+            verifier.assert_not_called()
+
+
 class MinimumSdkTests(unittest.TestCase):
     def test_current_and_legacy_badging(self):
         for label in ('minSdkVersion', 'sdkVersion'):

@@ -1449,6 +1449,144 @@ function Invoke-ReleaseArtifactInventory {
     } finally { $lock.Dispose() }
 }
 
+function Invoke-ReleaseSigningVerification {
+    [CmdletBinding()]
+    param([string]$ReleaseId)
+
+    $plan = Get-ReleasePlan -ReleaseId $ReleaseId
+    if (-not $plan) { throw 'No release plan found.' }
+    $result = [pscustomobject]@{
+        ReleaseId=$plan.Id; SourceCommit=$plan.SourceCommit; Status='Blocked'
+        Policy='WindowsBuildProvenanceAndAndroidProductionSigner'; ProductionAuthorized=$false
+        InputFingerprint=$null; WindowsInventory=$null; AndroidInventory=$null; AndroidSignerSha256=$null
+        Checks=[Collections.Generic.List[object]]::new(); Detail=$null
+    }
+    $repository = '2HIK4/Todorbit'
+    $sourceRef = 'refs/heads/feature/todorbit-beta27-refinement'
+    try {
+        $windows = Invoke-ReleaseArtifactInventory $plan.Id Windows -Verify
+        $android = Invoke-ReleaseArtifactInventory $plan.Id Android -Verify
+        $current = Get-ReleaseEvidenceContext
+        if ($windows.Status -ne 'Passed' -or $android.Status -ne 'Passed' -or
+            $windows.InputFingerprint -ne $current.Fingerprint -or $android.InputFingerprint -ne $current.Fingerprint) {
+            $result.Detail = 'Both inventories must verify against the original clean plan source.'
+            return $result
+        }
+        $result.InputFingerprint = $current.Fingerprint
+        $result.WindowsInventory = $windows.InventoryHash
+        $result.AndroidInventory = $android.InventoryHash
+
+        # Only the public fingerprint is read. The protected signing lane owns the private key.
+        $pin = Invoke-ReleaseCheck 'android-certificate-fingerprint' 'gh.exe' @(
+            'api','--hostname','github.com',
+            "repos/$repository/environments/android-signing/variables/ANDROID_SIGNING_CERT_SHA256",
+            '--jq','.value'
+        )
+        $certificate = ([string]$pin.Output).Trim().Replace(':','').ToLowerInvariant()
+        if ($pin.Status -ne 'PASS' -or $certificate -cnotmatch '^[a-f0-9]{64}$') {
+            $result.Detail = 'The protected Android signing certificate fingerprint is unavailable.'
+            return $result
+        }
+        $result.AndroidSignerSha256 = $certificate
+        foreach ($inventory in @($windows,$android)) {
+            $workflow = if ($inventory.Platform -eq 'Windows') { 'windows-ci.yml' } else { 'android-release.yml' }
+            foreach ($artifact in $inventory.Artifacts) {
+                $path = Join-Path $inventory.Directory $artifact.Name
+                if (-not (Test-ReleaseCanonicalPath $path $current.Root)) { throw 'Noncanonical signing input.' }
+                $readLock = [IO.File]::OpenRead($path)
+                try {
+                    if ((Get-ReleaseFileHash $path) -cne $artifact.Sha256) { throw 'Signing input changed.' }
+                    $attestation = Invoke-ReleaseCheck 'artifact-provenance' 'gh.exe' @(
+                        'attestation','verify',$path,'--hostname','github.com','--repo',$repository,
+                        '--signer-workflow',"$repository/.github/workflows/$workflow",
+                        '--signer-digest',$plan.SourceCommit,'--source-digest',$plan.SourceCommit,
+                        '--source-ref',$sourceRef,'--deny-self-hosted-runners'
+                    )
+                    $result.Checks.Add([pscustomobject]@{
+                        Artifact=$artifact.Name; Sha256=$artifact.Sha256; Kind='Provenance'
+                        Status=$attestation.Status; Log=$attestation.LogFile
+                    })
+                    if ($attestation.Status -ne 'PASS') {
+                        $result.Detail = "Build provenance could not be verified for $($artifact.Name)."
+                        return $result
+                    }
+                    if ($inventory.Platform -eq 'Android') {
+                        $signed = Invoke-ReleaseCheck 'android-apk-signature' 'python.exe' @(
+                            'tools/prepare-android-release.py','signed-metadata',$path,
+                            $plan.Version,[string]$plan.Build,$artifact.Kind,'--certificate-sha256',$certificate
+                        )
+                        $result.Checks.Add([pscustomobject]@{
+                            Artifact=$artifact.Name; Sha256=$artifact.Sha256; Kind='ApkSignature'
+                            Status=$signed.Status; Log=$signed.LogFile
+                        })
+                        if ($signed.Status -ne 'PASS') {
+                            $result.Detail = "The production APK signature or package checks failed for $($artifact.Name)."
+                            return $result
+                        }
+                    }
+                } finally { $readLock.Dispose() }
+            }
+        }
+        foreach ($inventory in @($windows,$android)) {
+            $after = Get-ReleaseArtifactInventory $plan $inventory.Platform
+            $afterHash = Get-ReleaseTextHash (ConvertTo-Json -InputObject @($after.Artifacts) -Depth 5 -Compress)
+            if ($after.Problems.Count -gt 0 -or $afterHash -cne $inventory.InventoryHash) {
+                throw 'Signing input changed during verification.'
+            }
+        }
+        if ((Get-ReleaseEvidenceContext).Fingerprint -cne $current.Fingerprint) {
+            throw 'Candidate source changed during signing verification.'
+        }
+        $result.Status = 'Passed'
+        $result.Detail = 'Windows provenance and Android provenance and production APK signatures verified.'
+    } catch {
+        $result.Detail = 'Signing verification could not establish the exact candidate. Inspect the local release-check logs.'
+    }
+    return $result
+}
+
+function Get-ReleaseStableBaseline {
+    # Consult the upstream service, independent of local refs or release state.
+    $repository = '2HIK4/Todorbit'
+    $api = @('api','--hostname','github.com','-H','Accept: application/vnd.github+json')
+    try {
+        $branch = Invoke-ReleaseCheck 'stable-branch' 'gh.exe' ($api + "repos/$repository/branches/main")
+        $release = Invoke-ReleaseCheck 'stable-release' 'gh.exe' ($api + "repos/$repository/releases/latest")
+        if ($branch.Status -ne 'PASS' -or $release.Status -ne 'PASS') { return }
+        $branch = ConvertFrom-Json -InputObject $branch.Output
+        $release = ConvertFrom-Json -InputObject $release.Output
+        if ($branch.name -cne 'main' -or $branch.protected -isnot [bool] -or -not $branch.protected -or
+            $branch.commit.sha -cnotmatch '^[a-f0-9]{40}$' -or
+            $release.tag_name -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or
+            $release.draft -isnot [bool] -or $release.draft -or $release.prerelease -isnot [bool] -or
+            $release.prerelease -or [string]$release.id -notmatch '^[1-9][0-9]*$') { return }
+
+        $version = $release.tag_name.Substring(1)
+        $names = @(
+            "Todorbit-$version-win-x64-setup.exe"
+            "Todorbit-$version-win-x64-portable.zip"
+            "Todorbit-$version-android-universal.apk"
+            "Todorbit-$version-android-arm64.apk"
+            "Todorbit-$version-android-x64.apk"
+        )
+        $assets = @(foreach ($name in $names) {
+            $matchesForName = @($release.assets | Where-Object name -ceq $name)
+            if ($matchesForName.Count -ne 1 -or $matchesForName[0].state -cne 'uploaded' -or
+                $matchesForName[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') { return }
+            [pscustomobject]@{ Name=$name; Digest=$matchesForName[0].digest }
+        })
+        $identity = [ordered]@{
+            Repository=$repository; Branch='main'; Commit=$branch.commit.sha
+            ReleaseId=[string]$release.id; Tag=$release.tag_name; Packages=$assets
+        }
+        $identity.Fingerprint = Get-ReleaseTextHash (ConvertTo-Json -InputObject $identity -Depth 5 -Compress)
+        return [pscustomobject]$identity
+    } catch {
+        # Unavailable or malformed hosted data cannot establish a baseline.
+        return
+    }
+}
+
 function Get-ReleaseRepositoryAudit {
     [CmdletBinding()]
     param([switch]$Detailed)
@@ -1477,6 +1615,7 @@ function Get-ReleaseRepositoryAudit {
     $prs = if ($prCheck -and $prCheck.Status -eq 'PASS') { $prCheck.Output | ConvertFrom-Json }
     [pscustomobject]@{
         Repository=$root; Baseline=$baseline; Worktrees=$worktrees.Worktrees; Branches=@($branches)
+        StableBaseline=$(if ($Detailed) { Get-ReleaseStableBaseline })
         OpenPullRequests=@($prs | Where-Object { $_ })
         StaleRegistrations=@($worktrees.Worktrees | Where-Object { $_.PreservationReasons -contains 'Git registration requires recovery review' })
         IntegratedBranchCandidates=@($branches | Where-Object {
@@ -1547,18 +1686,27 @@ function Get-ReleaseApprovalRequest {
     if (-not $plan) { throw 'No release plan found.' }
     $windows = Invoke-ReleaseArtifactInventory $plan.Id Windows -Verify
     $android = Invoke-ReleaseArtifactInventory $plan.Id Android -Verify
+    $stable = if ($Operation -eq 'StablePromotion') { Get-ReleaseStableBaseline }
     $current = Get-ReleaseEvidenceContext
     $fingerprint = $null
+    $blocker = 'Both local inventories must validate against this release source before an approval request can be identified.'
     if ($windows.Status -eq 'Passed' -and $android.Status -eq 'Passed' -and
         $windows.InputFingerprint -eq $current.Fingerprint -and $android.InputFingerprint -eq $current.Fingerprint) {
-        $fingerprint = Get-ReleaseTextHash "$($plan.Id)|$($plan.Track)|$($plan.Version)|$($plan.Build)|$($plan.SourceCommit)|$($current.Fingerprint)|$Operation|$($windows.InventoryHash)|$($android.InventoryHash)"
+        if ($Operation -eq 'StablePromotion' -and -not $stable) {
+            $blocker = 'A current protected Stable head and published package digests are required to identify this promotion request.'
+        } else {
+            $inputs = "$($plan.Id)|$($plan.Track)|$($plan.Version)|$($plan.Build)|$($plan.SourceCommit)|$($current.Fingerprint)|$Operation|$($windows.InventoryHash)|$($android.InventoryHash)"
+            if ($stable) { $inputs += "|$($stable.Fingerprint)" }
+            $fingerprint = Get-ReleaseTextHash $inputs
+            $blocker = 'No authenticated mechanism is configured to approve this operation and candidate.'
+        }
     }
     [pscustomobject]@{
         ReleaseId=$plan.Id; SourceCommit=$plan.SourceCommit; Operation=$Operation; RequestFingerprint=$fingerprint
         WindowsInventory=$windows.InventoryHash; AndroidInventory=$android.InventoryHash
+        StableBaseline=$stable
         Authorized=$false; Trust='LocalRequest'
-        Blocker=$(if ($fingerprint) { 'No authenticated mechanism is configured to approve this operation and candidate.' }
-            else { 'Both local inventories must validate against this release source before an approval request can be identified.' })
+        Blocker=$blocker
     }
 }
 
@@ -1678,4 +1826,4 @@ function Get-ReleaseExecutionReport {
     return $report
 }
 
-Export-ModuleMember -Function Get-ReleasePolicy,New-ReleasePlan,Get-ReleasePlan,Invoke-ReleasePreflight,Invoke-ReleaseSimulation,Start-ReleaseExecution,Resume-ReleaseExecution,Suspend-ReleaseExecution,Resolve-ReleaseReconciliation,Get-ReleaseExecutionReport,Invoke-ReleaseArtifactInventory,Get-ReleaseRepositoryAudit,Get-ReleaseRecoveryPlan,Get-ReleaseCleanupPlan,Get-ReleaseApprovalRequest,Get-ReleaseCiObservation
+Export-ModuleMember -Function Get-ReleasePolicy,New-ReleasePlan,Get-ReleasePlan,Invoke-ReleasePreflight,Invoke-ReleaseSimulation,Start-ReleaseExecution,Resume-ReleaseExecution,Suspend-ReleaseExecution,Resolve-ReleaseReconciliation,Get-ReleaseExecutionReport,Invoke-ReleaseArtifactInventory,Invoke-ReleaseSigningVerification,Get-ReleaseRepositoryAudit,Get-ReleaseRecoveryPlan,Get-ReleaseCleanupPlan,Get-ReleaseApprovalRequest,Get-ReleaseCiObservation

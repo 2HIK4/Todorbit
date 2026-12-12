@@ -180,7 +180,7 @@ function Show-Help {
     Write-Host "  dev task verify [task-id]               Run impact analysis and changed verification for a task." -ForegroundColor Gray
     Write-Host "  dev memory add|search|list [title/query] Manage lightweight engineering memory." -ForegroundColor Gray
     Write-Host "  dev worktree status|plan              Report conservative worktree and cleanup state." -ForegroundColor Gray
-    Write-Host "  dev release plan|start|resume|pause|status|report|preflight|simulate|reconcile|ci|artifacts|verify-artifacts|audit|cleanup-plan|rollback-plan|approval-request|doctor [release-id]" -ForegroundColor Gray
+    Write-Host "  dev release plan|start|resume|pause|status|report|preflight|simulate|reconcile|ci|artifacts|verify-artifacts|verify-signing|audit|cleanup-plan|rollback-plan|approval-request|doctor [release-id]" -ForegroundColor Gray
     Write-Host "  dev evidence lookup <fingerprint>      Explain evidence acceptance or rejection." -ForegroundColor Gray
     Write-Host "  dev self-test                          Run comprehensive developer toolkit self-tests." -ForegroundColor Gray
     Write-Host "=================================================================" -ForegroundColor Cyan
@@ -971,6 +971,13 @@ try {
                 if ($Json) { $audit | ConvertTo-Json -Depth 8 }
                 else {
                     Write-Host "Repository audit: $(@($audit.Worktrees).Count) worktrees | $(@($audit.PotentialUnpublished).Count) possibly unpublished branches | PRs: $($audit.PullRequestStatus)"
+                    if ($sub -eq 'audit' -and $Detailed) {
+                        if ($audit.StableBaseline) {
+                            Write-Host "Stable baseline: $($audit.StableBaseline.Commit) | published: $($audit.StableBaseline.Tag)"
+                        } else {
+                            Write-Host 'Stable baseline: unavailable'
+                        }
+                    }
                     if ($sub -eq 'cleanup-plan') { Write-Host 'Dry run. Preserve the listed worktrees, branches and release evidence until reconciled.' }
                 }
             }
@@ -986,6 +993,12 @@ try {
                 else { Write-Host "Authorization blocked. $($request.Blocker)" }
                 exit 3
             }
+            'verify-signing' {
+                $signing = Invoke-ReleaseSigningVerification -ReleaseId $releaseId
+                if ($Json) { $signing | ConvertTo-Json -Depth 6 }
+                else { Write-Host "Signing evidence: $($signing.Status) | $($signing.Detail)" }
+                if ($signing.Status -ne 'Passed') { exit 3 }
+            }
             'rollback-plan' {
                 $recovery = Get-ReleaseRecoveryPlan -ReleaseId $releaseId
                 if ($Json) { $recovery | ConvertTo-Json -Depth 8 }
@@ -999,7 +1012,7 @@ try {
                     Write-Host "Stable promotion: $($policy.StablePromotionEnabled)"
                 }
             }
-            Default { throw 'Use dev release plan, start, resume, pause, status, report, preflight, simulate, reconcile, ci, artifacts, verify-artifacts, audit, cleanup-plan, rollback-plan, approval-request, or doctor.' }
+            Default { throw 'Use dev release plan, start, resume, pause, status, report, preflight, simulate, reconcile, ci, artifacts, verify-artifacts, verify-signing, audit, cleanup-plan, rollback-plan, approval-request, or doctor.' }
         }
     }
     'self-test' {
