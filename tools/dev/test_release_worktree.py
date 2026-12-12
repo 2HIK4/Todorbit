@@ -566,7 +566,7 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         self.assertTrue(report["BlockedWrite"])
         self.assertIn("differs from the reviewed policy", report["Failures"][2]["Detail"])
         self.assertEqual(report["UnreadableBaseline"]["Status"], "Blocked")
-        self.assertIn("could not be opened", report["UnreadableBaseline"]["Detail"])
+        self.assertIn("file is in use", report["UnreadableBaseline"]["Detail"])
         self.assertIn("Todorbit-1.2.2-android-universal.apk", report["UnreadableBaseline"]["Detail"])
         self.assertTrue(all(row["Status"] == "Blocked" and not row["ProductionAuthorized"]
                             for row in report["Failures"]))

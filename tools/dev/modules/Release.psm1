@@ -1366,7 +1366,12 @@ function Get-ReleaseArtifactInventory($Plan, [string]$Platform) {
         if ($file.PSIsContainer -or -not (Test-ReleaseCanonicalPath $file.FullName $root) -or $file.Length -le 0) {
             $problems.Add("Invalid or noncanonical: $($file.Name)"); continue
         }
-        $hash = Get-ReleaseFileHash $file.FullName
+        try { $hash = Get-ReleaseFileHash $file.FullName }
+        catch [IO.IOException], [UnauthorizedAccessException] {
+            $reason = Get-ReleaseArtifactReadFailure $_.Exception
+            $problems.Add("Could not read $($file.Name) for SHA-256 verification ($reason).")
+            continue
+        }
         if ($hash -in @($inventory | ForEach-Object Sha256)) { $problems.Add("Duplicate payload: $($file.Name)") }
         $inventory.Add([pscustomobject]@{
             Name=$file.Name; Kind=$expected[$file.Name]; Platform=$Platform
@@ -1374,6 +1379,18 @@ function Get-ReleaseArtifactInventory($Plan, [string]$Platform) {
         })
     }
     [pscustomobject]@{ Directory=$packageRoot; Artifacts=$inventory.ToArray(); Problems=$problems }
+}
+
+function Get-ReleaseArtifactReadFailure([Exception]$Exception) {
+    $cause = $Exception.GetBaseException()
+    if ($cause -is [UnauthorizedAccessException]) { return 'access denied' }
+    if ($cause -is [IO.FileNotFoundException] -or $cause -is [IO.DirectoryNotFoundException]) {
+        return 'file is missing'
+    }
+    if ($cause -is [IO.IOException] -and ($cause.HResult -band 0xffff) -in @(32,33)) {
+        return 'file is in use'
+    }
+    return 'read failed'
 }
 
 function Invoke-ReleaseArtifactInventory {
@@ -1433,7 +1450,8 @@ function Invoke-ReleaseArtifactInventory {
                     $check = Invoke-ReleaseCheck 'artifact-metadata' 'python.exe' $arguments
                     if ($check.Status -ne 'PASS') { $problems.Add("Package metadata check $($check.Status): $($artifact.Name)") }
                 } catch [IO.IOException], [UnauthorizedAccessException] {
-                    $problems.Add("Package is unavailable for metadata verification: $($artifact.Name)")
+                    $reason = Get-ReleaseArtifactReadFailure $_.Exception
+                    $problems.Add("Could not read $($artifact.Name) for metadata verification ($reason).")
                 } finally {
                     if ($readLock) { $readLock.Dispose() }
                 }
@@ -1480,7 +1498,8 @@ function Lock-ReleaseArtifactInputs($Context, $Inventories, $Locks) {
                 }
                 $Locks.Add([IO.File]::OpenRead($path))
             } catch {
-                return "Artifact could not be opened for verification: $($artifact.Name)."
+                $reason = Get-ReleaseArtifactReadFailure $_.Exception
+                return "Could not open $($artifact.Name) for verification ($reason)."
             }
         }
     }
@@ -1550,7 +1569,8 @@ function Invoke-ReleaseSigningVerification {
         }
         try { $readLock = [IO.File]::OpenRead($publishedPath) }
         catch {
-            $result.Detail = "The staged baseline APK could not be opened for signer verification: $publishedName."
+            $reason = Get-ReleaseArtifactReadFailure $_.Exception
+            $result.Detail = "Could not open staged baseline APK $publishedName for signer verification ($reason)."
             return $result
         }
         try {
