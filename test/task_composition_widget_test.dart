@@ -242,6 +242,53 @@ void main() {
     },
   );
 
+  testWidgets('leaving a checklist dismisses only its Undo notice', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = LifeRepository(database);
+    final task = await repository.addTask(const TaskDraft(title: 'Packing'));
+    await repository.addChecklistItem(task.id, 'Map');
+    final controller = AppController(repository);
+    final messenger = GlobalKey<ScaffoldMessengerState>();
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await controller.refresh();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appControllerProvider.overrideWith((ref) => controller)],
+        child: MaterialApp(
+          scaffoldMessengerKey: messenger,
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: open,
+              builder: (_, showingChecklist, _) => showingChecklist
+                  ? ChecklistGroupsSection(taskId: task.id)
+                  : const Text('Tasks'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Checklist actions for Map'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+
+    messenger.currentState!.showSnackBar(
+      const SnackBar(content: Text('Other notification')),
+    );
+    open.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    expect(find.text('Other notification'), findsOneWidget);
+    expect(await repository.checklistItems(), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'legacy and named checklists collapse independently and can move',
     (tester) async {

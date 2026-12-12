@@ -61,9 +61,11 @@ mixin _ChecklistUndo<T extends StatefulWidget>
   final _history = <({Object? group, Future<void> Function() restore})>[];
   final _historyFocus = FocusNode(debugLabel: 'Checklist history');
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _notice;
+  ScaffoldMessengerState? _noticeMessenger;
   bool _restoring = false;
   bool _noticeVisible = false;
   bool _refreshNotice = false;
+  bool _leaving = false;
   _ChecklistUndoScopeState? _parentScope;
 
   @override
@@ -109,19 +111,38 @@ mixin _ChecklistUndo<T extends StatefulWidget>
             ? 'Checklist item removed.\nCtrl+Z'
             : 'Checklist item removed.',
         actionLabel: 'Undo',
-        onVisible: () => _noticeVisible = true,
+        onVisible: () {
+          _noticeVisible = true;
+          if (_leaving) _dismissInvalidNotice();
+        },
         onPressed: () => _undo(fromNotice: true),
       ),
       snackBarAnimationStyle: AppMotion.style(context),
     );
     _notice = notice;
+    _noticeMessenger = messenger;
     notice.closed.then((_) {
       if (!identical(_notice, notice)) return;
       _notice = null;
+      _noticeMessenger = null;
       _noticeVisible = false;
       final refresh = _refreshNotice;
       _refreshNotice = false;
       if (mounted && refresh && _history.isNotEmpty) _showUndoNotice();
+    });
+  }
+
+  void _dismissInvalidNotice() {
+    final notice = _notice;
+    if (notice == null || !_noticeVisible) return;
+    // Disposal and visibility callbacks can run during a scaffold update.
+    Future<void>.microtask(() {
+      if (_leaving &&
+          identical(_notice, notice) &&
+          _noticeVisible &&
+          _noticeMessenger?.mounted == true) {
+        notice.close();
+      }
     });
   }
 
@@ -165,6 +186,8 @@ mixin _ChecklistUndo<T extends StatefulWidget>
 
   @override
   void dispose() {
+    _leaving = true;
+    _dismissInvalidNotice();
     if (identical(_parentScope?.section, this)) _parentScope?.section = null;
     _historyFocus.dispose();
     super.dispose();
@@ -971,17 +994,14 @@ class ChecklistItemRow extends StatelessWidget {
                   onChanged: (value) => onChanged(value ?? false),
                 ),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.related),
-                  child: CompositionText(
-                    text: title,
-                    display: display,
-                    checklist: true,
-                    style: style,
-                  ),
+                child: CompositionText(
+                  text: title,
+                  display: display,
+                  checklist: true,
+                  dragHandle: dragHandle,
+                  style: style,
                 ),
               ),
-              ?dragHandle,
               PopupMenuButton<String>(
                 tooltip: 'Checklist actions for $title',
                 onSelected: (action) {

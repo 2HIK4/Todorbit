@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/features/workspace/checklist_item_dialog.dart';
 import 'package:life_manager/features/shared/checklist_entry.dart';
+import 'package:life_manager/features/shared/app_spacing.dart';
 import 'package:life_manager/features/workspace/task_composition_section.dart';
 import 'package:life_manager/domain/task_view_preferences.dart';
 
@@ -76,6 +77,10 @@ void main() {
                     onMoveUp: null,
                     onMoveDown: null,
                     onRemove: () {},
+                    dragHandle: const SizedBox.square(
+                      key: ValueKey('checklist-drag'),
+                      dimension: AppLayout.minTapTarget,
+                    ),
                   ),
                 ),
               ),
@@ -89,10 +94,21 @@ void main() {
         expect(text.overflow, TextOverflow.ellipsis);
         expect(find.byType(SelectionArea), findsOneWidget);
         if (width == 310) {
-          expect(find.byTooltip('Expand checklist item'), findsOneWidget);
-          await tester.tap(find.byTooltip('Expand checklist item'));
+          final expand = find.byTooltip('Expand checklist item');
+          final handle = find.byKey(const ValueKey('checklist-drag'));
+          expect(tester.getCenter(expand).dx, tester.getCenter(handle).dx);
+          final handleBottom = tester.getBottomLeft(handle).dy;
+          expect(
+            tester.getTopLeft(expand).dy,
+            inInclusiveRange(handleBottom, handleBottom + AppSpacing.small),
+          );
+          await tester.tap(expand);
           await tester.pumpAndSettle();
           expect(tester.widget<Text>(find.text(longText)).maxLines, isNull);
+          expect(
+            tester.getCenter(find.byTooltip('Collapse checklist item')).dx,
+            tester.getCenter(handle).dx,
+          );
           await tester.ensureVisible(find.byTooltip('Collapse checklist item'));
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('Collapse checklist item'));
