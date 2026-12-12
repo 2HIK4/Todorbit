@@ -86,13 +86,11 @@ For Release Manager rehearsals, use TDAT planning, preflight, start, pause,
 resume and report. Use the detailed audit for the hosted Stable baseline and
 `dev release verify-signing <id> -Json` for the Windows and Android download
 inventories from the exact candidate source. Record fixture results as
-simulation, and follow the [owner-side approval procedure](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval)
-for the isolated ledger and distinct SSH signature namespaces. Bind the
-Windows and Android compatibility receipts to the same candidate and Stable
-snapshot before preparing a promotion context.
-Only the owner executor runs `tools/dev/release_promotion.py` with the dedicated
-App credential. Keep ambiguous merge attempts reserved and use its read-only
-GitHub reconciliation before considering any corrective operation.
+simulation. For app promotion, attach exact candidate and baseline
+compatibility receipts to the protected Stable PR and follow the
+[Build → Test → Release workflow](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#build--test--release).
+Only the owner authorizes app promotion and each public publication. Use
+GitHub's PR state for merge reconciliation.
 
 For an Android signing evidence run, reuse successful jobs at the exact source
 commit. Audit all downloaded APKs with `dev package Android -RequireArtifacts`,
