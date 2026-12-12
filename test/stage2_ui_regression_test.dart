@@ -329,14 +329,10 @@ void main() {
       'school',
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byType(AlertDialog),
-            matching: find.byType(IconButton),
-          )
-          .last,
-    );
+    final school = find.widgetWithIcon(IconButton, Icons.school_outlined);
+    await tester.ensureVisible(school);
+    await tester.pumpAndSettle();
+    await tester.tap(school);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save event'));
     await tester.pumpAndSettle();

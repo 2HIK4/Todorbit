@@ -224,6 +224,8 @@ void main() {
       matching: find.byType(SingleChildScrollView),
     );
     expect(grid, findsOneWidget);
+    final searchPosition = tester.getTopLeft(find.byType(TextField));
+    final cancelPosition = tester.getTopLeft(find.text('Cancel'));
     final position = tester
         .state<ScrollableState>(
           find.descendant(of: grid, matching: find.byType(Scrollable)),
@@ -233,6 +235,8 @@ void main() {
     await tester.drag(grid, const Offset(0, -140));
     await tester.pumpAndSettle();
     expect(position.pixels, greaterThan(0));
+    expect(tester.getTopLeft(find.byType(TextField)), searchPosition);
+    expect(tester.getTopLeft(find.text('Cancel')), cancelPosition);
     expect(tester.getSize(find.byType(Dialog)).height, lessThanOrEqualTo(340));
     expect(tester.takeException(), isNull);
   });
