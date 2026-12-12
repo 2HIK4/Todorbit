@@ -380,7 +380,7 @@ class AppController extends ChangeNotifier {
   List<String> customNavigationOrder = [];
   bool categoriesExpanded = false;
   Set<String> collapsedCategoryIds = {};
-  Future<void> _navigationWrite = Future<void>.value();
+  Future<void>? _navigationWrite;
   bool isCategoryCollapsed(String id) => collapsedCategoryIds.contains(id);
   List<SavedView> get orderedSavedViews {
     final byId = {for (final view in savedViews) view.id: view};
@@ -406,10 +406,13 @@ class AppController extends ChangeNotifier {
   );
 
   Future<void> _queueNavigationUpdate(Future<void> Function() update) {
-    final write = _navigationWrite.then((_) => update());
-    _navigationWrite = write.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace _) {},
+    final write = _navigationWrite?.then((_) => update()) ?? update();
+    final tail = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _navigationWrite = tail;
+    unawaited(
+      tail.then((_) {
+        if (identical(_navigationWrite, tail)) _navigationWrite = null;
+      }),
     );
     return write;
   }

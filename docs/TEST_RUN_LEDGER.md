@@ -1,5 +1,18 @@
 # Persistent test run ledger
 
+## Approved Groups 1 and 2 candidate (2026-12-12)
+
+- **PASS** for the focused TDAT combined navigation and workspace checks in
+  `.buildlog/verify/20261212-151236-6931/result.json`. This covers workspace
+  disclosure and persistence, icon layout, settings transfer and responsive
+  Today geometry. Format, analysis and the whitespace check passed.
+- **PASS** for checklist layout and task composition widget suites in
+  `.buildlog/verify/20261212-150854-9561/result.json` at `4effdca`.
+  The feature run found a sidebar visibility regression in its later
+  refinement suite. The combined navigation run above passed the failing
+  test after correcting the pending-write queue. Run the resumed checklist
+  feature verifier on the final head.
+
 ## Checklist owner refinements (2026-12-12)
 
 - **PASS** for `dev verify feature checklists -Resume` on the owner-refinement

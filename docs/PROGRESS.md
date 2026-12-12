@@ -1,5 +1,22 @@
 # Progress
 
+## Approved Groups 1 and 2 release candidate (2026-12-12)
+
+The owner approved the checklist and workspace groups for a public release
+after the final checklist corrections. Draft PR #62 combines both histories
+on `codex/checklist-ux`. Only the changelog needed conflict resolution.
+Version `1.0.21+58` is the candidate. The published Stable baseline remains
+`v1.0.20` while protected integration and candidate checks are pending.
+
+Both reported checklist defects reproduced in focused tests. The corrected
+tests cover disclosure alignment and dismissal of the retired task's Undo
+notice without removing unrelated feedback. The combined workspace tests
+cover reduced motion, overlapping category changes, restart persistence,
+settings transfer, icon grid layout, and responsive task list width. Public
+Windows identity and runtime, protected Android signing and hosted 16 KiB
+upgrade, Stable promotion, and signed feed deployment still require their
+exact-candidate evidence.
+
 ## Checklist owner refinements (2026-12-12)
 
 PR #62 continues on `codex/checklist-ux` from the first review build
