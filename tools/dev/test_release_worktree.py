@@ -436,10 +436,13 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.4 -Build 5
     $script:fixtureRelease.assets[0].digest += [char]10
     $newlineDigest = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
     $script:fixtureRelease.assets[0].digest = 'sha256:' + 'd' * 64
+    $script:fixtureRelease.id = @(78)
+    $arrayReleaseId = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
+    $script:fixtureRelease.id = 78
     $script:fixtureDrift = $true
     $changed = Get-ReleaseApprovalRequest $releaseId -Operation StablePromotion
     @($initial,$reordered,$updatedHead,$updatedAsset,$published,$unprotected,$missingDigest,
-        $arrayDigest,$arrayCommit,$newlineCommit,$newlineDigest,$changed) |
+        $arrayDigest,$arrayCommit,$newlineCommit,$newlineDigest,$arrayReleaseId,$changed) |
         ConvertTo-Json -Depth 8
 } $plan.Id
 """)
@@ -544,8 +547,14 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         $script:fixtureFailure = $boundary
         Invoke-ReleaseSigningVerification $plan.Id
     })
-    [pscustomobject]@{ Fixture=$passed; CheckCalls=$calls; Failures=$failures; BlockedWrite=$script:blockedWrite } |
-        ConvertTo-Json -Depth 8
+    $script:fixtureFailure = $null
+    $exclusive = [IO.File]::Open($priorApk, 'Open', 'ReadWrite', 'None')
+    try { $unreadable = Invoke-ReleaseSigningVerification $plan.Id }
+    finally { $exclusive.Dispose() }
+    [pscustomobject]@{
+        Fixture=$passed; CheckCalls=$calls; Failures=$failures
+        BlockedWrite=$script:blockedWrite; UnreadableBaseline=$unreadable
+    } | ConvertTo-Json -Depth 8
 } $plan
 """)
         report = json.loads(result)
@@ -556,6 +565,9 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         self.assertEqual(report["CheckCalls"].count("android-apk-signature"), 3)
         self.assertTrue(report["BlockedWrite"])
         self.assertIn("differs from the reviewed policy", report["Failures"][2]["Detail"])
+        self.assertEqual(report["UnreadableBaseline"]["Status"], "Blocked")
+        self.assertIn("could not be opened", report["UnreadableBaseline"]["Detail"])
+        self.assertIn("Todorbit-1.2.2-android-universal.apk", report["UnreadableBaseline"]["Detail"])
         self.assertTrue(all(row["Status"] == "Blocked" and not row["ProductionAuthorized"]
                             for row in report["Failures"]))
 

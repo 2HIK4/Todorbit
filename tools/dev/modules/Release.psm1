@@ -1432,7 +1432,7 @@ function Invoke-ReleaseArtifactInventory {
                         else { @('tools/prepare-android-release.py','metadata',$path,$plan.Version,[string]$plan.Build,$artifact.Kind) }
                     $check = Invoke-ReleaseCheck 'artifact-metadata' 'python.exe' $arguments
                     if ($check.Status -ne 'PASS') { $problems.Add("Package metadata check $($check.Status): $($artifact.Name)") }
-                } catch [IO.IOException] {
+                } catch [IO.IOException], [UnauthorizedAccessException] {
                     $problems.Add("Package is unavailable for metadata verification: $($artifact.Name)")
                 } finally {
                     if ($readLock) { $readLock.Dispose() }
@@ -1548,7 +1548,11 @@ function Invoke-ReleaseSigningVerification {
             $result.Detail = "Stage the published $publishedName in the release's baseline directory to verify its signer."
             return $result
         }
-        $readLock = [IO.File]::OpenRead($publishedPath)
+        try { $readLock = [IO.File]::OpenRead($publishedPath) }
+        catch {
+            $result.Detail = "The staged baseline APK could not be opened for signer verification: $publishedName."
+            return $result
+        }
         try {
             if ("sha256:$(Get-ReleaseFileHash $publishedPath)" -cne $publishedPackage.Digest) {
                 $result.Detail = 'The staged baseline APK digest differs from the published package.'
@@ -1651,7 +1655,8 @@ function Get-ReleaseStableBaseline {
             $release.tag_name -isnot [string] -or
             $release.tag_name -cnotmatch '\Av(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z' -or
             $release.draft -isnot [bool] -or $release.draft -or $release.prerelease -isnot [bool] -or
-            $release.prerelease -or [string]$release.id -notmatch '\A[1-9][0-9]*\z') { return }
+            $release.prerelease -or
+            ($release.id -isnot [int] -and $release.id -isnot [long]) -or $release.id -le 0) { return }
 
         $version = $release.tag_name.Substring(1)
         $names = @(
