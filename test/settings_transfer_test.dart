@@ -43,6 +43,7 @@ void main() {
           hidden: {'habits'},
           customOrder: ['fixture-view'],
           expanded: true,
+          collapsedCategories: {'category-a'},
         );
         final transfer = SettingsTransfer.fromController(controller);
         final encoded = transfer.encode(SettingsCategory.values.toSet());
@@ -52,11 +53,13 @@ void main() {
           hidden: {},
           customOrder: [],
           expanded: false,
+          collapsedCategories: {},
         );
         await all.applyTo(controller, {SettingsCategory.navigation});
         expect(controller.hiddenNavigation, {'habits'});
         expect(controller.customNavigationOrder, ['fixture-view']);
         expect(controller.categoriesExpanded, isTrue);
+        expect(controller.collapsedCategoryIds, {'category-a'});
         expect(encoded, isNot(contains('life_manager.sqlite')));
         expect(encoded, isNot(contains('tasks":')));
         final file = File('${directory.path}/settings.json');

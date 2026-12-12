@@ -1590,126 +1590,75 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                 Icons.folder_outlined,
                               ),
                               id: category.id,
-                              trailing: PopupMenuButton<String>(
-                                tooltip: 'Category actions',
-                                itemBuilder: (_) => [
-                                  const PopupMenuItem(
-                                    value: 'project',
-                                    child: Text('Add project'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'rename',
-                                    child: Text('Rename'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'event-color',
-                                    child: Text('Default event color'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'icon',
-                                    child: Text('Change icon'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'show-in-standard',
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          controller
-                                                  .isCategoryShownInStandardViews(
-                                                    category.id,
-                                                  )
-                                              ? Icons.check_box_outlined
-                                              : Icons.check_box_outline_blank,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Expanded(
-                                          child: Text('Show in standard views'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Delete'),
-                                  ),
-                                ],
-                                onSelected: (action) async {
-                                  if (action == 'project') {
-                                    final name = await _nameDialog(
-                                      'New project',
-                                    );
-                                    if (name != null && name.isNotEmpty) {
-                                      _run(
-                                        () => controller.addProject(
-                                          category.id,
-                                          name,
-                                        ),
-                                      );
-                                    }
-                                  } else if (action == 'icon') {
-                                    await _changeIcon('category', category.id);
-                                  } else if (action == 'event-color') {
-                                    await _chooseCategoryEventColor(category);
-                                  } else if (action == 'show-in-standard') {
-                                    await _run(
-                                      () => controller
-                                          .toggleCategoryStandardVisibility(
-                                            category.id,
-                                          ),
-                                    );
-                                  } else if (action == 'rename') {
-                                    final name = await _nameDialog(
-                                      'Rename category',
-                                      initial: category.name,
-                                    );
-                                    if (name != null && name.isNotEmpty) {
-                                      _run(
-                                        () => controller.renameCategory(
-                                          category.id,
-                                          name,
-                                        ),
-                                      );
-                                    }
-                                  } else if (await _confirm(
-                                        'Delete category?',
-                                        'Move this category to Trash? Its projects and tasks will be hidden until restored.',
-                                      ) &&
-                                      await _prepareEditorChange()) {
-                                    _run(
-                                      () => controller.deleteCategory(
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (controller.projects.any(
+                                    (project) =>
+                                        project.categoryId == category.id,
+                                  ))
+                                    Semantics(
+                                      expanded: !controller.isCategoryCollapsed(
                                         category.id,
                                       ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                            for (final project in controller.projects.where(
-                              (p) => p.categoryId == category.id,
-                            ))
-                              Padding(
-                                padding: const EdgeInsets.only(left: 16),
-                                child: _nav(
-                                  controller,
-                                  WorkspaceView.project,
-                                  project.name,
-                                  iconForKey(
-                                    controller
-                                        .iconKeys['project:${project.id}'],
-                                    Icons.segment_outlined,
-                                  ),
-                                  id: project.id,
-                                  trailing: PopupMenuButton<String>(
-                                    tooltip: 'Project actions',
+                                      child: IconButton(
+                                        key: ValueKey(
+                                          'category-toggle-${category.id}',
+                                        ),
+                                        tooltip:
+                                            controller.isCategoryCollapsed(
+                                              category.id,
+                                            )
+                                            ? 'Expand ${category.name} projects'
+                                            : 'Collapse ${category.name} projects',
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 40,
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        iconSize: 18,
+                                        onPressed: () => _run(
+                                          () => controller
+                                              .toggleCategoryCollapsed(
+                                                category.id,
+                                              ),
+                                        ),
+                                        icon: AnimatedRotation(
+                                          turns:
+                                              controller.isCategoryCollapsed(
+                                                category.id,
+                                              )
+                                              ? (Directionality.of(context) ==
+                                                        TextDirection.rtl
+                                                    ? 0.25
+                                                    : -0.25)
+                                              : 0,
+                                          duration:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              )
+                                              ? Duration.zero
+                                              : AppMotion.duration,
+                                          curve: Curves.easeOutCubic,
+                                          child: const Icon(Icons.expand_more),
+                                        ),
+                                      ),
+                                    ),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Category actions',
                                     itemBuilder: (_) => [
                                       const PopupMenuItem(
-                                        value: 'template',
-                                        child: Text('Save as template'),
+                                        value: 'project',
+                                        child: Text('Add project'),
                                       ),
                                       const PopupMenuItem(
                                         value: 'rename',
                                         child: Text('Rename'),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'event-color',
+                                        child: Text('Default event color'),
                                       ),
                                       const PopupMenuItem(
                                         value: 'icon',
@@ -1721,8 +1670,8 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                           children: [
                                             Icon(
                                               controller
-                                                      .isProjectShownInStandardViews(
-                                                        project.id,
+                                                      .isCategoryShownInStandardViews(
+                                                        category.id,
                                                       )
                                                   ? Icons.check_box_outlined
                                                   : Icons
@@ -1744,56 +1693,202 @@ class _WorkspaceState extends ConsumerState<Workspace> {
                                       ),
                                     ],
                                     onSelected: (action) async {
-                                      if (action == 'template') {
-                                        await showSaveTemplateDialog(
-                                          context,
-                                          sourceName: project.name,
-                                          save: (name) =>
-                                              controller.saveProjectTemplate(
-                                                project,
-                                                name,
-                                              ),
+                                      if (action == 'project') {
+                                        final name = await _nameDialog(
+                                          'New project',
                                         );
+                                        if (name != null && name.isNotEmpty) {
+                                          _run(
+                                            () => controller.addProject(
+                                              category.id,
+                                              name,
+                                            ),
+                                          );
+                                        }
                                       } else if (action == 'icon') {
                                         await _changeIcon(
-                                          'project',
-                                          project.id,
+                                          'category',
+                                          category.id,
+                                        );
+                                      } else if (action == 'event-color') {
+                                        await _chooseCategoryEventColor(
+                                          category,
                                         );
                                       } else if (action == 'show-in-standard') {
                                         await _run(
                                           () => controller
-                                              .toggleProjectStandardVisibility(
-                                                project.id,
+                                              .toggleCategoryStandardVisibility(
+                                                category.id,
                                               ),
                                         );
                                       } else if (action == 'rename') {
                                         final name = await _nameDialog(
-                                          'Rename project',
-                                          initial: project.name,
+                                          'Rename category',
+                                          initial: category.name,
                                         );
                                         if (name != null && name.isNotEmpty) {
                                           _run(
-                                            () => controller.renameProject(
-                                              project.id,
+                                            () => controller.renameCategory(
+                                              category.id,
                                               name,
                                             ),
                                           );
                                         }
                                       } else if (await _confirm(
-                                            'Delete project?',
-                                            'Move this project to Trash? Its tasks will be hidden until restored.',
+                                            'Delete category?',
+                                            'Move this category to Trash? Its projects and tasks will be hidden until restored.',
                                           ) &&
                                           await _prepareEditorChange()) {
                                         _run(
-                                          () => controller.deleteProject(
-                                            project.id,
+                                          () => controller.deleteCategory(
+                                            category.id,
                                           ),
                                         );
                                       }
                                     },
                                   ),
-                                ),
+                                ],
                               ),
+                            ),
+                            AnimatedSize(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : AppMotion.duration,
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: controller.isCategoryCollapsed(category.id)
+                                  ? const SizedBox.shrink()
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (final project
+                                            in controller.projects.where(
+                                              (p) =>
+                                                  p.categoryId == category.id,
+                                            ))
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 16,
+                                            ),
+                                            child: _nav(
+                                              controller,
+                                              WorkspaceView.project,
+                                              project.name,
+                                              iconForKey(
+                                                controller
+                                                    .iconKeys['project:${project.id}'],
+                                                Icons.segment_outlined,
+                                              ),
+                                              id: project.id,
+                                              trailing: PopupMenuButton<String>(
+                                                tooltip: 'Project actions',
+                                                itemBuilder: (_) => [
+                                                  const PopupMenuItem(
+                                                    value: 'template',
+                                                    child: Text(
+                                                      'Save as template',
+                                                    ),
+                                                  ),
+                                                  const PopupMenuItem(
+                                                    value: 'rename',
+                                                    child: Text('Rename'),
+                                                  ),
+                                                  const PopupMenuItem(
+                                                    value: 'icon',
+                                                    child: Text('Change icon'),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'show-in-standard',
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(
+                                                          controller
+                                                                  .isProjectShownInStandardViews(
+                                                                    project.id,
+                                                                  )
+                                                              ? Icons
+                                                                    .check_box_outlined
+                                                              : Icons
+                                                                    .check_box_outline_blank,
+                                                          size: 18,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        const Expanded(
+                                                          child: Text(
+                                                            'Show in standard views',
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const PopupMenuItem(
+                                                    value: 'delete',
+                                                    child: Text('Delete'),
+                                                  ),
+                                                ],
+                                                onSelected: (action) async {
+                                                  if (action == 'template') {
+                                                    await showSaveTemplateDialog(
+                                                      context,
+                                                      sourceName: project.name,
+                                                      save: (name) => controller
+                                                          .saveProjectTemplate(
+                                                            project,
+                                                            name,
+                                                          ),
+                                                    );
+                                                  } else if (action == 'icon') {
+                                                    await _changeIcon(
+                                                      'project',
+                                                      project.id,
+                                                    );
+                                                  } else if (action ==
+                                                      'show-in-standard') {
+                                                    await _run(
+                                                      () => controller
+                                                          .toggleProjectStandardVisibility(
+                                                            project.id,
+                                                          ),
+                                                    );
+                                                  } else if (action ==
+                                                      'rename') {
+                                                    final name =
+                                                        await _nameDialog(
+                                                          'Rename project',
+                                                          initial: project.name,
+                                                        );
+                                                    if (name != null &&
+                                                        name.isNotEmpty) {
+                                                      _run(
+                                                        () => controller
+                                                            .renameProject(
+                                                              project.id,
+                                                              name,
+                                                            ),
+                                                      );
+                                                    }
+                                                  } else if (await _confirm(
+                                                        'Delete project?',
+                                                        'Move this project to Trash? Its tasks will be hidden until restored.',
+                                                      ) &&
+                                                      await _prepareEditorChange()) {
+                                                    _run(
+                                                      () => controller
+                                                          .deleteProject(
+                                                            project.id,
+                                                          ),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                            ),
                           ],
                         ],
                       ),

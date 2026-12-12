@@ -1,6 +1,7 @@
 import 'support/editor_disclosure.dart';
 
 import 'package:life_manager/features/shared/anchored_select_field.dart';
+import 'package:life_manager/features/shared/app_modal_shell.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,145 @@ void main() {
       iconForKey('retired-icon', Icons.task_alt_outlined),
       Icons.task_alt_outlined,
     );
+  });
+
+  testWidgets(
+    'icon picker keeps its panel size while filtering and returns a choice',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      var chosen = false;
+      String? selected = 'task';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final result = await chooseBuiltInIcon(
+                      context,
+                      current: 'task',
+                    );
+                    chosen = result.$1;
+                    selected = result.$2;
+                  },
+                  child: const Text('Pick icon'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Pick icon'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose icon'), findsOneWidget);
+      final dialog = find.byType(Dialog);
+      final initialSize = tester.getSize(dialog);
+      final search = find.byType(TextField);
+      expect(tester.widget<TextField>(search).autofocus, isTrue);
+
+      await tester.enterText(search, 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No icons match'), findsOneWidget);
+      expect(tester.getSize(dialog), initialSize);
+
+      await tester.enterText(search, 'code');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithIcon(IconButton, Icons.code), findsOneWidget);
+      expect(tester.getSize(dialog), initialSize);
+
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(tester.getSize(dialog), initialSize);
+      expect(find.byType(AppModalShell), findsOneWidget);
+
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.code));
+      await tester.pumpAndSettle();
+      expect(chosen, isTrue);
+      expect(selected, 'code');
+      expect(find.text('Choose icon'), findsNothing);
+    },
+  );
+
+  testWidgets('icon picker fits a compact window with large text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => chooseBuiltInIcon(context, current: null),
+                child: const Text('Pick icon'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Pick icon'));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byType(Dialog));
+    expect(rect.width, lessThanOrEqualTo(320));
+    expect(rect.height, lessThanOrEqualTo(800));
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No icons match'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('icon picker scrolls its grid inside a short panel', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 340);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => chooseBuiltInIcon(context, current: null),
+                child: const Text('Pick icon'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Pick icon'));
+    await tester.pumpAndSettle();
+    final grid = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(grid, findsOneWidget);
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: grid, matching: find.byType(Scrollable)),
+        )
+        .position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.drag(grid, const Offset(0, -140));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getSize(find.byType(Dialog)).height, lessThanOrEqualTo(340));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

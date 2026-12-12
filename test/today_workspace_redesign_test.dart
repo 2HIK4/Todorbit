@@ -206,6 +206,37 @@ void main() {
     },
   );
 
+  testWidgets(
+    'task details panel narrows the list and closing restores the workspace',
+    (tester) async {
+      await open(tester, Brightness.light);
+      final row = find.byType(AppTaskRow).first;
+      final fullWidth = tester.getSize(row).width;
+      expect(fullWidth, greaterThan(900));
+
+      await tester.tap(find.text('Prepare the weekly review'));
+      await tester.pumpAndSettle();
+      final panel = find.byKey(const ValueKey('desktop-task-editor-panel'));
+      expect(panel, findsOneWidget);
+      final panelWidth = tester.getSize(panel).width;
+      expect(panelWidth, closeTo(AppLayout.panelWideWidth, 1));
+      expect(
+        tester.getSize(find.byType(AppTaskRow).first).width,
+        lessThan(fullWidth),
+      );
+
+      await tester.tap(find.byTooltip('Close details'));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(
+        tester.getSize(find.byType(AppTaskRow).first).width,
+        closeTo(fullWidth, 1),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('resize keeps the edit draft when the workspace becomes narrow', (
     tester,
   ) async {

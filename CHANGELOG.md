@@ -23,6 +23,10 @@
 
 ## Unreleased development
 
+- Refine the Windows workspace: let the task list reclaim the full window when
+  no editor is open, keep the icon chooser panel stable while filtering, and
+  add independently collapsible category project groups with persisted state.
+
 ## 1.0.19-beta.31+54 (Experimental)
 
 - Fix Sync apply-loop starvation past the 128-group cycle budget when blocked `recordConflict` groups coexist with unblocked groups, schedule automatic `SyncEngine` continuation after `_running` release without dropping `localOnly` watcher timers, propagate live `waiting` counts and immediate pairing UI states (`Setting up sync` / `Initial sync in progress`), and prevent untouched fresh profiles from emitting factory-default `portable_preferences` roots on workspace join.

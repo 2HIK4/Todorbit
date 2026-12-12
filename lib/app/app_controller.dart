@@ -379,6 +379,8 @@ class AppController extends ChangeNotifier {
   Set<String> hiddenNavigation = {};
   List<String> customNavigationOrder = [];
   bool categoriesExpanded = false;
+  Set<String> collapsedCategoryIds = {};
+  bool isCategoryCollapsed(String id) => collapsedCategoryIds.contains(id);
   List<SavedView> get orderedSavedViews {
     final byId = {for (final view in savedViews) view.id: view};
     return [
@@ -392,19 +394,29 @@ class AppController extends ChangeNotifier {
     Set<String>? hidden,
     List<String>? customOrder,
     bool? expanded,
+    Set<String>? collapsedCategories,
   }) async {
     final nextHidden = hidden ?? hiddenNavigation;
     final nextOrder = customOrder ?? customNavigationOrder;
     final nextExpanded = expanded ?? categoriesExpanded;
+    final nextCollapsed = collapsedCategories ?? collapsedCategoryIds;
     await appearanceStore?.saveNavigationState({
       'hidden': nextHidden.toList(),
       'customOrder': nextOrder,
       'categoriesExpanded': nextExpanded,
+      'collapsedCategories': nextCollapsed.toList(),
     });
     hiddenNavigation = Set.of(nextHidden);
     customNavigationOrder = List.of(nextOrder);
     categoriesExpanded = nextExpanded;
+    collapsedCategoryIds = Set.of(nextCollapsed);
     notifyListeners();
+  }
+
+  Future<void> toggleCategoryCollapsed(String id) async {
+    final next = Set<String>.of(collapsedCategoryIds);
+    if (!next.remove(id)) next.add(id);
+    await setNavigationState(collapsedCategories: next);
   }
 
   bool loading = true;
@@ -645,6 +657,9 @@ class AppController extends ChangeNotifier {
       customNavigationOrder = (navigation['customOrder'] as List? ?? [])
           .cast<String>();
       categoriesExpanded = navigation['categoriesExpanded'] == true;
+      collapsedCategoryIds = (navigation['collapsedCategories'] as List? ?? [])
+          .cast<String>()
+          .toSet();
       taskViewPreferences = await appearanceStore!.loadTaskViewPreferences();
       pastEventsExpanded = await appearanceStore!.loadPastEventsExpanded();
       hotkeys = await appearanceStore!.loadHotkeys();

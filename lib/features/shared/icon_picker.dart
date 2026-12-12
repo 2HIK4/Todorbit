@@ -1,4 +1,5 @@
-import 'app_motion.dart';
+import 'app_modal_shell.dart';
+import 'app_spacing.dart';
 import 'dialog_action_bar.dart';
 
 import 'package:flutter/material.dart';
@@ -36,6 +37,8 @@ const builtInIcons = <String, IconData>{
   'build': Icons.build_outlined,
 };
 
+const _resetIconValue = '__reset__';
+
 IconData iconForKey(String? key, IconData fallback) =>
     builtInIcons[key] ?? fallback;
 
@@ -43,96 +46,182 @@ Future<(bool, String?)> chooseBuiltInIcon(
   BuildContext context, {
   required String? current,
 }) async {
-  String query = '';
-  final result = await showDialog<String>(
+  final result = await showAppModal<String>(
     context: context,
-    animationStyle: AppMotion.style(context),
-    builder: (context) => StatefulBuilder(
-      builder: (context, refresh) {
-        final matches = builtInIcons.entries
-            .where((entry) => entry.key.contains(query.toLowerCase().trim()))
-            .toList();
-        // AlertDialog only scrolls its title and body. With the IME open,
-        // let the footer scroll too so it cannot crowd the search and results.
-        final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-        final actions = [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+    maxWidth: 420,
+    maxHeight: 480,
+    minWidth: 300,
+    minHeight: 320,
+    builder: (_) => _BuiltInIconDialog(current: current),
+  );
+  if (result == null) return (false, current);
+  return (true, result == _resetIconValue ? null : result);
+}
+
+class _BuiltInIconDialog extends StatefulWidget {
+  const _BuiltInIconDialog({required this.current});
+
+  final String? current;
+
+  @override
+  State<_BuiltInIconDialog> createState() => _BuiltInIconDialogState();
+}
+
+class _BuiltInIconDialogState extends State<_BuiltInIconDialog> {
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _close([String? value]) => Navigator.pop(context, value);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final needle = _query.trim().toLowerCase();
+    final matches = needle.isEmpty
+        ? builtInIcons.entries.toList(growable: false)
+        : builtInIcons.entries
+              .where((entry) => entry.key.contains(needle))
+              .toList(growable: false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.section,
+            AppSpacing.content,
+            AppSpacing.small,
+            0,
           ),
-          TextButton(
-            onPressed: current == null
-                ? null
-                : () => Navigator.pop(context, '__reset__'),
-            child: const Text('Reset to default'),
-          ),
-        ];
-        return AlertDialog(
-          title: const Text('Choose icon'),
-          scrollable: true,
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    labelText: 'Search icons',
-                  ),
-                  onChanged: (value) => refresh(() => query = value),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Choose icon', style: theme.textTheme.titleLarge),
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (final entry in matches)
-                      SizedBox.square(
-                        dimension: 52,
-                        child: Tooltip(
-                          message: entry.key,
-                          child: Semantics(
-                            selected: current == entry.key,
-                            label: '${entry.key} icon',
-                            child: IconButton(
-                              tooltip: entry.key,
-                              style: IconButton.styleFrom(
-                                backgroundColor: current == entry.key
-                                    ? Theme.of(context)
-                                          .colorScheme
-                                          .primaryContainer
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerHigh,
-                                foregroundColor: current == entry.key
-                                    ? Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer
-                                    : Theme.of(context).colorScheme.onSurface,
-                              ),
-                              onPressed: () =>
-                                  Navigator.pop(context, entry.key),
-                              icon: Icon(entry.value),
-                            ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: _close,
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.section),
+          child: TextField(
+            controller: _search,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              labelText: 'Search icons',
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _search.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+            ),
+            onChanged: (value) => setState(() => _query = value),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.gap),
+        Expanded(
+          child: Scrollbar(
+            controller: _scroll,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.section,
+                0,
+                AppSpacing.section,
+                AppSpacing.related,
+              ),
+              child: matches.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.section,
+                      ),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'No icons match “${_query.trim()}”.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
-                  ],
-                ),
-                if (keyboardVisible) ...[
-                  const SizedBox(height: 12),
-                  DialogActionBar(children: actions),
-                ],
-              ],
+                    )
+                  : Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final entry in matches)
+                          SizedBox.square(
+                            dimension: 52,
+                            child: Tooltip(
+                              message: entry.key,
+                              child: Semantics(
+                                selected: widget.current == entry.key,
+                                label: '${entry.key} icon',
+                                child: IconButton(
+                                  tooltip: entry.key,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: widget.current == entry.key
+                                        ? scheme.primaryContainer
+                                        : scheme.surfaceContainerHigh,
+                                    foregroundColor: widget.current == entry.key
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurface,
+                                  ),
+                                  onPressed: () => _close(entry.key),
+                                  icon: Icon(entry.value),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
             ),
           ),
-          actions: keyboardVisible ? null : actions,
-        );
-      },
-    ),
-  );
-  if (result == null) return (false, current);
-  return (true, result == '__reset__' ? null : result);
+        ),
+        const SizedBox(height: AppSpacing.gap),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.section,
+            0,
+            AppSpacing.section,
+            AppSpacing.section,
+          ),
+          child: DialogActionBar(
+            children: [
+              TextButton(onPressed: _close, child: const Text('Cancel')),
+              TextButton(
+                onPressed: widget.current == null
+                    ? null
+                    : () => _close(_resetIconValue),
+                child: const Text('Reset to default'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
