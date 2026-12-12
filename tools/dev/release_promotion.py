@@ -60,7 +60,9 @@ def check_protection(read, app_id):
     restriction = read(f"{REPO}/rulesets/{next(iter(updates))}")
     if (restriction.get("enforcement") != "active" or restriction.get("target") != "branch"
             or restriction.get("conditions") != {"ref_name": {"include": ["refs/heads/main"], "exclude": []}}
-            or [rule["type"] for rule in restriction.get("rules", [])] != ["update"]
+            or restriction.get("rules") != [
+                {"type": "update", "parameters": {"update_allows_fetch_and_merge": False}}
+            ]
             or restriction.get("bypass_actors") != [
                 {"actor_id": app_id, "actor_type": "Integration", "bypass_mode": "pull_request"}
             ]):

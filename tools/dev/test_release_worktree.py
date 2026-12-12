@@ -151,7 +151,7 @@ class TestProtectedReleaseApproval(unittest.TestCase):
             f"{repo}/rulesets/{promotion.STABLE_PROTECTION}": {"enforcement": "active", "bypass_actors": []},
             f"{repo}/rulesets/9": {"enforcement": "active", "target": "branch",
                                   "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
-                                  "rules": [{"type": "update"}],
+                                  "rules": [{"type": "update", "parameters": {"update_allows_fetch_and_merge": False}}],
                                   "bypass_actors": [{"actor_type": "Integration", "actor_id": app,
                                                      "bypass_mode": "pull_request"}]},
             f"{repo}/branches/main": {"protected": True, "commit": {"sha": base}},
@@ -182,6 +182,11 @@ class TestProtectedReleaseApproval(unittest.TestCase):
         with self.assertRaisesRegex(approval.Rejected, "exclusive update"):
             execute()
         rules.append({"type": "update", "ruleset_id": 9})
+        restriction = info[f"{repo}/rulesets/9"]["rules"][0]["parameters"]
+        restriction["update_allows_fetch_and_merge"] = True
+        with self.assertRaisesRegex(approval.Rejected, "only|Only"):
+            execute()
+        restriction["update_allows_fetch_and_merge"] = False
         info[f"{repo}/pulls/70"]["head"]["sha"] = "e" * 40
         with self.assertRaisesRegex(approval.Rejected, "requirements changed"):
             execute()
