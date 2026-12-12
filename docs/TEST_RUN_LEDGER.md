@@ -1,5 +1,17 @@
 # Persistent test run ledger
 
+## Checklist owner refinements (2026-12-12)
+
+- **PASS** for `dev verify feature checklists -Resume` on the owner-refinement
+  patch from `0334ec8`. Receipt
+  `.buildlog/verify/20261212-142901-7293/result.json` records format,
+  static analysis, the checklist layout, composition widget, task-timer and
+  refinement suites, and the whitespace check. Composition persistence and
+  Sync journal suites reused matching receipts.
+- **PASS** for independent source review of editor focus and Undo routing,
+  progress calculation, drag feedback and cancellation. Protected PR approval
+  remains open.
+
 ## Checklist interaction batch (2026-12-12)
 
 - **PASS** for `dev verify feature checklists -Resume` at 12:39 +03:00 on the

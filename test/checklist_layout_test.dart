@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_manager/features/workspace/checklist_item_dialog.dart';
@@ -187,6 +188,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(submitted, ['A\nB']);
       expect(tester.getSize(field).height, initialHeight);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(field, 'Submitted with Add');
+      await tester.tap(
+        find.byTooltip('Add checklist item'),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(submitted, ['A\nB', 'Submitted with Add']);
       expect(
         tester
             .widget<EditableText>(find.byType(EditableText))

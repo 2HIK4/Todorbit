@@ -1225,8 +1225,8 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         },
         const SingleActivator(LogicalKeyboardKey.escape): cancel,
       },
-      child: FocusScope(
-        autofocus: true,
+      child: ChecklistUndoScope(
+        key: ValueKey(widget.task?.id),
         child: PopScope(
           canPop: canLeave && !saving,
           onPopInvokedWithResult: (didPop, _) {

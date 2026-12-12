@@ -1,5 +1,19 @@
 # Progress
 
+## Checklist owner refinements (2026-12-12)
+
+PR #62 continues on `codex/checklist-ux` from the first review build
+`0334ec8`. The shared task editor and details views now show bordered
+checklist groups with completion progress and a themed drag highlight.
+Checklist Undo works from the task surface after leaving an editor field.
+The focused tests cover the title, remove, Ctrl+Z sequence, text Undo,
+Add focus, drag cancellation, and the narrow reduced-motion notice.
+
+The next Windows owner candidate is `1.0.20-dev.3+60`. Use its exact
+Release portable and an isolated checklist fixture for visual evidence.
+Package, runtime and check receipts are kept with the candidate. Owner
+acceptance, new-head GitHub checks and local Android runtime remain open.
+
 ## Checklist interaction batch (2026-12-12)
 
 The `codex/checklist-ux` worktree is based on Experimental `f0bd77b`.

@@ -11,6 +11,7 @@ import '../shared/task_date_label.dart';
 import '../../app/app_controller.dart';
 import '../../domain/models.dart';
 import '../../domain/time_tracking.dart';
+import 'checklist_groups_section.dart';
 import 'task_composition_section.dart';
 import 'unified_resources_section.dart';
 import 'task_editor.dart';
@@ -230,7 +231,12 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ChecklistUndoScope(
+    key: ValueKey(widget.task.id),
+    child: _buildDetails(context),
+  );
+
+  Widget _buildDetails(BuildContext context) {
     final controller = ref.watch(appControllerProvider);
     _syncTicker(controller);
     final theme = Theme.of(context);

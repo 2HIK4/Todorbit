@@ -4,11 +4,14 @@
 
 - **NOT RUN** for consolidated owner acceptance and physical Android and
   Windows input. Use [Checklist interaction batch](MANUAL_ACCEPTANCE.md#checklist-interaction-batch).
+- **BLOCKED** for local Android runtime. An authorized online 16 KiB emulator
+  and a verified APK are required.
 - **NOT RUN** for the broad local TDAT Changed run. The impact plan selects
   transitive suites through shared task composition, Sync and shortcut code.
   Run the required CI checks on the protected development PR before merge.
-  Review the Checklist Undo journal test and source independently as part of
-  the PR review.
+  PR #62's previous Android workflow failed the CI Gate. Recheck CI at the
+  updated head and retain the independent Checklist Undo journal and source
+  review as a protected integration gate.
 
 
 ## TDAT Release Manager production readiness (2026-12-12)

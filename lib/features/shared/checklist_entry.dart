@@ -105,42 +105,49 @@ class _ChecklistEntryState extends State<ChecklistEntry> {
   @override
   Widget build(BuildContext context) {
     final motion = AppMotion.style(context);
+    final field = Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleEnter,
+      child: TextField(
+        key: widget.fieldKey,
+        groupId: _focus,
+        controller: widget.controller,
+        focusNode: _focus,
+        minLines: 1,
+        maxLines: 3,
+        keyboardType: TextInputType.multiline,
+        textInputAction: _desktop
+            ? TextInputAction.done
+            : TextInputAction.newline,
+        decoration: const InputDecoration(labelText: 'New item'),
+        onChanged: widget.onChanged,
+        onEditingComplete: () {},
+        onSubmitted: (_) => _submit(),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.related),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: AnimatedSize(
-              duration: motion.duration!,
-              curve: motion.curve ?? Curves.linear,
-              alignment: Alignment.topCenter,
-              child: Focus(
-                canRequestFocus: false,
-                onKeyEvent: _handleEnter,
-                child: TextField(
-                  key: widget.fieldKey,
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  minLines: 1,
-                  maxLines: 3,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: _desktop
-                      ? TextInputAction.done
-                      : TextInputAction.newline,
-                  decoration: const InputDecoration(labelText: 'New item'),
-                  onChanged: widget.onChanged,
-                  onEditingComplete: () {},
-                  onSubmitted: (_) => _submit(),
-                ),
-              ),
-            ),
+            child: MediaQuery.disableAnimationsOf(context)
+                ? field
+                : AnimatedSize(
+                    duration: motion.duration!,
+                    curve: motion.curve ?? Curves.linear,
+                    alignment: Alignment.topCenter,
+                    child: field,
+                  ),
           ),
           const SizedBox(width: AppSpacing.gap),
-          IconButton(
-            tooltip: widget.tooltip,
-            onPressed: _submit,
-            icon: const Icon(Icons.add),
+          TextFieldTapRegion(
+            groupId: _focus,
+            child: IconButton(
+              tooltip: widget.tooltip,
+              onPressed: _submit,
+              icon: const Icon(Icons.add),
+            ),
           ),
         ],
       ),

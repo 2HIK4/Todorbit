@@ -27,6 +27,10 @@
   and drag or menu reordering. Checklist headers let you rename, add, move,
   and collapse individual checklists. Checklist work is staged for Todorbit
   Dev review.
+- Checklist groups show completion counts and progress in their headers.
+  Dragged items have a themed highlight, and item removal offers a compact
+  floating Undo notification. Ctrl+Z restores a removed item after leaving
+  the task title field and continues to undo text while editing.
 
 ## 1.0.19-beta.31+54 (Experimental)
 

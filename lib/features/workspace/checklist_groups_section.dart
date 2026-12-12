@@ -31,26 +31,66 @@ Future<String?> _name(
   ),
 );
 
-mixin _ChecklistUndo<T extends StatefulWidget> on State<T> {
+/// Gives each task surface a history shortcut even when a non-checklist
+/// control owns focus. The checklist still owns the operations it can restore.
+class ChecklistUndoScope extends StatefulWidget {
+  const ChecklistUndoScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ChecklistUndoScope> createState() => _ChecklistUndoScopeState();
+}
+
+class _ChecklistUndoScopeState extends State<ChecklistUndoScope> {
+  _ChecklistUndo<StatefulWidget>? section;
+
+  @override
+  Widget build(BuildContext context) => SettingsHistoryScope(
+    autofocus: false,
+    canUndo: () => section?._history.isNotEmpty ?? false,
+    undo: () => section?._undo(),
+    child: EditorTextFocus(
+      child: FocusScope(autofocus: true, child: widget.child),
+    ),
+  );
+}
+
+mixin _ChecklistUndo<T extends StatefulWidget>
+    on State<T>, AutomaticKeepAliveClientMixin<T> {
   final _history = <({Object? group, Future<void> Function() restore})>[];
   final _historyFocus = FocusNode(debugLabel: 'Checklist history');
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _notice;
   bool _restoring = false;
   bool _noticeVisible = false;
+  bool _refreshNotice = false;
+  _ChecklistUndoScopeState? _parentScope;
+
+  @override
+  bool get wantKeepAlive => _restoring || _history.isNotEmpty;
 
   Widget undoScope(Widget child) => SettingsHistoryScope(
     autofocus: false,
     focusNode: _historyFocus,
+    canUndo: () => _history.isNotEmpty,
     undo: _undo,
-    child: child,
+    child: EditorTextFocus(child: child),
   );
 
   void recordRemoval(Object? group, Future<void> Function() restore) {
     if (!mounted) return;
     _history.add((group: group, restore: restore));
+    updateKeepAlive();
+    _parentScope = context.findAncestorStateOfType<_ChecklistUndoScopeState>();
+    _parentScope?.section = this;
     if (!hasEditableTextFocus) _historyFocus.requestFocus();
 
-    _showUndoNotice();
+    if (_noticeVisible) {
+      _refreshNotice = true;
+      _notice?.close();
+    } else {
+      _showUndoNotice();
+    }
   }
 
   void _showUndoNotice() {
@@ -63,31 +103,31 @@ mixin _ChecklistUndo<T extends StatefulWidget> on State<T> {
       _ => true,
     };
     final notice = messenger.showSnackBar(
-      SnackBar(
-        persist: false,
+      compactActionSnackBar(
+        context,
+        message: desktop
+            ? 'Checklist item removed.\nCtrl+Z'
+            : 'Checklist item removed.',
+        actionLabel: 'Undo',
         onVisible: () => _noticeVisible = true,
-        content: Text(
-          desktop
-              ? 'Checklist item removed. Ctrl+Z to undo.'
-              : 'Checklist item removed.',
-        ),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => _undo(fromNotice: true),
-        ),
+        onPressed: () => _undo(fromNotice: true),
       ),
+      snackBarAnimationStyle: AppMotion.style(context),
     );
     _notice = notice;
     notice.closed.then((_) {
-      if (identical(_notice, notice)) {
-        _notice = null;
-        _noticeVisible = false;
-      }
+      if (!identical(_notice, notice)) return;
+      _notice = null;
+      _noticeVisible = false;
+      final refresh = _refreshNotice;
+      _refreshNotice = false;
+      if (mounted && refresh && _history.isNotEmpty) _showUndoNotice();
     });
   }
 
   void discardGroupHistory(Object? group) {
     _history.removeWhere((entry) => entry.group == group);
+    updateKeepAlive();
     if (_history.isEmpty && _noticeVisible) _notice?.close();
   }
 
@@ -119,21 +159,23 @@ mixin _ChecklistUndo<T extends StatefulWidget> on State<T> {
       }
     } finally {
       _restoring = false;
+      if (mounted) updateKeepAlive();
     }
   }
 
   @override
   void dispose() {
+    if (identical(_parentScope?.section, this)) _parentScope?.section = null;
     _historyFocus.dispose();
     super.dispose();
   }
 }
 
-class _ChecklistPanel extends StatelessWidget {
+class _ChecklistPanel extends StatefulWidget {
   const _ChecklistPanel({
     required super.key,
     required this.title,
-    required this.summary,
+    required this.completed,
     required this.count,
     required this.rename,
     required this.add,
@@ -144,18 +186,34 @@ class _ChecklistPanel extends StatelessWidget {
     this.remove,
   });
 
-  final String title, summary;
-  final int count;
+  final String title;
+  final int completed, count;
   final Future<void> Function() rename, add;
   final Future<void> Function()? up, down, remove;
   final Widget items, entry;
+
+  @override
+  State<_ChecklistPanel> createState() => _ChecklistPanelState();
+}
+
+class _ChecklistPanelState extends State<_ChecklistPanel> {
+  final _expansion = ExpansibleController()..expand();
+  final _contentStorage = PageStorageBucket();
+
+  @override
+  void dispose() {
+    _expansion.dispose();
+    super.dispose();
+  }
 
   Future<void> _remove(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove checklist?'),
-        content: Text('Remove $title and its $count items? Subtasks are kept.'),
+        content: Text(
+          'Remove ${widget.title} and its ${widget.count} items? Subtasks are kept.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -168,67 +226,193 @@ class _ChecklistPanel extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true && context.mounted) await remove!();
+    if (confirmed == true && context.mounted) await widget.remove!();
   }
 
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    key: PageStorageKey(key),
-    initiallyExpanded: true,
-    maintainState: true,
-    expansionAnimationStyle: AppMotion.style(context),
-    tilePadding: EdgeInsets.zero,
-    title: Row(
-      children: [
-        Expanded(child: Semantics(header: true, child: Text(title))),
-        PopupMenuButton<String>(
-          tooltip: 'Checklist actions: $title',
-          onSelected: (action) async {
-            switch (action) {
-              case 'rename':
-                await rename();
-              case 'add':
-                await add();
-              case 'up':
-                await up?.call();
-              case 'down':
-                await down?.call();
-              case 'remove':
-                await _remove(context);
-            }
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(
-              value: 'rename',
-              child: Text('Rename checklist'),
-            ),
-            const PopupMenuItem(value: 'add', child: Text('Add new checklist')),
-            PopupMenuItem(
-              value: 'up',
-              enabled: up != null,
-              child: const Text('Move up'),
-            ),
-            PopupMenuItem(
-              value: 'down',
-              enabled: down != null,
-              child: const Text('Move down'),
-            ),
-            if (remove != null)
-              const PopupMenuItem(
-                value: 'remove',
-                child: Text('Remove checklist'),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.related),
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.surface),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
-      ],
-    ),
-    subtitle: Text(summary),
-    children: [
-      items,
-      entry,
-      const SizedBox(height: AppSpacing.related),
-    ],
-  );
+        clipBehavior: Clip.antiAlias,
+        child: Expansible(
+          key: PageStorageKey(widget.key),
+          controller: _expansion,
+          animationStyle: AppMotion.style(context),
+          headerBuilder: (context, animation) => Material(
+            color: scheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.small,
+                AppSpacing.small,
+                AppSpacing.small,
+                AppSpacing.related,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          expanded: _expansion.isExpanded,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
+                            ),
+                            onTap: _expansion.toggle,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: AppLayout.minTapTarget,
+                              ),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: AppSpacing.section + AppSpacing.gap,
+                                    child: RotationTransition(
+                                      turns: Tween<double>(
+                                        begin: -0.25,
+                                        end: 0,
+                                      ).animate(animation),
+                                      child: const Icon(
+                                        Icons.expand_more,
+                                        size: AppIconSize.inline,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: AppSpacing.small,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Semantics(
+                                            header: true,
+                                            child: Text(
+                                              widget.title,
+                                              style: theme.textTheme.titleSmall,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${widget.completed} of ${widget.count} completed',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Checklist actions: ${widget.title}',
+                        onSelected: (action) async {
+                          switch (action) {
+                            case 'rename':
+                              await widget.rename();
+                            case 'add':
+                              await widget.add();
+                            case 'up':
+                              await widget.up?.call();
+                            case 'down':
+                              await widget.down?.call();
+                            case 'remove':
+                              await _remove(context);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'rename',
+                            child: Text('Rename checklist'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'add',
+                            child: Text('Add new checklist'),
+                          ),
+                          PopupMenuItem(
+                            value: 'up',
+                            enabled: widget.up != null,
+                            child: const Text('Move up'),
+                          ),
+                          PopupMenuItem(
+                            value: 'down',
+                            enabled: widget.down != null,
+                            child: const Text('Move down'),
+                          ),
+                          if (widget.remove != null)
+                            const PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Remove checklist'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.gap,
+                    ),
+                    child: ExcludeSemantics(
+                      child: LinearProgressIndicator(
+                        value: widget.count == 0
+                            ? 0
+                            : widget.completed / widget.count,
+                        minHeight: AppSpacing.small,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        backgroundColor: scheme.outlineVariant,
+                        stopIndicatorColor: Colors.transparent,
+                        trackGap: 0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          bodyBuilder: (context, _) => PageStorage(
+            bucket: _contentStorage,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.small,
+                AppSpacing.small,
+                AppSpacing.small,
+                AppSpacing.related,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  widget.items,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.gap,
+                    ),
+                    child: widget.entry,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ChecklistRows extends StatelessWidget {
@@ -251,13 +435,31 @@ class _ChecklistRows extends StatelessWidget {
         ],
       );
     }
+    final scheme = Theme.of(context).colorScheme;
     return ReorderableListView.builder(
       itemCount: count,
       shrinkWrap: true,
       primary: false,
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
-      proxyDecorator: (child, _, _) => Material(child: child),
+      proxyDecorator: (child, _, animation) => AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) => Material(
+          color: Color.lerp(
+            scheme.surface,
+            scheme.surfaceContainerHighest,
+            Curves.easeOutCubic.transform(animation.value),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            side: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: animation.value),
+            ),
+          ),
+          child: child,
+        ),
+      ),
       onReorderItem: move,
       itemBuilder: (context, index) => row(
         index,
@@ -269,7 +471,7 @@ class _ChecklistRows extends StatelessWidget {
                   message: 'Drag to reorder',
                   child: SizedBox.square(
                     dimension: AppLayout.minTapTarget,
-                    child: Icon(Icons.drag_handle, size: 18),
+                    child: Icon(Icons.drag_indicator, size: AppIconSize.action),
                   ),
                 ),
               ),
@@ -288,7 +490,9 @@ class ChecklistGroupsSection extends ConsumerStatefulWidget {
 }
 
 class _ChecklistGroupsSectionState extends ConsumerState<ChecklistGroupsSection>
-    with _ChecklistUndo<ChecklistGroupsSection> {
+    with
+        AutomaticKeepAliveClientMixin<ChecklistGroupsSection>,
+        _ChecklistUndo<ChecklistGroupsSection> {
   AppController get _controller => ref.read(appControllerProvider);
   bool _legacyVisible = false;
 
@@ -342,6 +546,7 @@ class _ChecklistGroupsSectionState extends ConsumerState<ChecklistGroupsSection>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final controller = ref.watch(appControllerProvider);
     final items = controller.checklistItems
         .where((i) => i.taskId == widget.taskId)
@@ -386,7 +591,7 @@ class _ChecklistGroupsSectionState extends ConsumerState<ChecklistGroupsSection>
           group?.id ?? (namedDefault ? 'legacy-$defaultId' : defaultId),
         ),
         title: title,
-        summary: '$done/$count complete',
+        completed: done,
         count: count,
         add: _addGroup,
         up: up,
@@ -567,7 +772,9 @@ class DraftChecklistGroups extends StatefulWidget {
 }
 
 class _DraftChecklistGroupsState extends State<DraftChecklistGroups>
-    with _ChecklistUndo<DraftChecklistGroups> {
+    with
+        AutomaticKeepAliveClientMixin<DraftChecklistGroups>,
+        _ChecklistUndo<DraftChecklistGroups> {
   late final _groups = [_defaultGroup];
 
   _DraftGroup get _defaultGroup => _DraftGroup(
@@ -620,14 +827,17 @@ class _DraftChecklistGroupsState extends State<DraftChecklistGroups>
   }
 
   @override
-  Widget build(BuildContext context) => undoScope(
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < _groups.length; i++) _panel(_groups[i], i),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    super.build(context);
+    return undoScope(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _groups.length; i++) _panel(_groups[i], i),
+        ],
+      ),
+    );
+  }
 
   Widget _panel(_DraftGroup group, int index) {
     final items = group.items;
@@ -642,7 +852,7 @@ class _DraftChecklistGroupsState extends State<DraftChecklistGroups>
     return _ChecklistPanel(
       key: ObjectKey(group),
       title: group.title,
-      summary: '$count items',
+      completed: 0,
       count: count,
       add: _add,
       rename: () async {
@@ -750,7 +960,7 @@ class ChecklistItemRow extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.small),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -762,7 +972,7 @@ class ChecklistItemRow extends StatelessWidget {
                 ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: AppSpacing.related),
                   child: CompositionText(
                     text: title,
                     display: display,
