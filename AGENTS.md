@@ -2,7 +2,7 @@
 
 Follow the [Permanent Engineering Protocol](docs/TODORBIT_ENGINEERING_PROTOCOL.md)
 and its Definition of Done. It applies to Codex, Gemini, OpenCode, Antigravity
-and Claude. See [OpenCode integration](docs/OPENCODE_INTEGRATION.md) for discovery.
+Claude and GitHub Copilot. See [OpenCode integration](docs/OPENCODE_INTEGRATION.md) for discovery.
 
 **Build → Test → Owner confirmation → Release.** Implement and verify the
 request autonomously. Give the owner a usable way to try the change when

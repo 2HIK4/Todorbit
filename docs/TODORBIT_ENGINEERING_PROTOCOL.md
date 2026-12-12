@@ -76,7 +76,9 @@ gap when practical. Improve shared guidance for recurring problems.
 
 Reuse maintained scripts, fixtures, and CI. Improve TDAT when a recurring
 gap justifies it. Preserve test registration, failure signals, evidence
-invalidation, approval boundaries and profile isolation.
+invalidation, approval boundaries and profile isolation. When adding a CLI
+capability, update the toolkit guide, relevant tests and
+[tools/dev/context_capabilities.json](../tools/dev/context_capabilities.json).
 
 ### E. Verify by risk and impact
 
