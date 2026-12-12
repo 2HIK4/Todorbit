@@ -3,6 +3,7 @@
   "ProductionPublicationEnabled": false,
   "PrivateSigningEnabled": false,
   "StablePromotionEnabled": false,
+  "ApprovedAndroidSignerSha256": "00226dad75ac907ac51c86df2c5011f0b6e2ce8291994103975f11a8eb574a99",
   "MandatoryGates": [
     "Governance",
     "Changed verification",

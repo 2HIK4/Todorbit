@@ -173,7 +173,11 @@ the five download packages. Stage the published Stable universal APK under
 `.buildlog/tdat/releases/<id>/baseline/` using its published filename.
 The detailed audit reports the tag and package name. TDAT checks the staged
 APK against the hosted digest and compares its verified signer with the
-protected Android signing environment's public certificate fingerprint.
+protected Android environment fingerprint and the approved signer pinned in
+`tools/dev/release_policy.json`. The pin was corroborated against the
+published `v1.0.20` APK and the protected Android signing environment.
+Signer rotation requires a reviewed policy update and independently verified
+rotation evidence.
 TDAT verifies GitHub-hosted build provenance for
 both platforms against the named workflows, Experimental ref and exact source
 commit. On Android it independently checks the APK signature and package
