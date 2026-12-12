@@ -1811,6 +1811,7 @@ function Get-ReleaseApprovalRequest {
         ReleaseId=$plan.Id; SourceCommit=$plan.SourceCommit; Operation=$Operation; RequestFingerprint=$null
         WindowsInventory=$windows.InventoryHash; AndroidInventory=$android.InventoryHash
         StableBaseline=$stable
+        StableCompatibilitySnapshot=$null
         Authorized=$false; Trust='LocalRequest'
         Blocker=$null
     }
@@ -1836,6 +1837,12 @@ function Get-ReleaseApprovalRequest {
             $inputs = "$($plan.Id)|$($plan.Track)|$($plan.Version)|$($plan.Build)|$($plan.SourceCommit)|$($current.Fingerprint)|$Operation|$($windows.InventoryHash)|$($android.InventoryHash)"
             if ($stable) { $inputs += "|$($stable.Fingerprint)" }
             $result.RequestFingerprint = Get-ReleaseTextHash $inputs
+            if ($stable) {
+                $result.StableCompatibilitySnapshot = [ordered]@{
+                    source=$plan.SourceCommit; stable=$stable.Fingerprint
+                    windows=$windows.InventoryHash; android=$android.InventoryHash
+                }
+            }
             $result.Blocker = 'No authenticated mechanism is configured to approve this operation and candidate.'
         }
         return $result

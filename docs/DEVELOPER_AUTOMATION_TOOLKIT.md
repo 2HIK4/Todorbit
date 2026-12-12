@@ -187,11 +187,69 @@ per-file verification results. Play bundles and release metadata still follow
 their own checks. See [Android release](ANDROID_RELEASE.md#verify-downloaded-signing-evidence)
 and [Release](RELEASE.md).
 
-Production gates remain blocked pending protected consumption of signing and
-compatibility evidence, owner SSH public-key enrollment, and single-use
-operation approval. Run approved production procedures through their existing
-owners. `dev release doctor` validates the policy that keeps production adapters
-disabled. Simulation results have no role in production authorization.
+#### Owner-side Stable-promotion approval
+
+Run the approval helper from an independently reviewed, owner-controlled TDAT
+installation. Use a single durable SQLite ledger that candidate checkouts and
+automation accounts cannot modify. Keep that ledger with its SQLite recovery
+files and preserve all reservations through recovery. Restoring an older copy
+can forget approvals already used, so reconcile against Stable and the external
+operation before putting a restored ledger back into service.
+
+Confirm the reviewed fingerprint against the public key in the owner's terminal
+before creating the ledger. Review and provision the pinned policy on the
+protected executor before using this command. Enrollment creates a fresh
+ledger exclusively and refuses to overwrite an existing one.
+
+```powershell
+ssh-keygen -lf '<owner-public-key.pub>' -E sha256
+python tools/dev/release_authorization.py --ledger '<owner-controlled-directory>/release-approvals.sqlite3' enroll --confirm-fingerprint 'SHA256:lXSMBZf4ZckqUEmWATxHPzQPAv1BnBTUr1sTYb0MM00'
+```
+
+In the trusted execution environment, capture fresh outputs from
+`dev release approval-request <id> -Operation StablePromotion -Json`,
+`dev release verify-signing <id> -Json` and
+`dev release preflight <id> -Json` as `request.json`, `signing.json` and
+`preflight.json`. An identified approval request still returns exit 3.
+Use the exact-source Governance and Changed receipts, verify hosted CI and
+review on the actual protected PR, and validate the Play and metadata evidence
+in the existing signing procedure. The protected operator creates these input
+files from trusted tools. Files submitted by a candidate or a fixture carry
+no authority.
+
+Run the Windows and Android upgrade and migration checks against the actual
+published packages, and preserve their passing receipts. Create `receipts.json`
+containing the SHA-256 digests of those independently checked receipts under
+`windows-upgrade-and-migration` and `android-upgrade-and-migration`. The
+receipt index and operation payload use canonical JSON, sorted keys, compact
+separators, and one LF. The compatibility signature attests that both receipts
+passed for the exact snapshot.
+
+```powershell
+python tools/dev/release_authorization.py snapshot request.json snapshot.json
+python tools/dev/release_authorization.py compatibility-statement snapshot.json receipts.json compatibility.json
+ssh-keygen -Y sign -f '<owner-private-key-path>' -n 'tdat-stable-compatibility@todorbit' compatibility.json
+python tools/dev/release_authorization.py promotion-payload request.json <reviewed-stable-pr-number> payload.json
+python tools/dev/release_authorization.py prepare-context request.json signing.json preflight.json payload.json compatibility.json compatibility.json.sig context.json
+python tools/dev/release_authorization.py --ledger '<owner-controlled-directory>/release-approvals.sqlite3' issue context.json approval.json --compatibility compatibility.json --compatibility-signature compatibility.json.sig
+ssh-keygen -Y sign -f '<owner-private-key-path>' -n 'tdat-release-approval@todorbit' approval.json
+```
+
+Only the owner runs the two signing commands, after inspecting the snapshot,
+receipts, payload, and approval. The approval expires after one hour. Immediately
+before reservation the protected executor must regenerate the context from
+fresh observations, confirm the exact PR base and head, and enforce branch
+protection. Use `reserve current-context.json approval.json approval.json.sig
+--compatibility compatibility.json --compatibility-signature
+compatibility.json.sig` with the same `--ledger`. A changed context permanently
+invalidates a presented authentic approval. `invalidate <nonce>` revokes an
+unused request. Reservation consumes both the request and the operation for that
+source. Reconcile ambiguous outcomes before considering a corrective release.
+
+The helper stops at reservation. A protected production adapter must still
+enforce this result, revalidate the exact promotion target and preserve
+operation reconciliation. `dev release doctor` validates the policy that
+keeps those adapters disabled. Simulation results carry no production authority.
 
 ---
 

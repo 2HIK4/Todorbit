@@ -86,7 +86,10 @@ For Release Manager rehearsals, use TDAT planning, preflight, start, pause,
 resume and report. Use the detailed audit for the hosted Stable baseline and
 `dev release verify-signing <id> -Json` for the Windows and Android download
 inventories from the exact candidate source. Record fixture results as
-simulation, and follow the protected procedures for production gates.
+simulation, and follow the [owner-side approval procedure](../../../docs/DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval)
+for the isolated ledger and distinct SSH signature namespaces. Bind the
+Windows and Android compatibility receipts to the same candidate and Stable
+snapshot before preparing a promotion context.
 
 For an Android signing evidence run, reuse successful jobs at the exact source
 commit. Audit all downloaded APKs with `dev package Android -RequireArtifacts`,

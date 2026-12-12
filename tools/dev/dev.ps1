@@ -798,7 +798,11 @@ try {
                 }
             }
             'verify' {
-                $task = Invoke-DevelopmentTaskVerification -TaskId $taskId -ExpectedRevision $revision
+                $verifyOptions = @{ TaskId=$taskId; ExpectedRevision=$revision }
+                if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) {
+                    $verifyOptions.CheckTimeoutSeconds = $TimeoutSeconds
+                }
+                $task = Invoke-DevelopmentTaskVerification @verifyOptions
                 if ($Json) { $task | ConvertTo-Json -Depth 10 }
                 else { Write-Host "Task verification: $($task.VerificationStatus)" }
                 if ($task.VerificationStatus -eq 'Blocked') { exit 3 }

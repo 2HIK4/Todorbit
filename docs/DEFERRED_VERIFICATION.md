@@ -2,14 +2,13 @@
 
 ## TDAT Release Manager production readiness (2026-12-12)
 
-- **BLOCKED — owner approval.** Obtain the public half of the dedicated
-  owner-controlled SSH key. Enroll it through protected review in a trust
-  source outside the candidate's control. The owner signs in their own
-  terminal. The protected consumer must verify the enrolled key and
-  domain-specific signature over an expiring request containing the
-  candidate, operation, relevant inputs and a unique request ID. It must
-  atomically reserve the authorization before attempting the operation and
-  reconcile ambiguous attempts against the external service before retrying.
+- **BLOCKED — protected activation.** The supplied public SSH key and derived
+  fingerprint are staged for review. The owner-side helper verifies the
+  pinned signature, expires and invalidates requests, and reserves each
+  operation and source once in a durable ledger. Enroll the reviewed pin in
+  a protected owner-controlled installation, verify real inputs, and wire
+  reservation to an exact-head protected adapter with reconciliation. See
+  [owner-side approval](DEVELOPER_AUTOMATION_TOOLKIT.md#owner-side-stable-promotion-approval).
 - **BLOCKED — signing gate.** `dev release verify-signing <id> -Json` checks
   the five GitHub download packages and corroborates the Android signer with
   the staged Stable universal APK. Verify the Play bundle and attested
@@ -28,7 +27,8 @@
   `codex/tdat-release-production` with `dev release audit -Detailed -Json`,
   `dev release verify-signing <id> -Json` once real inventories exist, and
   `dev task verify task-20261212-083846-7ceba4e9` for this worktree's candidate
-  verification. Retain the checkout and its receipts while gates are pending.
+  verification. Use `-TimeoutSeconds 900` for the release tooling suite.
+  Retain the checkout and its receipts while gates are pending.
 
 ## TDAT Release Manager continuation (2026-12-11)
 

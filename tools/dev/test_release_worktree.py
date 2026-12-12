@@ -1,10 +1,133 @@
 """Release evidence, state integrity and preservation tests using disposable Git worktrees."""
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import time
+import unittest
 
 from tools.dev.test_task_orchestration import TdatFixture
+from tools.dev import release_authorization as approval
+
+
+@unittest.skipUnless(shutil.which("ssh-keygen"), "Requires OpenSSH for the signature rehearsal")
+class TestProtectedReleaseApproval(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="tdat-approval-fixture-")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.fixture_key = self.root / "synthetic"
+        self.ssh = shutil.which("ssh-keygen")
+        subprocess.run([self.ssh, "-q", "-t", "ed25519", "-N", "", "-f", str(self.fixture_key)],
+                       check=True, capture_output=True, timeout=15)
+        self.public = " ".join(self.fixture_key.with_suffix(".pub").read_text().split()[:2])
+        result = subprocess.run([self.ssh, "-lf", str(self.fixture_key.with_suffix(".pub")), "-E", "sha256"],
+                                check=True, capture_output=True, text=True, timeout=15)
+        self.fingerprint = result.stdout.split()[1]
+        self.ledger = self.root / "approved.db"
+        approval.init_ledger(self.ledger, self.public, self.fingerprint)
+        self.snapshot = {"source": "a" * 40, "stable": "b" * 64, "windows": "c" * 64, "android": "d" * 64}
+        receipts = {name: "e" * 64 for name in approval.COMPATIBILITY_CHECKS}
+        self.statement = approval.canonical(approval.compatibility_statement(self.snapshot, receipts))
+        self.evidence = (self.statement, self.sign(self.statement, approval.COMPATIBILITY_NAMESPACE))
+        self.context = {**self.snapshot, "operation": "StablePromotion", "payload": "f" * 64,
+                        "signing": "1" * 64, "verification": "2" * 64,
+                        "compatibility": hashlib.sha256(self.statement).hexdigest()}
+
+    def sign(self, raw, namespace):
+        return subprocess.run([self.ssh, "-Y", "sign", "-f", str(self.fixture_key), "-n", namespace],
+                              input=raw, capture_output=True, check=True, timeout=15).stdout
+
+    def issue(self):
+        return approval.issue(self.ledger, self.context, self.evidence, self.public, self.fingerprint, now=10)
+
+    def reserve(self, raw, signature, context=None, now=11):
+        return approval.reserve(self.ledger, context or self.context, self.evidence, raw, signature,
+                                self.public, self.fingerprint, now=now)
+
+    def test_only_one_concurrent_reservation_and_no_reissue_replay(self):
+        raw = self.issue()
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+
+        def attempt():
+            try:
+                return self.reserve(raw, signature)["status"]
+            except approval.Rejected:
+                return "blocked"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: attempt(), range(2)))
+        self.assertCountEqual(results, ["reserved", "blocked"])
+        fresh = self.issue()
+        with self.assertRaisesRegex(approval.Rejected, "operation and source"):
+            self.reserve(fresh, self.sign(fresh, approval.APPROVAL_NAMESPACE))
+        with self.assertRaises(FileExistsError):
+            approval.init_ledger(self.ledger, self.public, self.fingerprint)
+
+    def test_wrong_namespace_changed_inputs_expiry_and_invalidation(self):
+        raw = self.issue()
+        with self.assertRaisesRegex(approval.Rejected, "Signature did not verify"):
+            self.reserve(raw, self.sign(raw, approval.COMPATIBILITY_NAMESPACE))
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        with self.assertRaisesRegex(approval.Rejected, "validity period"):
+            self.reserve(raw, signature, now=10 + approval.APPROVAL_SECONDS)
+        with self.assertRaisesRegex(approval.Rejected, "inputs changed"):
+            self.reserve(raw, signature, {**self.context, "stable": "4" * 64})
+        with self.assertRaisesRegex(approval.Rejected, "invalidated"):
+            self.reserve(raw, signature)
+        raw = self.issue()
+        approval.invalidate(self.ledger, json.loads(raw)["nonce"], self.public, self.fingerprint)
+        with self.assertRaisesRegex(approval.Rejected, "invalidated"):
+            self.reserve(raw, self.sign(raw, approval.APPROVAL_NAMESPACE))
+
+    def test_compatibility_requires_current_artifacts_and_separate_signed_statement(self):
+        with self.assertRaisesRegex(approval.Rejected, "does not match"):
+            approval.verify_compatibility({**self.snapshot, "windows": "3" * 64}, *self.evidence, self.public)
+        with self.assertRaisesRegex(approval.Rejected, "Signature did not verify"):
+            approval.verify_compatibility(self.snapshot, self.statement,
+                                          self.sign(self.statement, approval.APPROVAL_NAMESPACE), self.public)
+        with self.assertRaisesRegex(approval.Rejected, "differs from the operation evidence"):
+            approval.issue(self.ledger, {**self.context, "compatibility": "3" * 64},
+                           self.evidence, self.public, self.fingerprint)
+        with self.assertRaisesRegex(approval.Rejected, "fingerprint does not match"):
+            approval.init_ledger(self.root / "untrusted.db", self.public, "SHA256:not-enrolled")
+
+    def test_rehearsal_binds_signing_verification_compatibility_and_operation(self):
+        stable_head = "7" * 40
+        request = {"Operation": "StablePromotion", "RequestFingerprint": "8" * 64,
+                   "StableBaseline": {"Commit": stable_head, "Fingerprint": self.snapshot["stable"]},
+                   "StableCompatibilitySnapshot": self.snapshot, "SourceCommit": self.snapshot["source"],
+                   "WindowsInventory": self.snapshot["windows"], "AndroidInventory": self.snapshot["android"]}
+        checks = [{"Artifact": name, "Kind": kind, "Status": "PASS", "Sha256": "9" * 64, "Log": "run 1"}
+                  for name in ("setup.exe", "portable.zip", "universal.apk", "arm64.apk", "x64.apk")
+                  for kind in (("Provenance", "ApkSignature") if name.endswith(".apk") else ("Provenance",))]
+        signing = {"Status": "Passed", "ProductionAuthorized": False, "SourceCommit": self.snapshot["source"],
+                   "StableBaselineFingerprint": self.snapshot["stable"], "WindowsInventory": self.snapshot["windows"],
+                   "AndroidInventory": self.snapshot["android"], "AndroidSignerSha256": "5" * 64, "Checks": checks}
+        preflight = {"SourceCommit": self.snapshot["source"], "GateResults": [
+            {"Gate": gate, "Status": "Passed", "ReceiptId": "fixture", "ReceiptHash": "6" * 64}
+            for gate in ("Governance", "Changed verification", "Package configuration")
+        ]}
+        payload = {"repository": approval.REPOSITORY, "branch": "main", "pullRequest": 42,
+                   "candidateHead": self.snapshot["source"], "expectedStableHead": stable_head}
+
+        def context():
+            return approval.prepare_context(request, approval.canonical(signing), approval.canonical(preflight),
+                                            approval.canonical(payload), self.evidence, self.public, "5" * 64)
+
+        current = context()
+        raw = approval.issue(self.ledger, current, self.evidence, self.public, self.fingerprint, now=10)
+        for check in checks:
+            check["Log"] = "run 2"
+        self.assertEqual(context(), current)
+        signature = self.sign(raw, approval.APPROVAL_NAMESPACE)
+        self.assertEqual(self.reserve(raw, signature, context())["status"], "reserved")
+        checks[-1]["Sha256"] = "0" * 64
+        with self.assertRaisesRegex(approval.Rejected, "matching Android signer checks"):
+            context()
 
 
 class TestReleaseWorktreeSafety(TdatFixture):

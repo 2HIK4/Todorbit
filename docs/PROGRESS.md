@@ -1,5 +1,14 @@
 # Progress
 
+## TDAT owner-side approval continuation
+
+- Draft PR #59 now carries the supplied owner public-key pin and an owner-side
+  Stable-promotion ledger. The isolated rehearsal covers authenticated
+  compatibility, content binding, expiry, invalidation and concurrent replay.
+- Protected installation, real-candidate signatures and compatibility
+  receipts, and production adapter integration remain open. See
+  [Deferred verification](DEFERRED_VERIFICATION.md#tdat-release-manager-production-readiness-2026-12-12).
+
 ## TDAT Release Manager production-readiness checkpoint (2026-12-12)
 
 - Started `codex/tdat-release-production` from protected Experimental
