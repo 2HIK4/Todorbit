@@ -98,8 +98,17 @@ function Resume-ReleaseLive {
                 throw 'Another promotion PR is already bound. Preserve it and investigate.'
             }
             if ($live.Promotion -and $live.Promotion.Head -cne $PromotionHead) {
-                if ($ExpectedRevision -ne $plan.Revision -or $live.Snapshot.Promotion.State -ne 'open' -or
-                    $live.Snapshot.Approvals.promote -or $live.KnownPublication.State -eq 'Published') {
+                $observations = @($live.Snapshot) + @($live.History | ForEach-Object { $_.Snapshot })
+                $boundObservations = @($observations | Where-Object {
+                    $_.Promotion.Number -eq $live.Promotion.Number -and $_.Promotion.Head -ceq $live.Promotion.Head
+                })
+                $lastBound = if ($boundObservations.Count) {
+                    if ($boundObservations[0] -eq $live.Snapshot) { $boundObservations[0] }
+                    else { $boundObservations[-1] }
+                }
+                $previousApproval = @($boundObservations | Where-Object { $_.Approvals.promote }).Count -gt 0
+                if ($ExpectedRevision -ne $plan.Revision -or $lastBound.Promotion.State -ne 'open' -or
+                    $previousApproval -or $live.KnownPublication.State -eq 'Published') {
                     throw 'A new head requires the current -ExpectedRevision and an open, unapproved PR before publication.'
                 }
             }
