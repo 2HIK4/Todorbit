@@ -104,6 +104,58 @@ Assert-Test "Safe cleanup dry-run execution (path-traversal safe)" {
     $clean.Errors.Count -eq 0
 }
 
+# 4b. Receipt pruning follows docs/STORAGE_MAINTENANCE.md: only generated receipt
+# directories are disposable, thirty days is the review interval (never a shorter
+# automatic deadline), failing or unprovable receipts are unresolved-defect
+# evidence and are kept, and named directories never age out at all.
+Assert-Test "Safe cleanup preserves named and unresolved verification evidence" {
+    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) ("todorbit-safe-clean-" + [Guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path (Join-Path $tmpDir 'tools\dev\modules') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $scriptDir 'modules\Session.psm1') -Destination (Join-Path $tmpDir 'tools\dev\modules\Session.psm1') -Force
+    $verify = Join-Path $tmpDir '.buildlog\verify'
+    New-Item -ItemType Directory -Path $verify -Force | Out-Null
+    try {
+        $aged = (Get-Date).AddDays(-40)
+        # name, result.json payload, last write time
+        $fixtures = @(
+            @{ N = '20261111-120000-0001'; J = '{"status":"passed"}'; T = $aged },
+            @{ N = '20261111-120000-0002'; J = '{"status":"failed"}'; T = $aged },
+            @{ N = '20261111-120000-0003'; J = '{"status":"passed"}'; T = (Get-Date) },
+            @{ N = 'rc-0000aaa';           J = $null;                T = $aged },
+            @{ N = 'stage2-ui';            J = $null;                T = $aged }
+        )
+        foreach ($f in $fixtures) {
+            $dir = Join-Path $verify $f.N
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            [IO.File]::WriteAllText((Join-Path $dir 'log.txt'), 'evidence')
+            if ($f.J) { [IO.File]::WriteAllText((Join-Path $dir 'result.json'), $f.J) }
+            (Get-Item -LiteralPath $dir).LastWriteTime = $f.T
+        }
+        $subOut = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Import-Module '$tmpDir\tools\dev\modules\Session.psm1' -Force -DisableNameChecking; Invoke-SafeCleanup -DryRun | ConvertTo-Json -Depth 6"
+        $rep = ($subOut -join "`n") | ConvertFrom-Json
+        $scheduled = @($rep.Items | Where-Object { $_.Type -eq 'VerifyLog' } | ForEach-Object { [IO.Path]::GetFileName($_.Path) })
+        $named     = @($rep.PreservedEvidence)
+        $unresolved= @($rep.PreservedUnresolved)
+        $pending   = @($rep.PendingReview)
+        # every directory is classified exactly once
+        $reconciles = ($scheduled.Count + $named.Count + $unresolved.Count + $pending.Count) -eq $fixtures.Count
+        ($rep.Errors.Count -eq 0) -and
+        ($rep.ReviewIntervalDays -eq 30) -and
+        ($scheduled -contains '20261111-120000-0001') -and
+        ($scheduled -notcontains '20261111-120000-0002') -and
+        ($scheduled -notcontains '20261111-120000-0003') -and
+        ($scheduled -notcontains 'rc-0000aaa') -and
+        ($scheduled -notcontains 'stage2-ui') -and
+        ($unresolved -contains '20261111-120000-0002') -and
+        ($pending -contains '20261111-120000-0003') -and
+        ($named -contains 'rc-0000aaa') -and
+        ($named -contains 'stage2-ui') -and
+        $reconciles
+    } finally {
+        Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # 5. Process Invocation Safety Policy
 Assert-Test "Process invocation safety (explicit .bat/.exe, non-interactive, no OpenWith)" {
     $pythonExe = (Get-Command 'python').Source

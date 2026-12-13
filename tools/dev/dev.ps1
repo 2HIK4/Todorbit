@@ -274,6 +274,15 @@ try {
             foreach ($it in $result.Items) {
                 Write-Host " - [$($it.Action)] $($it.Type): $($it.Path)" -ForegroundColor Gray
             }
+            $verifyItems = @($result.Items | Where-Object { $_.Type -eq 'VerifyLog' })
+            if ($verifyItems.Count -gt 0) {
+                Write-Host "Verify receipts scheduled for pruning ($($result.ReviewIntervalDays)-day review interval; dry run unless -Force): $($verifyItems.Count)" -ForegroundColor Yellow
+            }
+            $named = @($result.PreservedEvidence); $unresolved = @($result.PreservedUnresolved); $pending = @($result.PendingReview)
+            if ($named.Count + $unresolved.Count + $pending.Count -gt 0) {
+                Write-Host "  kept: named evidence=$($named.Count), unresolved/failing=$($unresolved.Count), within review interval=$($pending.Count)" -ForegroundColor Green
+            }
+            if ($named.Count -gt 0) { Write-Host "  named evidence: $($named -join ', ')" -ForegroundColor Green }
             if ($result.Errors.Count -gt 0) {
                 Write-Host "Errors:" -ForegroundColor Red
                 foreach ($e in $result.Errors) { Write-Host "  $e" -ForegroundColor Red }
@@ -867,8 +876,11 @@ try {
         } else {
             Write-Host "Worktree cleanup plan (no mutations)" -ForegroundColor Cyan
             foreach ($worktree in $worktreePlan.Worktrees) {
-                Write-Host "[$($worktree.CleanupAction)] $($worktree.Branch) $($worktree.Path) (Dirty: $($worktree.Dirty))"
+                $flag = if ($worktree.ObsoleteCandidate) { ' [INTEGRATED - review for retirement]' } else { '' }
+                Write-Host "[$($worktree.CleanupAction)] $($worktree.Branch)$flag $($worktree.Path) (Dirty: $($worktree.Dirty); Integration: $($worktree.Integration); Unique commits: $($worktree.UniqueCommits))"
             }
+            $candidates = @($worktreePlan.Worktrees | Where-Object ObsoleteCandidate).Count
+            Write-Host "Integrated checkouts with no unique commits: $candidates" -ForegroundColor Yellow
             Write-Host $worktreePlan.Rationale -ForegroundColor Yellow
         }
     }
