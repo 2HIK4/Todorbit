@@ -601,6 +601,39 @@ $plan = New-ReleasePlan -Track Stable -Version 1.2.3 -Build 4
         self.assertTrue(all(row["Status"] == "Blocked" and not row["ProductionAuthorized"]
                             for row in report["Failures"]))
 
+    def test_plan_flags_only_integrated_worktrees_without_unique_commits(self):
+        original = self.git("rev-parse", "--abbrev-ref", "HEAD")
+        self.git("branch", "feature/todorbit-beta27-refinement")
+        self.git("branch", "codex/merged-topic")
+        self.git("checkout", "-q", "-b", "codex/unique-topic")
+        (self.repo / "unique.txt").write_text("unique\n", encoding="utf-8")
+        self.git("add", "unique.txt")
+        self.git("-c", "user.name=TDAT fixture", "-c", "user.email=fixture@example.invalid",
+                 "-c", "core.hooksPath=NUL", "commit", "-qm", "Unique work")
+        self.git("checkout", "-q", original)
+        self.git("branch", "codex/merged-dirty", "feature/todorbit-beta27-refinement")
+        self.git("worktree", "add", "-q", ".buildlog/merged", "codex/merged-topic")
+        self.git("worktree", "add", "-q", ".buildlog/unique", "codex/unique-topic")
+        self.git("worktree", "add", "-q", ".buildlog/dirty", "codex/merged-dirty")
+        (self.repo / ".buildlog/dirty/scratch.txt").write_text("uncommitted\n", encoding="utf-8")
+        self.run_ps("""
+Import-Module ./tools/dev/modules/Worktree.psm1 -DisableNameChecking
+$plan=Get-ConservativeWorktreePlan
+$byBranch=@{}
+foreach ($w in $plan.Worktrees) { $byBranch[$w.Branch]=$w }
+$merged=$byBranch['codex/merged-topic']
+$unique=$byBranch['codex/unique-topic']
+$dirty=$byBranch['codex/merged-dirty']
+if ($plan.CleanupAllowed) { throw 'Cleanup must remain disallowed' }
+if ($merged.CleanupAction -ne 'Preserve' -or -not $merged.ObsoleteCandidate -or $merged.UniqueCommits -ne 0) {
+    throw ($plan | ConvertTo-Json -Depth 8) }
+if ($merged.Integration -notmatch 'Experimental') { throw ($plan | ConvertTo-Json -Depth 8) }
+if ('Head is already integrated with no unique commits' -notin $merged.PreservationReasons) {
+    throw ($plan | ConvertTo-Json -Depth 8) }
+if ($unique.ObsoleteCandidate -or $unique.UniqueCommits -ne 1) { throw ($plan | ConvertTo-Json -Depth 8) }
+if ($dirty.ObsoleteCandidate) { throw ($plan | ConvertTo-Json -Depth 8) }
+""")
+
     def test_plan_recognizes_cross_worktree_resource_and_git_locks(self):
         self.git("worktree", "add", "--detach", ".buildlog/linked", "HEAD")
         self.git("worktree", "lock", ".buildlog/linked")

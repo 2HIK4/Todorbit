@@ -225,13 +225,54 @@ function Invoke-SafeCleanup {
         return $abs
     }
 
-    # 1. Clean verify logs older than 24 hours in .buildlog/verify
+    # 1. Clean verify receipts under the storage retention policy.
+    # docs/STORAGE_MAINTENANCE.md governs this target:
+    #   - a generated receipt directory (yyyyMMdd-HHmmss-####) is the only disposable
+    #     shape; named directories are curated evidence (release candidates, platform
+    #     acceptance, AVD traces, named beta runs) and never age out;
+    #   - thirty days is the review interval, so nothing inside it is offered at all;
+    #   - evidence for unresolved defects is kept until its investigation completes,
+    #     so a receipt that is not provably passing is never offered;
+    #   - age is never an automatic deletion deadline: dry run stays the default and
+    #     an operator must pass -Force for any directory to actually be removed.
+    function Get-VerificationReceiptOutcome([string]$Directory) {
+        $resultFile = Join-Path $Directory 'result.json'
+        if (-not (Test-Path -LiteralPath $resultFile)) { return $null }
+        try { $parsed = Get-Content -LiteralPath $resultFile -Raw | ConvertFrom-Json } catch { return $null }
+        if ($parsed.PSObject.Properties.Name -contains 'status') {
+            $value = ([string]$parsed.status).ToLowerInvariant()
+            if ($value -eq 'passed' -or $value -eq 'failed') { return $value }
+            return $null
+        }
+        # Older receipts omit status but record a per-step exit code.
+        if ($parsed.PSObject.Properties.Name -contains 'steps') {
+            $steps = @($parsed.steps)
+            if ($steps.Count -eq 0) { return $null }
+            foreach ($step in $steps) {
+                if ($step.PSObject.Properties.Name -contains 'exitCode' -and [int]$step.exitCode -ne 0) { return 'failed' }
+            }
+            return 'passed'
+        }
+        return $null
+    }
+
+    $preservedEvidence = [Collections.Generic.List[string]]::new()
+    $preservedUnresolved = [Collections.Generic.List[string]]::new()
+    $pendingReview = [Collections.Generic.List[string]]::new()
+    $receiptPattern = '^\d{8}-\d{6}-\d{4}$'
+    $reviewIntervalDays = 30
     if ($Targets -contains 'verify-logs') {
         $verifyDir = Join-Path $repoRoot '.buildlog\verify'
         if (Test-Path -LiteralPath $verifyDir) {
-            $threshold = (Get-Date).AddHours(-24)
-            $oldLogs = Get-ChildItem -LiteralPath $verifyDir -Directory -ErrorAction SilentlyContinue |
-                Where-Object { $_.LastWriteTime -lt $threshold }
+            $threshold = (Get-Date).AddDays(-$reviewIntervalDays)
+            # Every directory is classified exactly once so Items plus the three
+            # preserved buckets always reconcile to the directory total.
+            $oldLogs = foreach ($candidate in (Get-ChildItem -LiteralPath $verifyDir -Directory -ErrorAction SilentlyContinue)) {
+                if ($candidate.Name -notmatch $receiptPattern) { $preservedEvidence.Add($candidate.Name); continue }
+                if ((Get-VerificationReceiptOutcome $candidate.FullName) -ne 'passed') { $preservedUnresolved.Add($candidate.Name); continue }
+                if ($candidate.LastWriteTime -ge $threshold) { $pendingReview.Add($candidate.Name); continue }
+                $candidate
+            }
             foreach ($dir in $oldLogs) {
                 try {
                     $safe = Assert-SafePath $dir.FullName
@@ -320,6 +361,10 @@ function Invoke-SafeCleanup {
         DryRun = (-not $Force)
         ItemsCount = $cleanedItems.Count
         Items = @($cleanedItems.ToArray())
+        PreservedEvidence = @($preservedEvidence.ToArray())
+        PreservedUnresolved = @($preservedUnresolved.ToArray())
+        PendingReview = @($pendingReview.ToArray())
+        ReviewIntervalDays = $reviewIntervalDays
         Errors = @($errors.ToArray())
     }
 
