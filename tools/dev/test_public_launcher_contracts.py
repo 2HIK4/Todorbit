@@ -59,6 +59,26 @@ class TestPublicLauncherContracts(TdatFixture):
         full_receipt = json.loads((self.repo / summary['receipt']).read_text(encoding='utf-8-sig'))
         self.assertTrue(all(step['status'] == 'PASS' for step in full_receipt['steps']))
 
+    def test_verify_json_failure_propagates_nonzero_process_exit(self):
+        test_file = self.repo / 'tools/test_json_failure.py'
+        test_file.write_text('import unittest\nclass T(unittest.TestCase):\n'
+                             ' def test_fail(self): self.fail("synthetic json failure")\n',
+                             encoding='utf-8')
+        result = subprocess.run(
+            [*PS, '-File', 'tools/dev/dev.ps1', 'verify', 'quick',
+             '-ChangedPaths', 'tools/test_json_failure.py',
+             '-Tests', 'tools/test_json_failure.py', '-Json'],
+            cwd=self.repo, capture_output=True, text=True, timeout=90)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary['status'], 'FAIL')
+        self.assertEqual(summary['mode'], 'Quick')
+        self.assertTrue(summary['failure']['kind'])
+        self.assertTrue(summary['failure']['action'])
+        self.assertTrue(summary['failure']['retryCommand'])
+        self.assertFalse(Path(summary['failure']['log']).is_absolute())
+        self.assertTrue((self.repo / summary['failure']['log']).is_file())
+
     def test_retry_arguments_round_trip_through_windows_powershell(self):
         self.run_ps(r"""
 Import-Module ./tools/dev/modules/Diagnostics.psm1 -DisableNameChecking

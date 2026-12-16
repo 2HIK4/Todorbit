@@ -469,9 +469,11 @@ function Invoke-DevelopmentTaskVerification {
             $before = Get-TaskInputFingerprint $task
             Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
             $dev = Join-Path (Split-Path -Parent $PSScriptRoot) 'dev.ps1'
+            $invocationId = [Guid]::NewGuid().ToString('N')
             $verifyArgs = @(
                 '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$dev,
-                'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json'
+                'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json',
+                '-InvocationId',$invocationId
             )
             $options = @{
                 FilePath=(Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source
@@ -498,6 +500,7 @@ function Invoke-DevelopmentTaskVerification {
             $receipt = if ($summary) {
                 if ($summary.status -eq 'BLOCKED' -or -not $summary.receipt) { $null }
                 else {
+                    $worktreeRoot = [IO.Path]::GetFullPath($task.Worktree).TrimEnd('\','/')
                     $receiptPath = if ([IO.Path]::IsPathRooted($summary.receipt)) { [IO.Path]::GetFullPath($summary.receipt) }
                         else { [IO.Path]::GetFullPath((Join-Path $task.Worktree $summary.receipt)) }
                     $expectedRoot = [IO.Path]::GetFullPath((Join-Path $task.Worktree '.buildlog/verify')) + [IO.Path]::DirectorySeparatorChar
@@ -505,7 +508,18 @@ function Invoke-DevelopmentTaskVerification {
                         -not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
                         throw 'Verifier receipt path is invalid or missing.'
                     }
-                    Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+                    for ($component = $receiptPath; $component -and $component.Length -gt $worktreeRoot.Length;
+                         $component = Split-Path -Parent $component) {
+                        $item = Get-Item -LiteralPath $component -Force
+                        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                            throw 'Verifier receipt path traverses a reparse point.'
+                        }
+                    }
+                    $loadedReceipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+                    if ([string]$loadedReceipt.invocationId -ne $invocationId) {
+                        throw 'Verifier receipt does not belong to this verification invocation.'
+                    }
+                    $loadedReceipt
                 }
             } elseif ($json) { $json | ConvertFrom-Json }
             $after = Get-TaskInputFingerprint $task

@@ -339,9 +339,14 @@ try {
       -PlannedSteps $steps -EvidenceReuse $reuseDecision -Reused $reusedSuites.ToArray() `
       -ReceiptPath (ConvertTo-TdatRepoRelativePath -RepoRoot $repo -Path $receiptPath) -Failure $summaryFailure
     $summary | ConvertTo-Json -Depth 8 -Compress
-    if ($failed) { exit 1 }
   }
   if ($failed) {
-    throw "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
+    $message = "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
+    if ($Json) {
+      $exception = [System.InvalidOperationException]::new($message)
+      $exception.Data['VerificationSummary'] = $true
+      throw $exception
+    }
+    throw $message
   }
 } finally { Pop-Location }

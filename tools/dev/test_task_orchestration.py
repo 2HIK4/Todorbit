@@ -1,5 +1,6 @@
 """Exercise TDAT task trust using the real launcher in disposable Git repositories."""
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -82,6 +83,45 @@ class TestTaskOrchestration(TdatFixture):
         self.assertEqual(failed["CompletedVerification"], [])
         self.assertIn("Verifier failed with exit", failed["OutstandingFailures"][0]["Reason"])
         self.dev("task", "finish", task["Id"], code=1)
+
+    def write_fake_verifier_receipt(self, receipt_path, invocation_id='0' * 32):
+        receipt = {
+            'SchemaVersion': 1, 'Scope': 'Changed', 'OverallOutcome': 'PASS',
+            'RequiredChecks': ['tools/test_stub.py'], 'ExecutedChecks': ['tools/test_stub.py'],
+            'FailedChecks': [], 'SkippedChecks': [], 'ReusedChecks': [],
+            'invocationId': invocation_id,
+        }
+        receipt_path.parent.mkdir(parents=True, exist_ok=True)
+        receipt_path.write_text(json.dumps(receipt), encoding='utf-8')
+        relative = receipt_path.relative_to(self.repo).as_posix()
+        summary = json.dumps({'schemaVersion': 1, 'status': 'PASS', 'receipt': relative}, separators=(',', ':'))
+        (self.repo / 'tools/dev/dev.ps1').write_text(f'Write-Output \'{summary}\'\n', encoding='utf-8')
+
+    def verify_task_with_fake_verifier(self, task_id, expected_reason):
+        self.run_ps(f"""
+Import-Module ./tools/dev/modules/Orchestration.psm1 -DisableNameChecking
+$t = Get-DevelopmentTask '{task_id}'
+$r = Invoke-DevelopmentTaskVerification -TaskId $t.Id -ExpectedRevision $t.Revision
+if ($r.VerificationStatus -ne 'Failed') {{ throw "Unexpected status $($r.VerificationStatus)" }}
+if ($r.OutstandingFailures[0].Reason -notmatch '{expected_reason}') {{ throw "Unexpected reason: $($r.OutstandingFailures[0].Reason)" }}
+""")
+
+    def test_task_verify_rejects_receipt_from_other_invocation(self):
+        task = self.start()
+        self.write_fake_verifier_receipt(self.repo / '.buildlog/verify/stale/result.json')
+        self.verify_task_with_fake_verifier(task['Id'], 'does not belong to this verification invocation')
+
+    @unittest.skipUnless(os.name == 'nt', 'Requires Windows junction creation')
+    def test_task_verify_rejects_receipt_through_reparse_point(self):
+        task = self.start()
+        outside = self.repo / '.buildlog/verify-outside'
+        outside.mkdir(parents=True, exist_ok=True)
+        link = self.repo / '.buildlog/verify/link'
+        link.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['cmd.exe', '/d', '/c', 'mklink', '/J', str(link), str(outside)],
+                       check=True, capture_output=True, timeout=20)
+        self.write_fake_verifier_receipt(link / 'result.json')
+        self.verify_task_with_fake_verifier(task['Id'], 'reparse point')
 
     def test_selected_skipped_python_suite_cannot_become_receipt(self):
         task = self.start()

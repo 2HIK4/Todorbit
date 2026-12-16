@@ -67,6 +67,7 @@ param(
     [ValidateRange(0, 1)][int]$MaxRetries = 1,
     [switch]$FreshEvidence,
     [string]$WorktreeReport,
+    [string]$InvocationId,
     [string]$Platform = 'None',
     [string]$Scenario,
     [string]$Fixture,
@@ -325,6 +326,7 @@ try {
 
         # If verify changed is requested, use impact analysis, real evidence reuse/save, and optional shadow execution
         if ($sub -eq 'changed') {
+            if ($InvocationId -and $InvocationId -notmatch '^[a-f0-9]{32}$') { throw 'Invalid verification invocation identifier.' }
             if (-not (Get-Command 'Invoke-ImpactAnalysis' -ErrorAction SilentlyContinue)) {
                 throw "Impact analyzer module not loaded. Run 'dev verify quick -ChangedPaths ... -Tests ...' instead."
             }
@@ -485,6 +487,7 @@ try {
                 $changedReceiptDir = Join-Path $repoRoot '.buildlog/verify'
                 New-Item -ItemType Directory -Path $changedReceiptDir -Force | Out-Null
                 $changedReceiptPath = Join-Path $changedReceiptDir ('changed-' + (Get-Date -Format 'yyyyMMdd-HHmmss-ffff') + '.json')
+                if ($InvocationId) { $receipt | Add-Member -NotePropertyName invocationId -NotePropertyValue $InvocationId }
                 $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $changedReceiptPath -Encoding UTF8
                 $reuseDecision = if ($selected.Count -eq 0) { 'not_eligible' }
                     elseif ($reusedTests.Count -eq $selected.Count) { 'reused' }
@@ -525,7 +528,12 @@ try {
         if ($Json) { $verifyArgs['Json'] = $true }
         if ($Resume) { $verifyArgs['Resume'] = $true }
 
-        & $verifyScript @verifyArgs
+        try {
+            & $verifyScript @verifyArgs
+        } catch {
+            if ($Json -and $_.Exception.Data -and $_.Exception.Data['VerificationSummary']) { exit 1 }
+            throw
+        }
     }
     'diagnose' {
         $lastFail = Get-LastFailure
