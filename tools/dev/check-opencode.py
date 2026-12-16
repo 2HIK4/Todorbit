@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROTOCOL = 'docs/TODORBIT_ENGINEERING_PROTOCOL.md'
 SKILLS = ('todorbit-engineering-quality', 'todorbit-regression', 'ultimate-ui-ux',
           'todorbit-app-automation')
+DISABLED_MCP = ('browse', 'local_v2')
 REVIEWER = 'reviewer'
 AGENT_CASES = {
     'build': (
@@ -43,11 +44,13 @@ AGENT_CASES = {
         ('external_directory', '~/AppData/Local/Temp/*', 'allow'),
         ('external_directory', '~/.codex/worktrees/*', 'allow'),
         ('shell', 'git push', 'ask'),
+        ('skill', 'local-todorbit', 'deny'),
     ),
     'plan': (
         ('edit', 'lib/main.dart', 'deny'),
         ('shell', 'git status', 'allow'),
         ('shell', 'git push --force origin main', 'deny'),
+        ('skill', 'local-todorbit', 'deny'),
     ),
     REVIEWER: (
         ('read', 'docs/TESTING.md', 'allow'),
@@ -69,6 +72,7 @@ AGENT_CASES = {
         ('webfetch', 'https://opencode.ai/docs/', 'deny'),
         ('subagent', 'general', 'deny'),
         ('skill', 'ultimate-ui-ux', 'allow'),
+        ('skill', 'local-todorbit', 'deny'),
     ),
 }
 
@@ -141,15 +145,31 @@ def main(require_cli=False):
         project = next((entry for entry in documents
                         if Path(entry.get('path', '')).resolve() == (ROOT / 'opencode.json').resolve()),
                        None)
+        project_info = (project or {}).get('info') or {}
         if (ROOT / 'opencode.json').resolve() not in sources or project is None:
             errors.append('project opencode.json is not an active configuration document')
-        elif PROTOCOL not in ((project.get('info') or {}).get('instructions') or []):
+        elif PROTOCOL not in (project_info.get('instructions') or []):
             errors.append(f'project opencode.json does not load {PROTOCOL}')
+        if project_info.get('default_agent') != 'build':
+            errors.append(f"default agent is {project_info.get('default_agent')!r}, not 'build'")
         try:
             config = json.loads((ROOT / 'opencode.json').read_text(encoding='utf-8'))
         except (OSError, ValueError) as error:
             errors.append(f'opencode.json cannot be read live: {error}')
             config = {'permissions': []}
+        live_mcp = project_info.get('mcp') or {}
+        live_servers = live_mcp.get('servers') if isinstance(live_mcp, dict) else None
+        for name in DISABLED_MCP:
+            server = (live_servers or {}).get(name) if isinstance(live_servers, dict) else None
+            if not isinstance(server, dict) or server.get('disabled') is not True:
+                errors.append(f'project MCP server {name} is not configured disabled in live config')
+        mcp_result = run(cli, 'api', 'mcp.list', '--param', f'location[directory]={ROOT}')
+        mcp_status = {entry.get('name'): (entry.get('status') or {}).get('status')
+                      for entry in mcp_result.get('data', [])}
+        for name in DISABLED_MCP:
+            if mcp_status.get(name) != 'disabled':
+                errors.append(f'project MCP server {name} live status is '
+                              f'{mcp_status.get(name)!r}, not disabled')
         agents = run(cli, 'debug', 'agents')
         by_id = {agent.get('id'): agent for agent in agents}
         build = by_id.get('build')
@@ -202,10 +222,10 @@ def main(require_cli=False):
             print(error)
         print(f'OpenCode live discovery: {len(errors)} errors')
         return 1
-    print(f"OpenCode live discovery: {len(SKILLS)} canonical skills, build/plan agents, "
-          f"{len(config.get('permissions', []))} project permission rules, the read-only "
-          f"{REVIEWER} subagent and {sum(len(cases) for cases in AGENT_CASES.values())} "
-          'permission cases are active.')
+    print(f"OpenCode live discovery: {len(SKILLS)} canonical skills, build default/plan agents, "
+          f"{len(config.get('permissions', []))} project permission rules, disabled host MCP "
+          f"servers, the read-only {REVIEWER} subagent and "
+          f"{sum(len(cases) for cases in AGENT_CASES.values())} permission cases are active.")
     return 0
 
 

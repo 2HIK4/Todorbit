@@ -22,13 +22,28 @@ OpenCode loads the following automatically:
   location as a project compatibility source, so the canonical
   `todorbit-engineering-quality`, `todorbit-regression`, `ultimate-ui-ux`
   and `todorbit-app-automation` skills are discovered without a `.opencode/skills` copy.
-- Global compatibility skills in `~/.agents/skills`; project definitions take
-  precedence by skill ID.
+- Global compatibility skills in `~/.agents/skills`; the canonical `.agents/skills`
+  definitions remain the shared Todorbit collection for OpenCode and Codex.
+  Project permissions deny `local-*`, so conflicting OpenCode-only local skills
+  are hidden from the model and cannot load. Useful generic skills remain
+  available unless an owner explicitly changes that policy.
 - Built-in `build`, `plan`, `general` and `explore` agents, plus the project
-  `reviewer` subagent. Todorbit uses `build` for implementation, `plan` for
-  planning, `explore` for broad read-only investigation, and `reviewer` for
-  independent read-only review. `plan` can still run permission-controlled shell
-  commands, so it is not the strict review boundary.
+  `reviewer` subagent. `default_agent` is `build`: Build edits files, while Plan
+  explores and plans without editing ordinary project files and remains useful
+  only when read-only planning is requested. Todorbit uses `explore` only for
+  large read-only investigations where delegation is worth the extra context,
+  and `reviewer` for warranted independent review. `plan` can still run
+  permission-controlled shell commands, so it is not the strict review boundary.
+- Two host-global MCP servers, `browse` and `local_v2`, are disabled for this
+  project by explicit `disabled: true` entries under `mcp.servers` in
+  `opencode.json`. A project server definition replaces the global object, so
+  the disabled entries carry placeholder commands rather than host-specific
+  paths. OpenCode does not connect these servers or advertise their tools while
+  disabled. To use one explicitly, temporarily replace its placeholder command
+  with the local server command (plus any required `cwd`/`environment`) and set
+  `disabled` to `false`; revert afterward. Do not modify global configuration or
+  global skills. No paid model or reasoning variant is pinned in repository
+  configuration.
 
 `CLAUDE.md` and `GEMINI.md` remain one-line imports for their native clients.
 OpenCode does not need an adapter file and does not read those imports when
@@ -59,21 +74,37 @@ edits. It inherits the parent's model; no paid model is configured.
   summarized. Record durable decisions, blockers and next actions in
   [Progress](PROGRESS.md) and [Deferred verification](DEFERRED_VERIFICATION.md)
   for long or interrupted work.
-- Use focused searches and the `explore` subagent for large investigations.
-  Delegate a diff to `reviewer` when independent review is warranted. Do not
-  launch subagents automatically for small edits.
-- Use `tools/dev/verify.ps1 -Plan` before running a mode, reuse valid receipts in
-  the [test ledger](TEST_RUN_LEDGER.md), and report test output once. Avoid
-  polling or repeating an unchanged suite.
-- The three ambient instruction files measured about 14.7 KB, roughly 3.7k
-  tokens at four characters per token, before the session system prompt. Skill
-  bodies are not part of that baseline. Keep new guidance routed to its owning
-  document instead of expanding all three files.
-- This host lists `opencode/deepseek-v4.1-flash-free`; the repository does not
-  pin a model, so the user's selected model remains in effect. No paid model or
-  paid dependency is configured.
-- No custom compaction thresholds, model limits or token limits are configured;
-  the defaults remain until measured evidence justifies a change.
+- Keep single-agent execution as the default. Use `explore` only for a large
+  read-only investigation where the parent would otherwise load many files, and
+  use `reviewer` only when independent review is warranted. Subagents duplicate
+  ambient instructions and tool schemas and start with cold caches; do not launch
+  them automatically for routine edits. Load relevant canonical skills on demand
+  and use the lowest capable reasoning effort, reserving High for complex or
+  high-risk work.
+- Use the public launcher `.\tools\dev\dev.ps1` in PowerShell: preview with
+  `verify <mode> -Plan`, execute the selected scope, and add `-Json` for one
+  compact summary containing status, scope, evidence reuse, receipt/log paths and
+  failure recovery pointers. Full diagnostic logs and existing exit codes remain
+  intact. Reuse valid receipts in the [test ledger](TEST_RUN_LEDGER.md), and
+  report test output once. Avoid polling or repeating an unchanged suite.
+- Keep the ambient instruction set limited to the three loaded instruction files:
+  global `AGENTS.md`, project `AGENTS.md` and the protocol. Do not add stale byte
+  counts here; measure the actual files when evaluating instruction size. Skill
+  bodies are not part of that baseline. Route detailed guidance to its owning
+  document or canonical skill instead of expanding all three files.
+- The repository does not pin a model or variant; manual selection remains in
+  effect. Use paid `deepseek/deepseek-flash` with `high` reasoning for complex or
+  high-risk implementation and lower variants only when the task allows. Preserve
+  session continuation (`--continue`/`--session`) and automatic provider caching
+  when useful. Do not enable prompt-cache warming by default.
+- No custom compaction thresholds, model limits, warming or tool-output limits
+  are configured; OpenCode defaults remain until measured evidence justifies a
+  change. The project-level skill and MCP hiding above is separate from those
+  runtime defaults.
+- Use the [development efficiency benchmark plan](DEVELOPMENT_EFFICIENCY_BENCHMARK.md)
+  for the bounded four-session baseline/optimized comparison. It uses existing
+  OpenCode telemetry and TDAT evidence; future Low-versus-High and subagent
+  evaluations remain unapproved until measured evidence exists.
 
 ## Commands
 
@@ -126,18 +157,20 @@ Run these from the repository root:
 ```powershell
 python tools/dev/check-docs.py
 python tools/dev/check-opencode.py --require-cli
-./tools/dev/verify.ps1 -Mode Governance
+.\tools\dev\dev.ps1 verify governance
 ```
 
 The static check validates the loader, canonical skill routes, required safety
-rules and rule ordering. The live check uses the running OpenCode service to
-confirm that `opencode.json` and its protocol instruction are active, every
-project approval rule reaches the `build` agent, the `reviewer` subagent is
-registered, the canonical skills resolve to this repository, and `build`, `plan`
-and `reviewer` carry the expected effective rules. The live check also evaluates
-representative permission cases without invoking a model or executing a tool. It
-skips explicitly when no OpenCode CLI is installed; use `--require-cli` for a
-local release checkpoint. This integration was verified with OpenCode 2.4.5 on
+rules, project skill/MCP restrictions and rule ordering. The live check uses the
+running OpenCode service to confirm that `opencode.json` and its protocol
+instruction are active, Build is the default agent, every project approval rule
+reaches the `build` agent, the `reviewer` subagent is registered, the canonical
+skills resolve to this repository, conflicting `local-*` skills and the
+project-disabled MCP servers are hidden or disabled, and `build`, `plan` and
+`reviewer` carry the expected effective rules. It also evaluates representative
+permission cases without invoking a model or executing a tool. It skips
+explicitly when no OpenCode CLI is installed; use `--require-cli` for a local
+release checkpoint. This integration was verified with OpenCode 2.5.1 on
 Windows 11; re-run the live check after an upgrade.
 
 Useful direct checks:
@@ -145,19 +178,27 @@ Useful direct checks:
 ```powershell
 opencode debug config
 opencode debug agents
-opencode api skill.list --param 'location[directory]=D:\AI_Projects\life_manager'
+opencode api skill.list --param "location[directory]=$PWD"
+opencode api mcp.list --param "location[directory]=$PWD"
 ```
+
+`skill.list` is the registry view; effective agent permissions determine what is
+advertised at a model step. A temporary session in this repository confirmed
+that its raw context contains no `local-*` skill descriptions and no `browse` or
+`local_v2` tools or instructions. The live check verifies the effective rules and
+MCP disabled states without creating sessions.
 
 ## Permission verification
 
 The live check evaluates ordered rules from the effective `build`, `plan` and
-`reviewer` agents for 46 representative permission cases. These cover normal repository reads and
+`reviewer` agents for 49 representative permission cases. These cover normal repository reads and
 edits, `.env`, signing-material and agent-credential reads, production-profile
 reads and edits, external-directory, temporary-path and worktree access, `git
 status`, bare and normal pushes, force pushes, release creation, recursive
-deletion, and the reviewer's edit, shell, grep, web, external, subagent and
-credential restrictions. This verifies effective configuration precedence; it
-does not click the client's approval UI or execute a command.
+deletion, `local-*` skill hiding, and the reviewer's edit, shell, grep, web,
+external, subagent and credential restrictions. This verifies effective
+configuration precedence; it does not click the client's approval UI or execute
+a command.
 
 The following interactive checks require owner participation and remain
 unverified until performed in a disposable profile:
@@ -180,7 +221,10 @@ needed. Do not restart the background service merely to apply config.
 ## Maintenance
 
 - Add a canonical skill under `.agents/skills/<id>/SKILL.md` with matching
-  `name` and `description` frontmatter. Do not copy it into `.opencode/skills`.
+  `name` and `description` frontmatter. Do not copy it into `.opencode/skills`
+  or create a second Todorbit skill collection. Keep project-only hiding for
+  `local-*` skills and the disabled MCP server entries synchronized with the
+  static and live governance checks.
 - When adding or changing a permission boundary, update both `opencode.json` and
   the required-rule list, reviewer-deny list or ordering assertions in
   `tools/dev/check-docs.py`, then extend the live cases in

@@ -27,6 +27,9 @@ ROOT_ROUTES = {
 ADAPTERS = ('CLAUDE.md', 'GEMINI.md')
 OPENCODE = 'opencode.json'
 OPENCODE_SCHEMA = 'https://opencode.ai/config.json'
+OPENCODE_DEFAULT_AGENT = 'build'
+OPENCODE_DISABLED_MCP = ('browse', 'local_v2')
+OPENCODE_SKILL_DENY = ('skill', 'local-*', 'deny')
 OPENCODE_REVIEWER = 'reviewer'
 OPENCODE_REVIEWER_ALLOWS = (
     ('read', '*', 'allow'),
@@ -57,6 +60,7 @@ OPENCODE_REVIEWER_DENIES = (
     ('read', '~/.config/opencode/service.json', 'deny'),
     ('read', '~/.codex/auth.json', 'deny'),
     ('read', '~/.gemini/oauth_creds.json', 'deny'),
+    OPENCODE_SKILL_DENY,
 )
 OPENCODE_REQUIRED_RULES = (
     ('external_directory', '*', 'ask'),
@@ -97,11 +101,13 @@ OPENCODE_REQUIRED_RULES = (
     ('shell', 'gh release delete*', 'deny'),
     ('shell', 'dart pub publish*', 'deny'),
     ('shell', 'flutter pub publish*', 'deny'),
+    OPENCODE_SKILL_DENY,
 )
 DEFAULTS = (
     'AGENTS.md', PROTOCOL, 'CONTRIBUTING.md', 'docs/ARCHITECTURE_MAP.md',
     'docs/ARCHITECTURE.md', 'docs/CODEX_WORKFLOW.md', 'docs/DEVELOPMENT.md',
-    OPENCODE_GUIDE, '.github/PULL_REQUEST_TEMPLATE.md', 'docs/TESTING.md',
+    OPENCODE_GUIDE, 'docs/DEVELOPMENT_EFFICIENCY_BENCHMARK.md',
+    '.github/PULL_REQUEST_TEMPLATE.md', 'docs/TESTING.md',
     'README.md', 'SECURITY.md', 'docs/INSTALLATION.md', 'docs/FEATURES.md',
     'docs/OPEN_SOURCE_EVIDENCE.md', 'docs/OPEN_SOURCE_READINESS.md',
     'docs/PLATFORM_SUPPORT.md', 'docs/CONTRIBUTOR_TASKS.md',
@@ -225,6 +231,8 @@ def validate_opencode(root):
     errors = []
     if config.get('$schema') != OPENCODE_SCHEMA:
         errors.append(f'{filename}: expected $schema {OPENCODE_SCHEMA}')
+    if config.get('default_agent') != OPENCODE_DEFAULT_AGENT:
+        errors.append(f'{filename}: default_agent must be {OPENCODE_DEFAULT_AGENT}')
     for legacy in ('permission', 'bash', 'task'):
         if legacy in config:
             errors.append(f'{filename}: {legacy}: legacy V1 field; use permissions, shell and subagent')
@@ -275,6 +283,24 @@ def validate_opencode(root):
         if sensitive and any(rule[0] == '*' and rule[1] == '*' and rule[2] == 'allow'
                              for rule in rules[max(sensitive) + 1:]):
             errors.append(f'{filename}: broad allow rule must not follow safety rules')
+    mcp_servers = ((config.get('mcp') or {}).get('servers')
+                   if isinstance(config.get('mcp'), dict) else None)
+    if not isinstance(mcp_servers, dict):
+        errors.append(f'{filename}: mcp.servers must explicitly disable {", ".join(OPENCODE_DISABLED_MCP)}')
+    else:
+        for name in OPENCODE_DISABLED_MCP:
+            server = mcp_servers.get(name)
+            if not isinstance(server, dict):
+                errors.append(f'{filename}: missing disabled MCP server {name}')
+                continue
+            if server.get('disabled') is not True:
+                errors.append(f'{filename}: MCP server {name} must use disabled: true')
+            if 'enabled' in server:
+                errors.append(f'{filename}: MCP server {name} must use disabled, not enabled')
+            command = server.get('command')
+            if server.get('type') != 'local' or not isinstance(command, list) or not command or not all(
+                    isinstance(item, str) and item for item in command):
+                errors.append(f'{filename}: MCP server {name} needs a local placeholder command')
     agents = config.get('agents')
     if not isinstance(agents, dict) or not isinstance(agents.get(OPENCODE_REVIEWER), dict):
         errors.append(f'{filename}: missing read-only {OPENCODE_REVIEWER} subagent')

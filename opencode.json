@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "default_agent": "build",
   "instructions": [
     "docs/TODORBIT_ENGINEERING_PROTOCOL.md"
   ],
@@ -102,8 +103,15 @@
     { "action": "shell", "resource": "Stop-Computer*", "effect": "deny" },
     { "action": "shell", "resource": "Format-Volume*", "effect": "deny" },
     { "action": "shell", "resource": "Clear-Disk*", "effect": "deny" },
-    { "action": "shell", "resource": "diskpart*", "effect": "deny" }
+    { "action": "shell", "resource": "diskpart*", "effect": "deny" },
+    { "action": "skill", "resource": "local-*", "effect": "deny" }
   ],
+  "mcp": {
+    "servers": {
+      "browse": { "type": "local", "command": ["<configure-local-browse-mcp>"], "disabled": true },
+      "local_v2": { "type": "local", "command": ["<configure-local-v2-mcp>"], "disabled": true }
+    }
+  },
   "agents": {
     "reviewer": {
       "description": "Read-only review of a change for correctness, regressions, security and missing tests.",
@@ -114,6 +122,7 @@
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "glob", "resource": "*", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "local-*", "effect": "deny" },
         { "action": "edit", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "deny" },
         { "action": "external_directory", "resource": "*", "effect": "deny" },

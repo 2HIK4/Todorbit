@@ -294,4 +294,59 @@ function New-VerificationReceipt {
     return $receipt
 }
 
-Export-ModuleMember -Function Extract-FailureDiagnostics, Save-FailureRecord, Get-LastFailure, New-VerificationReceipt, Sanitize-LogContent, Save-RuntimeBlockerReceipt, Save-VerificationCheckpoint, Get-VerificationCheckpoint, Clear-VerificationCheckpoint, Format-VerificationRetry, Get-VerificationRecovery
+function ConvertTo-TdatRepoRelativePath {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$RepoRoot,
+        [string]$Path = ''
+    )
+
+    if (-not $Path) { return '' }
+    $root = [IO.Path]::GetFullPath($RepoRoot)
+    $full = [IO.Path]::GetFullPath($Path)
+    if ($full.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        return $full.Substring($root.Length + 1).Replace('\', '/')
+    }
+    return $full.Replace('\', '/')
+}
+
+function New-VerificationSummary {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$Mode,
+        [ValidateSet('PASS', 'FAIL', 'BLOCKED')][string]$Status = 'PASS',
+        [string]$Feature = '',
+        [string]$Platform = 'None',
+        [string[]]$ChangedPaths = @(),
+        [string[]]$Tests = @(),
+        [object[]]$PlannedSteps = @(),
+        [ValidateSet('reused', 'mixed', 'none', 'not_eligible')][string]$EvidenceReuse = 'not_eligible',
+        [string[]]$Reused = @(),
+        [string]$ReceiptPath = '',
+        [object]$Failure = $null
+    )
+
+    $scope = [ordered]@{}
+    if ($Feature) { $scope.feature = $Feature }
+    if ($Platform -and $Platform -ne 'None') { $scope.platform = $Platform }
+    if ($ChangedPaths.Count -gt 0) { $scope.changedPaths = @($ChangedPaths) }
+    if ($Tests.Count -gt 0) { $scope.tests = @($Tests) }
+    $scope.plannedSteps = @($PlannedSteps | ForEach-Object {
+        "$($_.tool) $($_.arguments -join ' ')".Trim()
+    })
+
+    return [pscustomobject][ordered]@{
+        schemaVersion = 1
+        status = $Status
+        mode = $Mode
+        scope = $scope
+        evidenceReuse = [ordered]@{
+            decision = $EvidenceReuse
+            reused = @($Reused)
+        }
+        receipt = $ReceiptPath
+        failure = $Failure
+    }
+}
+
+Export-ModuleMember -Function Extract-FailureDiagnostics, Save-FailureRecord, Get-LastFailure, New-VerificationReceipt, New-VerificationSummary, ConvertTo-TdatRepoRelativePath, Sanitize-LogContent, Save-RuntimeBlockerReceipt, Save-VerificationCheckpoint, Get-VerificationCheckpoint, Clear-VerificationCheckpoint, Format-VerificationRetry, Get-VerificationRecovery

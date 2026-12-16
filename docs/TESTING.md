@@ -6,10 +6,11 @@ has succeeded. Toolchain/profile setup lives in [Development](DEVELOPMENT.md).
 
 ## TDAT and fallback verification
 
-Use `dev verify changed` when the test scope is uncertain. It computes impact
+Use `.\tools\dev\dev.ps1 verify changed` in PowerShell when the test scope is uncertain. It computes impact
 and reuses matching evidence. A known focused check may run directly. Diagnose
 failures before widening or repeating a run. Use `-Plan` or `-Shadow` when
-investigating the selector, and use CI for its required integration checks.
+investigating the selector, add `-Json` for one compact summary with receipt,
+reuse and failure pointers, and use CI for its required integration checks.
 
 ## Choose checks by changed boundary
 
@@ -121,13 +122,13 @@ See the [canonical worktree policy](TODORBIT_ENGINEERING_PROTOCOL.md#worktree-li
 Run these commands from the repository root with Git, Python and PowerShell.
 
 ```powershell
-.\dev verify governance -Plan
-.\dev verify governance
+.\tools\dev\dev.ps1 verify governance -Plan
+.\tools\dev\dev.ps1 verify governance
 ```
 
 Governance also checks that TDAT repository context commands and examples match
 their [machine-readable metadata](../tools/dev/context_capabilities.json).
-Run `.\dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py`
+Run `.\tools\dev\dev.ps1 verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py`
 for the focused index, ranking, caching and worktree-isolation tests.
 
 The same mode runs in the always-on Docs, Contracts and Security Hygiene job before the dependent Flutter checks. Full includes those
@@ -229,18 +230,18 @@ for sync tests that start and forcibly terminate a Dart worker. It serializes
 workers that share JIT native assets, since Windows holds the SQLite DLL open
 until the worker exits.
 
-The optional helper and TDAT (`.\dev`) preserve these commands and CI as the authority. For routine work, prefer `.\dev impact` and `.\dev verify changed` (with `.\dev verify changed -Shadow` to audit omitted suites); when adding, moving, or deleting tests, update `tools/dev/features.json` and run `.\dev registry --refresh` + `.\dev registry --validate` (enforced by CI via `tools/test_registry_sync.py`):
+The optional helper and TDAT preserve these commands and CI as the authority. In PowerShell use the explicit public launcher `.\tools\dev\dev.ps1` (bare `dev` is not a PowerShell command). For routine work, prefer `impact` and `verify changed` (with `verify changed -Shadow` to audit omitted suites, or `-Json` for a compact summary); when adding, moving, or deleting tests, update `tools/dev/features.json` and run `registry --refresh` + `registry --validate` (enforced by CI via `tools/test_registry_sync.py`):
 
 ```powershell
 # Preview only; explicit test groups are in tools/dev/features.json.
-./tools/dev/verify.ps1 -Mode Feature -Feature drive -Plan
-./tools/dev/verify.ps1 -Mode Quick -ChangedPaths lib/data/profile_fingerprint.dart -Tests test/cloud/cloud_transfer_history_test.dart
-./tools/dev/verify.ps1 -Mode Feature -Feature android-updates
-./tools/dev/verify.ps1 -Mode Full
+.\tools\dev\dev.ps1 verify feature drive -Plan
+.\tools\dev\dev.ps1 verify quick -ChangedPaths lib/data/profile_fingerprint.dart -Tests test/cloud/cloud_transfer_history_test.dart -Json
+.\tools\dev\dev.ps1 verify feature android-updates
+.\tools\dev\dev.ps1 verify full
 # Full host checks plus Windows Release and isolated packaged companion self-test:
-./tools/dev/verify.ps1 -Mode Full -Platform Windows
+.\tools\dev\dev.ps1 verify full -Platform Windows
 # Requires a disposable AVD: existing harness installs test builds into that app.
-./tools/dev/verify.ps1 -Mode Feature -Feature android-updates -Platform Android -Device emulator-5580 -AndroidSdk '<SDK>' -JavaHome '<JDK 21>' -GradleUserHome '<existing cache>'
+.\tools\dev\dev.ps1 verify feature android-updates -Platform Android -Device emulator-5580 -AndroidSdk '<SDK>' -JavaHome '<JDK 21>' -GradleUserHome '<existing cache>'
 python tools/dev/check-docs.py
 python -m unittest discover -s tools -p test_dev_verify.py
 ```

@@ -1,6 +1,20 @@
 # Agent Workflow Efficiency & Context Optimization
 
-This reference guides AI coding agents (Codex, Gemini Antigravity) to operate with maximum context efficiency, precision, and safety in Todorbit.
+This reference guides AI coding agents (Codex, Gemini Antigravity, OpenCode and DeepSeek) to operate with maximum context efficiency, precision, and safety in Todorbit.
+
+---
+
+## 0. Permanent Agent Efficiency Policy
+
+1. **Single-agent by default.** Use one capable agent through implementation and verification. Launch a subagent only for required independent review or when a measured efficiency benefit outweighs duplicated instructions, cold-cache input, repository re-discovery and handoff cost. Do not parallelize routine work speculatively.
+2. **Reasoning effort follows difficulty.** Choose the lowest capability that reliably completes the task. Use High reasoning for complex debugging, architecture, persistence/sync safety, security or high-risk changes; do not lower the shared default or pin a paid model/variant in repository configuration.
+3. **Load relevant skills on demand.** Keep mandatory governance ambient and route detailed guidance through canonical `.agents/skills` entries. Load only the skill and reference sections the task needs; do not paste skill bodies into prompts or duplicate them in other clients.
+4. **Discover before broad reading.** When ownership is unclear, start with `.\tools\dev\dev.ps1 context search '<task>'` or `context <feature>`, then read targeted file ranges and bounded searches. Read named files directly when already known; do not re-read unchanged instructions or source without a new question.
+5. **Compact output, expanded evidence on demand.** Prefer existing `-Json` summaries, `diagnose last -Json`, `status -Json` and targeted log excerpts. Use `verify ... -Json` for the compact status/scope/reuse/receipt/failure summary, then open the referenced receipt or log only when needed. Keep full logs available and never suppress failures to save tokens.
+6. **Deterministic scripts over improvised commands.** Use the public PowerShell launcher `.\tools\dev\dev.ps1` (or `dev.cmd` in Command Prompt) and pass PowerShell arrays through it (`-ChangedPaths a,b`). Do not call `verify.ps1 -File` directly with comma-separated arrays. Prefer existing TDAT commands over reconstructing Git, test or profile operations.
+7. **Targeted verification, then required breadth.** Run the smallest meaningful targeted check while editing, reuse matching evidence, and broaden only for shared behavior, unresolved failures, mandatory critical checks or release gates. Diagnose before retrying; do not repeat unchanged passes, redundant planning, reviews or refactors.
+8. **Preserve context and caching.** Continue a useful session (`--continue` or `--session`) instead of starting over and repeating repository context. Do not force compaction or alter cache settings without measured evidence. Start a fresh session for isolation or a distinct task, not merely because context is long.
+9. **OpenCode modes and tools.** Build edits files; Plan is read-only and should not be used for implementation. Use the project's disabled-by-default MCP configuration unless a task explicitly needs an enabled server. Review is warranted for high-risk or broad changes, not as a routine duplicate pass.
 
 ---
 
@@ -16,7 +30,7 @@ Excessive context consumption degrades agent reasoning, wastes token budget, and
    - Strictly exclude `.dart_tool/`, `build/`, `.buildlog/`, `windows/flutter/ephemeral/`, and dependencies.
 3. **Bounded File Reading**:
    - Inspect specific line ranges with `read_file` rather than reading thousand-line source files in their entirety.
-   - When inspecting test results, read only summary lines and failure traces.
+   - When inspecting test results, read compact JSON summaries first and open only the referenced failure log lines or traces.
 4. **Verify checked-in routes**: When changing instruction discovery or
    developer links, verify the proposed files in a disposable clean Git
    snapshot. A locally present untracked file can mask a broken route in CI.

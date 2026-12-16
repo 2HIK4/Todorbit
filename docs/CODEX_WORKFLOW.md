@@ -83,10 +83,13 @@ physical OS checks for changes and release gates that depend on them.
 
 ## Focused verification examples
 
-`tools/dev/verify.ps1 -Mode Feature -Feature <name> -Plan` previews the commands
+`.\tools\dev\dev.ps1 verify feature <name> -Plan` previews the commands
 without running them. Groups are explicit in `tools/dev/features.json`, not
 inferred from filenames. Add `-ChangedPaths` and `-Tests` for related boundaries
-outside a group. Quick requires both explicitly; Full always runs all host tests.
+outside a group, or `-Json` for one compact machine-readable summary. Quick
+requires both explicitly; Full always runs all host tests. In PowerShell use the
+explicit `.\tools\dev\dev.ps1` launcher for arrays; bare `dev` is not a
+PowerShell command.
 Full platform acceptance adds builds/device work with `-Platform` as documented
 in [Testing](TESTING.md). Default host checks do not claim device acceptance.
 
