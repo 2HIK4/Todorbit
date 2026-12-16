@@ -469,9 +469,11 @@ function Invoke-DevelopmentTaskVerification {
             $before = Get-TaskInputFingerprint $task
             Import-Module (Join-Path $PSScriptRoot 'Session.psm1') -DisableNameChecking
             $dev = Join-Path (Split-Path -Parent $PSScriptRoot) 'dev.ps1'
+            $invocationId = [Guid]::NewGuid().ToString('N')
             $verifyArgs = @(
                 '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$dev,
-                'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json'
+                'verify','changed','-BaselineRef',$task.StartingCommit,'-Force','-Json',
+                '-InvocationId',$invocationId
             )
             $options = @{
                 FilePath=(Get-Command powershell.exe -CommandType Application | Select-Object -First 1).Source
@@ -485,16 +487,48 @@ function Invoke-DevelopmentTaskVerification {
                 $options.InactivityTimeoutSeconds = [Math]::Max(240, $CheckTimeoutSeconds + 30)
             }
             $run = Invoke-BoundedProcess @options -Arguments $verifyArgs
+            $outputLines = $run.Output -split '\r?\n'
+            $summaryLine = $outputLines | Where-Object { $_ -match '^\{"schemaVersion":1,' } | Select-Object -Last 1
+            $summary = if ($summaryLine) { $summaryLine | ConvertFrom-Json }
             if ($run.ExitCode -ne 0 -or $run.Status -ne 'PASS') {
-                $errorJson = $run.Output -split '\r?\n' | Where-Object { $_.StartsWith('{"Error":"TDAT_ERROR"') } | Select-Object -Last 1
-                $reason = if ($errorJson) { ($errorJson | ConvertFrom-Json).Message }
+                $errorJson = $outputLines | Where-Object { $_.StartsWith('{"Error":"TDAT_ERROR"') } | Select-Object -Last 1
+                $reason = if ($summary -and $summary.failure -and $summary.failure.action) { $summary.failure.action }
+                    elseif ($errorJson) { ($errorJson | ConvertFrom-Json).Message }
                 throw "Verifier failed with exit $($run.ExitCode). $reason See $($run.LogFile)."
             }
-            $json = ($run.Output -split '\r?\n' | Where-Object { $_.StartsWith('{"SchemaVersion":') } | Select-Object -Last 1)
-            $receipt = if ($json) { $json | ConvertFrom-Json }
+            $json = ($outputLines | Where-Object { $_.StartsWith('{"SchemaVersion":') } | Select-Object -Last 1)
+            $receipt = if ($summary) {
+                if ($summary.status -eq 'BLOCKED' -or -not $summary.receipt) { $null }
+                else {
+                    $worktreeRoot = [IO.Path]::GetFullPath($task.Worktree).TrimEnd('\','/')
+                    $receiptPath = if ([IO.Path]::IsPathRooted($summary.receipt)) { [IO.Path]::GetFullPath($summary.receipt) }
+                        else { [IO.Path]::GetFullPath((Join-Path $task.Worktree $summary.receipt)) }
+                    $expectedRoot = [IO.Path]::GetFullPath((Join-Path $task.Worktree '.buildlog/verify')) + [IO.Path]::DirectorySeparatorChar
+                    if (-not $receiptPath.StartsWith($expectedRoot, [StringComparison]::OrdinalIgnoreCase) -or
+                        -not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
+                        throw 'Verifier receipt path is invalid or missing.'
+                    }
+                    for ($component = $receiptPath; $component -and $component.Length -gt $worktreeRoot.Length;
+                         $component = Split-Path -Parent $component) {
+                        $item = Get-Item -LiteralPath $component -Force
+                        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                            throw 'Verifier receipt path traverses a reparse point.'
+                        }
+                    }
+                    $loadedReceipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+                    if ([string]$loadedReceipt.invocationId -ne $invocationId) {
+                        throw 'Verifier receipt does not belong to this verification invocation.'
+                    }
+                    $loadedReceipt
+                }
+            } elseif ($json) { $json | ConvertFrom-Json }
             $after = Get-TaskInputFingerprint $task
             if ($before -ne $after) { throw 'Inputs changed during task verification.' }
-            if ($receipt.SchemaVersion -eq 1 -and $receipt.Scope -eq 'Changed' -and
+            if ($summary -and $summary.status -eq 'BLOCKED') {
+                $task.VerificationStatus = 'Blocked'
+                $task.OutstandingFailures = @($task.OutstandingFailures | Where-Object Gate -ne 'changed-verification') +
+                    [pscustomobject]@{ Gate='changed-verification'; Reason='No applicable checks were selected.' }
+            } elseif ($receipt -and $receipt.SchemaVersion -eq 1 -and $receipt.Scope -eq 'Changed' -and
                 $receipt.OverallOutcome -eq 'BLOCKED' -and @($receipt.RequiredChecks).Count -eq 0) {
                 $task.VerificationStatus = 'Blocked'
                 $task.OutstandingFailures = @($task.OutstandingFailures | Where-Object Gate -ne 'changed-verification') +

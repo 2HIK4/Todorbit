@@ -61,7 +61,12 @@ class RepositoryFixture(unittest.TestCase):
             self.write(filename, '@./AGENTS.md\n')
         self.write(CHECK.OPENCODE, json.dumps({
             '$schema': CHECK.OPENCODE_SCHEMA,
+            'default_agent': CHECK.OPENCODE_DEFAULT_AGENT,
             'instructions': [CHECK.PROTOCOL],
+            'mcp': {'servers': {
+                name: {'type': 'local', 'command': [f'<configure-{name}>'], 'disabled': True}
+                for name in CHECK.OPENCODE_DISABLED_MCP
+            }},
             'permissions': [
                 {'action': action, 'resource': resource, 'effect': effect}
                 for action, resource, effect in CHECK.OPENCODE_REQUIRED_RULES
@@ -260,6 +265,32 @@ class OpenCodeTests(RepositoryFixture):
         self.write_config(config)
         self.assertIn(f'{CHECK.OPENCODE}: instructions must load {CHECK.PROTOCOL}', self.validate())
 
+    def test_requires_build_default_and_disabled_host_mcp_servers(self):
+        config = self.config()
+        config['default_agent'] = 'plan'
+        del config['mcp']['servers']['browse']
+        config['mcp']['servers']['local_v2'] = {
+            'type': 'local', 'command': ['python'], 'enabled': False,
+        }
+        self.write_config(config)
+        errors = self.validate()
+        self.assertIn('opencode.json: default_agent must be build', errors)
+        self.assertIn('opencode.json: missing disabled MCP server browse', errors)
+        self.assertTrue(any('local_v2 must use disabled: true' in error for error in errors))
+        self.assertTrue(any('local_v2 must use disabled, not enabled' in error for error in errors))
+
+    def test_requires_project_local_skill_hiding_for_agents(self):
+        config = self.config()
+        config['permissions'][:] = [rule for rule in config['permissions']
+                                    if rule != {'action': 'skill', 'resource': 'local-*', 'effect': 'deny'}]
+        reviewer = config['agents'][CHECK.OPENCODE_REVIEWER]['permissions']
+        reviewer[:] = [rule for rule in reviewer
+                       if rule != {'action': 'skill', 'resource': 'local-*', 'effect': 'deny'}]
+        self.write_config(config)
+        errors = self.validate()
+        self.assertTrue(any('missing permission rule skill local-* deny' in error for error in errors))
+        self.assertIn('opencode.json: reviewer missing permission rule skill local-* deny', errors)
+
     def test_requires_release_credential_and_external_directory_rules(self):
         for required in (
             ('shell', 'gh release create*', 'deny'),
@@ -450,6 +481,16 @@ class ReceiptTests(RepositoryFixture):
         self.assertEqual(len(receipts), 1, result.stdout + result.stderr)
         return result, json.loads(receipts[0].read_text(encoding='utf-8-sig'))
 
+    def run_governance_json(self):
+        result = subprocess.run(
+            [SHELL, '-NoProfile', '-NonInteractive', '-File',
+             str(self.root / 'tools/dev/verify.ps1'), '-Mode', 'Governance', '-Json'],
+            cwd=self.root, capture_output=True, text=True, timeout=30,
+        )
+        receipts = list(self.root.glob('.buildlog/verify/*/result.json'))
+        self.assertEqual(len(receipts), 1, result.stdout + result.stderr)
+        return result, json.loads(result.stdout), json.loads(receipts[0].read_text(encoding='utf-8-sig'))
+
     def test_complete_governance_receipt_records_all_commands(self):
         result, receipt = self.run_governance()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -462,6 +503,41 @@ class ReceiptTests(RepositoryFixture):
         self.assertEqual(receipt['source'], self.git('rev-parse', 'HEAD').stdout.decode().strip())
         self.assertTrue(receipt['dirty'])
         self.assertTrue(receipt['finishedAt'])
+
+    def test_compact_json_success_summary_preserves_receipt_and_logs(self):
+        result, summary, receipt = self.run_governance_json()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(summary['schemaVersion'], 1)
+        self.assertEqual(summary['status'], 'PASS')
+        self.assertEqual(summary['mode'], 'Governance')
+        self.assertEqual(len(summary['scope']['plannedSteps']), 4)
+        self.assertEqual(summary['evidenceReuse'], {'decision': 'not_eligible', 'reused': []})
+        self.assertIsNone(summary['failure'])
+        self.assertFalse(Path(summary['receipt']).is_absolute())
+        self.assertTrue((self.root / summary['receipt']).is_file())
+        self.assertEqual(len(receipt['steps']), 4)
+        self.assertTrue(all(step['status'] == 'PASS' and step['exitCode'] == 0
+                            and Path(step['log']).is_file() for step in receipt['steps']))
+        self.assertEqual(receipt['status'], 'passed')
+
+    def test_compact_json_failure_summary_keeps_exit_code_diagnostics_and_retry(self):
+        self.write('tools/dev/features.json', 'not JSON')
+        result, summary, receipt = self.run_governance_json()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(summary['status'], 'FAIL')
+        self.assertEqual(summary['mode'], 'Governance')
+        failure = summary['failure']
+        self.assertEqual(failure['kind'], 'CHECK_FAILURE')
+        self.assertTrue(failure['action'])
+        self.assertIn('verify governance', failure['retryCommand'])
+        self.assertNotEqual(failure['exitCode'], 0)
+        self.assertFalse(Path(failure['log']).is_absolute())
+        self.assertIn('tools/dev/features.json', read_log(self.root / failure['log']))
+        self.assertTrue((self.root / summary['receipt']).is_file())
+        self.assertEqual(len(receipt['steps']), 1)
+        self.assertNotEqual(receipt['steps'][0]['exitCode'], 0)
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertNotIn('-Resume', failure['retryCommand'])
 
     def test_broken_catalog_fails_and_cannot_claim_the_later_checks_ran(self):
         self.write('tools/dev/features.json', 'not JSON')

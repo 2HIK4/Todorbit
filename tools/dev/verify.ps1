@@ -10,6 +10,7 @@ param(
   [string]$GradleUserHome = $env:GRADLE_USER_HOME,
   [switch]$AllowDebugDowngrade,
   [switch]$Plan,
+  [switch]$Json,
   [switch]$Resume,
   [switch]$FreshEvidence,
   [ValidateRange(1, 86400)][int]$TimeoutSeconds = 180,
@@ -237,7 +238,7 @@ try {
       if ($cached) {
         $reusedSuites.Add($unit.suiteTarget)
         $receipt.skipped++
-        Write-Output "[REUSED] $($unit.suiteTarget) ($($unitFp.CompositeFingerprint.Substring(0,8)))"
+        if (-not $Json) { Write-Output "[REUSED] $($unit.suiteTarget) ($($unitFp.CompositeFingerprint.Substring(0,8)))" }
         continue
       }
     }
@@ -245,7 +246,7 @@ try {
     $safeSuffix = [IO.Path]::GetFileNameWithoutExtension($unit.tool)
     if ($unit.suiteTarget) { $safeSuffix = "$safeSuffix-$([IO.Path]::GetFileNameWithoutExtension($unit.suiteTarget))" }
     $log = Join-Path $logRoot "$($results.Count)-$safeSuffix.log"
-    Write-Output "$($unit.tool) $($unit.arguments -join ' ')"
+    if (-not $Json) { Write-Output "$($unit.tool) $($unit.arguments -join ' ')" }
 
     $unitTimeout = if ($unit.tool -match 'powershell' -or ($unit.suiteTarget -and $unit.suiteTarget -eq 'test')) { [math]::Max($TimeoutSeconds, 600) } elseif ($unit.tool -eq 'git' -or $unit.tool -eq 'dart') { 90 } else { $TimeoutSeconds }
     $unitIdle = if ($unit.tool -match 'powershell' -or ($unit.suiteTarget -and $unit.suiteTarget -eq 'test')) { [math]::Max($InactivityTimeoutSeconds, 300) } else { [math]::Min($unitTimeout, $InactivityTimeoutSeconds) }
@@ -271,7 +272,7 @@ try {
       if ($runRes.ExitCode -eq 0 -or -not $isLockRetryable -or $attempt -gt $MaxRetries) {
         break
       }
-      Write-Output "[TDAT-RETRY] Detected transient repo asset lock ($attempt/$MaxRetries); inspecting and cleaning repo-scoped workers before retry..."
+      if (-not $Json) { Write-Output "[TDAT-RETRY] Detected transient repo asset lock ($attempt/$MaxRetries); inspecting and cleaning repo-scoped workers before retry..." }
       $diagPre = Get-RepoWorkerDiagnostics -RepoRoot $repo
       foreach ($w in $diagPre.RepoWorkers) {
         if ($w.Name -match '^(dart|flutter_tester)\.exe$') {
@@ -306,14 +307,46 @@ try {
     }
 
     Write-Receipt
-    Write-Output "status=$($runRes.Status) exit=$code seconds=$($runRes.DurationSeconds) log=$log"
-    Get-Content -LiteralPath $log -Tail $(if ($code) {20} else {3})
+    if (-not $Json) {
+      Write-Output "status=$($runRes.Status) exit=$code seconds=$($runRes.DurationSeconds) log=$log"
+      Get-Content -LiteralPath $log -Tail $(if ($code) {20} else {3})
+    }
     if ($code) { $failed = $true; break }
   }
   $receipt.status = if ($failed) { 'failed' } else { 'passed' }
   $receipt.finishedAt = [DateTimeOffset]::UtcNow.ToString('o')
   Write-Receipt
+  if ($Json) {
+    $eligibleDartSuites = @($execUnits | Where-Object { $_.suiteTarget -match '\.dart$' }).Count
+    $reuseDecision = if ($eligibleDartSuites -eq 0) { 'not_eligible' }
+      elseif ($reusedSuites.Count -eq 0) { 'none' }
+      elseif ($reusedSuites.Count -ge $eligibleDartSuites) { 'reused' }
+      else { 'mixed' }
+    $summaryFailure = $null
+    if ($failed) {
+      $failedStep = @($receipt.steps | Where-Object { $_.exitCode -ne 0 }) | Select-Object -Last 1
+      $summaryFailure = [ordered]@{
+        kind = $receipt.recovery.Kind
+        action = $receipt.recovery.Action
+        retryCommand = $receipt.retryCommand
+        step = if ($failedStep) { "$($failedStep.tool) $($failedStep.arguments -join ' ')" } else { $null }
+        exitCode = if ($failedStep) { $failedStep.exitCode } else { $null }
+        log = if ($failedStep) { ConvertTo-TdatRepoRelativePath -RepoRoot $repo -Path $failedStep.log } else { $null }
+      }
+    }
+    $summary = New-VerificationSummary -Mode $Mode -Status $(if ($failed) { 'FAIL' } else { 'PASS' }) `
+      -Feature $Feature -Platform $Platform -ChangedPaths $ChangedPaths -Tests $Tests `
+      -PlannedSteps $steps -EvidenceReuse $reuseDecision -Reused $reusedSuites.ToArray() `
+      -ReceiptPath (ConvertTo-TdatRepoRelativePath -RepoRoot $repo -Path $receiptPath) -Failure $summaryFailure
+    $summary | ConvertTo-Json -Depth 8 -Compress
+  }
   if ($failed) {
-    throw "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
+    $message = "Verification $($receipt.recovery.Kind). Evidence: $receiptPath. $($receipt.recovery.Action) Retry: $retryCommand"
+    if ($Json) {
+      $exception = [System.InvalidOperationException]::new($message)
+      $exception.Data['VerificationSummary'] = $true
+      throw $exception
+    }
+    throw $message
   }
 } finally { Pop-Location }

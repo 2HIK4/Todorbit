@@ -40,11 +40,13 @@ An internal or documentation change can finish at its requested integration.
   Run affected critical checks before completion and use required PR CI.
   Keep release acceptance on the release track. Review the diff and run
   `git diff --check`.
-- Use [TDAT](docs/DEVELOPER_AUTOMATION_TOOLKIT.md) where it saves work. For public release work, use the [live release reconciliation](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#live-release-reconciliation) commands and preserve the explicit release ID across handoffs.
-  `dev verify changed` includes impact analysis and evidence reuse.
-  A known focused check can run directly. Use context, doctor, shadow, runtime,
-  screenshot and cleanup commands when they address a concrete need.
-  Update and validate the registry when test or registered source paths change.
+- Use [TDAT](docs/DEVELOPER_AUTOMATION_TOOLKIT.md) where it saves work. In PowerShell invoke `.\tools\dev\dev.ps1` explicitly; bare `dev` is not a PowerShell command.
+  - Discover with `context search '<task>'` or `context capabilities -Json` before broad exploration.
+  - Preview with `verify changed -Plan` (or the focused mode), then execute; add `-Json` for one compact summary with receipt/log and failure recovery pointers.
+  - Diagnose failures with `diagnose last -Json`; checkpoint long or interrupted work with `task` or Progress.
+  - Pass multiple paths as PowerShell arrays through this launcher (`-ChangedPaths a,b`); do not invoke `verify.ps1 -File` with comma lists.
+  - Build edits files; Plan is read-only. Keep execution single-agent by default, load relevant skills on demand, and match reasoning effort to task risk.
+- For public release work, use the [live release reconciliation](docs/DEVELOPER_AUTOMATION_TOOLKIT.md#live-release-reconciliation) commands and preserve the explicit release ID across handoffs. `dev verify changed` includes impact analysis and evidence reuse. A known focused check can run directly. Use context, doctor, shadow, runtime, screenshot and cleanup commands when they address a concrete need. Update and validate the registry when test or registered source paths change.
 - Keep automation non-interactive and bounded. On Windows resolve explicit
   `flutter.bat` and `dart.exe` and keep their toolchain on child PATH. Start
   PowerShell workers with `-NoProfile -NonInteractive`, avoid shell association
@@ -85,9 +87,7 @@ or TDAT context when ownership is unclear.
 - [Engineering quality](.agents/skills/todorbit-engineering-quality/SKILL.md)
   for changes to domain, persistence, Sync, native integration or architecture.
 - [Ultimate UI/UX](.agents/skills/ultimate-ui-ux/SKILL.md) for user-facing work
-  that needs design guidance. Apply the relevant design system rules and reuse
-  shared controls for small edits. Reserve broad audits and independent visual
-  critique for work whose scope warrants them.
+  that needs design guidance; scope audits and visual critique proportionally.
 - [Regression](.agents/skills/todorbit-regression/SKILL.md) for uncertain
   cross-boundary verification or release acceptance.
 - [Application automation](.agents/skills/todorbit-app-automation/SKILL.md)

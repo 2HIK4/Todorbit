@@ -1,6 +1,7 @@
 """Public launcher JSON and argument contracts."""
 import json
 import os
+from pathlib import Path
 import subprocess
 
 from tools.dev.test_task_orchestration import PS, TdatFixture
@@ -33,6 +34,50 @@ class TestPublicLauncherContracts(TdatFixture):
         self.assertNotEqual(resumed.returncode, 0, resumed.stdout)
         self.assertIn('test_first.py', resumed.stdout)
         self.assertIn('FAILED', resumed.stdout)
+
+    def test_verify_json_and_array_arguments_round_trip_through_public_launcher(self):
+        files = ['tools/test_array_alpha.py', 'tools/test_array_beta.py']
+        for name in files:
+            (self.repo / name).write_text(
+                'import unittest\nclass T(unittest.TestCase):\n'
+                f' def test_{Path(name).stem}(self): self.assertTrue(True)\n', encoding='utf-8')
+        scope = ("& ./tools/dev/dev.ps1 verify quick "
+                 "-ChangedPaths @('tools/test_array_alpha.py', 'tools/test_array_beta.py') "
+                 "-Tests @('tools/test_array_alpha.py', 'tools/test_array_beta.py') -Json")
+        result = subprocess.run([*PS, '-Command', f'{scope}; exit $LASTEXITCODE'],
+                                cwd=self.repo, capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary['status'], 'PASS')
+        self.assertEqual(summary['mode'], 'Quick')
+        self.assertEqual(summary['scope']['changedPaths'], files)
+        self.assertEqual(summary['scope']['tests'], files)
+        checks = summary['scope']['plannedSteps']
+        self.assertEqual(len([step for step in checks if step.startswith('python ')]), 2)
+        self.assertEqual(summary['evidenceReuse']['decision'], 'not_eligible')
+        self.assertTrue((self.repo / summary['receipt']).is_file())
+        full_receipt = json.loads((self.repo / summary['receipt']).read_text(encoding='utf-8-sig'))
+        self.assertTrue(all(step['status'] == 'PASS' for step in full_receipt['steps']))
+
+    def test_verify_json_failure_propagates_nonzero_process_exit(self):
+        test_file = self.repo / 'tools/test_json_failure.py'
+        test_file.write_text('import unittest\nclass T(unittest.TestCase):\n'
+                             ' def test_fail(self): self.fail("synthetic json failure")\n',
+                             encoding='utf-8')
+        result = subprocess.run(
+            [*PS, '-File', 'tools/dev/dev.ps1', 'verify', 'quick',
+             '-ChangedPaths', 'tools/test_json_failure.py',
+             '-Tests', 'tools/test_json_failure.py', '-Json'],
+            cwd=self.repo, capture_output=True, text=True, timeout=90)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(summary['status'], 'FAIL')
+        self.assertEqual(summary['mode'], 'Quick')
+        self.assertTrue(summary['failure']['kind'])
+        self.assertTrue(summary['failure']['action'])
+        self.assertTrue(summary['failure']['retryCommand'])
+        self.assertFalse(Path(summary['failure']['log']).is_absolute())
+        self.assertTrue((self.repo / summary['failure']['log']).is_file())
 
     def test_retry_arguments_round_trip_through_windows_powershell(self):
         self.run_ps(r"""
@@ -91,6 +136,36 @@ if (Compare-Object $expected $actual -SyncWindow 0 -CaseSensitive) { throw 'Retr
         output = self.run_ps(retry)
         self.assertIn("test_synthetic_timeout.py", output)
         self.assertIn("status=PASS", output)
+
+    def test_changed_json_summary_success_and_failure_preserve_receipt_and_failure_pointer(self):
+        test_file = self.repo / 'tools/test_changed_summary.py'
+        test_file.write_text('import unittest\nclass T(unittest.TestCase):\n'
+                             ' def test_ok(self): self.assertTrue(True)\n', encoding='utf-8')
+        self.git('add', 'tools/test_changed_summary.py')
+        self.git('-c', 'user.name=TDAT fixture', '-c', 'user.email=fixture@example.invalid',
+                 '-c', 'core.hooksPath=NUL', 'commit', '-qm', 'Add summary fixture')
+        test_file.write_text(test_file.read_text(encoding='utf-8') + '# changed\n', encoding='utf-8')
+        passed = self.dev('verify', 'changed')
+        self.assertEqual(passed['status'], 'PASS')
+        self.assertEqual(passed['mode'], 'Changed')
+        self.assertIn('tools/test_changed_summary.py', passed['scope']['tests'])
+        self.assertIsNone(passed['failure'])
+        self.assertTrue((self.repo / passed['receipt']).is_file())
+
+        test_file.write_text('import unittest\nclass T(unittest.TestCase):\n'
+                             ' def test_fail(self): self.fail("synthetic")\n', encoding='utf-8')
+        failed = self.dev('verify', 'changed', code=1)
+        self.assertEqual(failed['status'], 'FAIL')
+        self.assertEqual(failed['mode'], 'Changed')
+        failure = failed['failure']
+        self.assertEqual(failure['kind'], 'TEST_FAILURE')
+        self.assertTrue(failure['action'])
+        self.assertTrue(failure['retryCommand'])
+        self.assertNotEqual(failure['exitCode'], 0)
+        self.assertFalse(Path(failure['log']).is_absolute())
+        self.assertTrue((self.repo / failure['log']).is_file())
+        self.assertIn('synthetic', (self.repo / failure['log']).read_text(encoding='utf-8-sig'))
+        self.assertEqual(failed['receipt'], '')
 
     def test_missing_task_queries_are_structured_and_nonzero(self):
         for command in ("status", "report"):

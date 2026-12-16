@@ -1,7 +1,7 @@
 # Todorbit Developer Automation Toolkit (TDAT) & AI Engineering Harness
 
-Run `.\dev verify governance -Plan` to preview the instruction, catalogue and
-receipt checks. Run `.\dev verify governance` for a fresh local result. See
+Run `.\tools\dev\dev.ps1 verify governance -Plan` to preview the instruction, catalogue and
+receipt checks. Run `.\tools\dev\dev.ps1 verify governance` for a fresh local result. See
 [Testing](TESTING.md#governance-checks) for scope and hosted evidence.
 
 For staged Smart Import upgrade and verification-only Sandbox commands, see
@@ -25,44 +25,49 @@ The **Todorbit Developer Automation Toolkit (TDAT)** and **AI Engineering Harnes
 
 ## 2. Quick Start & CLI Entry Points
 
-TDAT provides seamless cross-shell entry points:
-- Windows Command Prompt: `dev <command> [options]`
-- PowerShell: `.\dev <command> [options]` or `tools\dev\dev.ps1 <command> [options]`
+TDAT provides cross-shell entry points:
+- Windows Command Prompt: `dev.cmd <command> [options]`
+- PowerShell: `.\tools\dev\dev.ps1 <command> [options]` (canonical; `.\dev.ps1` also forwards to it)
+
+Bare `dev` is not a PowerShell command. Use the explicit public launcher in
+PowerShell examples and pass path arrays directly through it. The remaining
+`dev <command>` table entries name the canonical command; invoke them as
+`.\tools\dev\dev.ps1 <command>` in PowerShell.
 
 ### Common Commands:
 ```powershell
 # Environment and health check
-dev doctor
+.\tools\dev\dev.ps1 doctor
 
 # Current repository, worktree, and host resource status
-dev status
+.\tools\dev\dev.ps1 status
 
 # Generate AI feature context pack before implementing changes
-dev context calendar
+.\tools\dev\dev.ps1 context calendar
 
 # Generate compact repository topology map
-dev repomap
+.\tools\dev\dev.ps1 repomap
 
 # Analyze modified files and run minimal required verification
-dev verify changed
+.\tools\dev\dev.ps1 verify changed
 
 # Run verification mapped to a specific feature
-dev verify feature sync
+.\tools\dev\dev.ps1 verify feature sync
 
 # Generate deterministic synthetic fixture
-dev fixture typical
+.\tools\dev\dev.ps1 fixture typical
 
 # Run offscreen UI layout render and capture screenshot
-dev screenshot workspace-desktop-1080p
+.\tools\dev\dev.ps1 screenshot workspace-desktop-1080p
 
 # Verify Windows x64 PE binaries and package integrity
-dev package
+.\tools\dev\dev.ps1 package
 
 # Execute toolkit efficiency benchmarks
-dev benchmark toolkit
+.\tools\dev\dev.ps1 benchmark toolkit
 
 # Run comprehensive toolkit self-tests
-dev self-test
+.\tools\dev\dev.ps1 self-test
 ```
 
 ---
@@ -345,14 +350,17 @@ are maintainer responsibilities.
 
 ## Repository context
 
-Use `dev context <feature> [-Json]` when you know the feature key. For example,
-`dev context tdat` opens its curated requirements, entry points, and checks.
-Use `dev context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]` when you
-have a task description. Discover both with `dev context capabilities [-Json]`.
+Use `.\tools\dev\dev.ps1 context <feature> [-Json]` when you know the feature
+key. For example, `.\tools\dev\dev.ps1 context tdat` opens its curated
+requirements, entry points, and checks. Use `context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]`
+when you have a task description. Discover both with `context capabilities [-Json]`.
+The equivalent command-name forms are `dev context <feature> [-Json]`,
+`dev context search '<query>' [-Limit 3] [-MaxChars 4000] [-Json]`, and
+`dev context capabilities [-Json]`.
 
 ```powershell
-dev context search 'desktop responsive workspace renderer layout breakpoints'
-dev context capabilities -Json
+.\tools\dev\dev.ps1 context search 'desktop responsive workspace renderer layout breakpoints'
+.\tools\dev\dev.ps1 context capabilities -Json
 ```
 
 Search returns ranked source, symbol, test, documentation, and feature
@@ -402,18 +410,24 @@ still require review for compliance with the capability documentation rule.
 
 ### Verification syntax and recovery
 
-Run `dev help` to list commands and `dev context capabilities -Json` to see
-context and verification syntax, defaults, and examples. Use `-Plan` to
-preview a scope before executing it.
+Run `.\tools\dev\dev.ps1 help` to list commands and
+`.\tools\dev\dev.ps1 context capabilities -Json` to see context and
+verification syntax, defaults, and examples. Use `-Plan` to preview a scope
+before executing it. Add `-Json` for one compact machine-readable summary with
+status, selected scope, evidence reuse decision, receipt/log paths and
+actionable failure recovery. Default output, full logs, receipts and exit codes
+are unchanged; inspect the referenced log or run `diagnose last -Json` for
+details.
 
-- `dev verify quick -ChangedPaths <paths> -Tests <paths> [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-MaxRetries 1] [-Plan] [-Resume] [-FreshEvidence]`
-- `dev verify changed [-BaselineRef <ref>] [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-Plan] [-Resume] [-FreshEvidence]`
+- `dev verify quick -ChangedPaths <paths> -Tests <paths> [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-MaxRetries 1] [-Plan] [-Json] [-Resume] [-FreshEvidence]`
+- `dev verify changed [-BaselineRef <ref>] [-TimeoutSeconds 180] [-InactivityTimeoutSeconds 120] [-Plan] [-Json] [-Resume] [-FreshEvidence]`
 - `dev diagnose last [-Json]`
 
 ```powershell
-dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan
-dev verify changed -Resume
-dev diagnose last -Json
+.\tools\dev\dev.ps1 verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan
+.\tools\dev\dev.ps1 verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -Json
+.\tools\dev\dev.ps1 verify changed -Resume
+.\tools\dev\dev.ps1 diagnose last -Json
 ```
 
 The public launcher forwards verification timeouts. Ordinary steps default to
@@ -423,8 +437,8 @@ and the full Flutter suite retain minimums of 600 seconds total and 300 idle.
 The effective idle limit never exceeds the ordinary step's execution limit.
 Automatic retries remain limited to one recoverable repository lock.
 
-On failure, open the reported receipt or run `dev diagnose last`. Use
-`dev doctor` to investigate tool or environment errors. For an execution
+On failure, open the reported receipt or run
+`.\tools\dev\dev.ps1 diagnose last -Json`. Use `doctor` to investigate tool or environment errors. For an execution
 timeout, inspect the step log and elapsed time. For a stall, check the last
 output and worker diagnostics. For a failed test, inspect the assertion or
 error and retry the same selection after fixing it. Increase timeout values
@@ -534,13 +548,13 @@ Use one command that answers the current question.
 ### Failure Reproduction Workflow:
 ```powershell
 # 1. View failure diagnostics
-dev diagnose last
+.\tools\dev\dev.ps1 diagnose last -Json
 
 # 2. View and copy reproduction command
-dev reproduce
+.\tools\dev\dev.ps1 reproduce
 
 # 3. Fix code and re-verify
-dev verify changed
+.\tools\dev\dev.ps1 verify changed -Json
 ```
 
 ## Todorbit Dev update workflow

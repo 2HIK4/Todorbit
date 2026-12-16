@@ -8,13 +8,13 @@
     performance benchmarks, and safe session cleanup.
 
 .EXAMPLE
-    .\dev help
-    .\dev doctor
-    .\dev status
-    .\dev verify quick -ChangedPaths lib/features/workspace/workspace.dart -Tests test/workspace_test.dart
-    .\dev verify changed
-    .\dev cleanup --dry-run
-    .\dev self-test
+    .\tools\dev\dev.ps1 help
+    .\tools\dev\dev.ps1 doctor
+    .\tools\dev\dev.ps1 status
+    .\tools\dev\dev.ps1 verify quick -ChangedPaths lib/features/workspace/workspace.dart -Tests test/workspace_test.dart
+    .\tools\dev\dev.ps1 verify changed -Json
+    .\tools\dev\dev.ps1 cleanup --dry-run
+    .\tools\dev\dev.ps1 self-test
 #>
 param(
     [Parameter(Position=0)][string]$Command = 'help',
@@ -67,6 +67,7 @@ param(
     [ValidateRange(0, 1)][int]$MaxRetries = 1,
     [switch]$FreshEvidence,
     [string]$WorktreeReport,
+    [string]$InvocationId,
     [string]$Platform = 'None',
     [string]$Scenario,
     [string]$Fixture,
@@ -136,7 +137,8 @@ function Show-Help {
     Write-Host "=================================================================" -ForegroundColor Cyan
     Write-Host "     TODORBIT DEVELOPER AUTOMATION TOOLKIT (TDAT) - CLI         " -ForegroundColor Cyan
     Write-Host "=================================================================" -ForegroundColor Cyan
-    Write-Host "Usage: .\dev <command> [subcommand] [options]" -ForegroundColor White
+    Write-Host "Usage (PowerShell): .\tools\dev\dev.ps1 <command> [subcommand] [options]" -ForegroundColor White
+    Write-Host "Usage (Command Prompt): dev.cmd <command> [subcommand] [options]" -ForegroundColor Gray
     Write-Host ""
     Write-Host "Core Commands:" -ForegroundColor Yellow
     Write-Host "  dev doctor [--repair] [--json]         Inspect environment, toolchains, RAM, locks." -ForegroundColor Gray
@@ -159,10 +161,11 @@ function Show-Help {
     Write-Host "  dev verify governance                         Check engineering governance and record a receipt." -ForegroundColor Gray
     Write-Host "  dev verify full                               Run full repository verification suite." -ForegroundColor Gray
     Write-Host "  dev verify release                            Run mandatory release acceptance checks." -ForegroundColor Gray
-    Write-Host "  -Plan previews verification; -Resume reuses matching eligible Dart evidence outside governance."
+    Write-Host "  -Plan previews verification; -Json emits one compact machine-readable summary; -Resume reuses eligible Dart evidence."
     Write-Host "  -TimeoutSeconds 180 -InactivityTimeoutSeconds 120 -MaxRetries 1 (defaults; see guide for step-specific limits)."
-    Write-Host "  Example: dev verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan"
-    Write-Host "  See dev diagnose last and dev context capabilities -Json for recovery and syntax."
+    Write-Host "  Example: .\tools\dev\dev.ps1 verify quick -ChangedPaths tools/dev/repository_context.py -Tests tools/dev/test_repository_context.py -TimeoutSeconds 240 -Plan"
+    Write-Host "  Example: .\tools\dev\dev.ps1 verify changed -Json"
+    Write-Host "  See diagnose last -Json and context capabilities -Json for recovery and syntax."
     Write-Host ""
     Write-Host "Laboratory & Diagnostics:" -ForegroundColor Yellow
     Write-Host "  dev fixture <name>                     Generate a synthetic workspace." -ForegroundColor Gray
@@ -323,6 +326,7 @@ try {
 
         # If verify changed is requested, use impact analysis, real evidence reuse/save, and optional shadow execution
         if ($sub -eq 'changed') {
+            if ($InvocationId -and $InvocationId -notmatch '^[a-f0-9]{32}$') { throw 'Invalid verification invocation identifier.' }
             if (-not (Get-Command 'Invoke-ImpactAnalysis' -ErrorAction SilentlyContinue)) {
                 throw "Impact analyzer module not loaded. Run 'dev verify quick -ChangedPaths ... -Tests ...' instead."
             }
@@ -335,12 +339,19 @@ try {
             }
             $changedRetry = Format-VerificationRetry -Mode 'changed' -Options $retryOptions
             if ($BaselineRef) { $impactArgs['BaselineRef'] = $BaselineRef }
-            $impact = Invoke-ImpactAnalysis @impactArgs
+            if ($Json) {
+                $impact = (Invoke-ImpactAnalysis @impactArgs -Json | Out-String) | ConvertFrom-Json
+            } else {
+                $impact = Invoke-ImpactAnalysis @impactArgs
+            }
             if ($impact.SelectedTests.Count -eq 0) {
-                Write-Host "No affected tests detected by impact analysis." -ForegroundColor Green
+                if (-not $Json) { Write-Host "No affected tests detected by impact analysis." -ForegroundColor Green }
                 $receipt = New-VerificationReceipt -Scope 'Changed' -SelectionRationale 'No source changes detected'
                 $receipt.OverallOutcome = 'BLOCKED'
-                if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
+                if ($Json) {
+                    $summary = New-VerificationSummary -Mode 'Changed' -Status 'BLOCKED' -Feature $Feature -Platform $Platform -ChangedPaths @($impact.ChangedFiles) -EvidenceReuse 'not_eligible' -ReceiptPath ''
+                    $summary | ConvertTo-Json -Depth 8 -Compress
+                }
                 return
             }
 
@@ -367,7 +378,7 @@ try {
                 }
                 if ($cached -and -not ($Force -or $FreshEvidence)) {
                     $reusedTests.Add($t)
-                    Write-Host " [REUSED] $t (Saved $([math]::Round($cached.DurationSeconds, 1))s from cached evidence: $($fp.CompositeFingerprint.Substring(0,8)))" -ForegroundColor Cyan
+                    if (-not $Json) { Write-Host " [REUSED] $t (Saved $([math]::Round($cached.DurationSeconds, 1))s from cached evidence: $($fp.CompositeFingerprint.Substring(0,8)))" -ForegroundColor Cyan }
                 } else {
                     $preRunFingerprints[$t] = $fp.CompositeFingerprint
                     $dartTestsToRun.Add($t)
@@ -376,13 +387,19 @@ try {
 
             $executedChecks = [Collections.Generic.List[string]]::new()
             $failedChecks = [Collections.Generic.List[string]]::new()
+            $lastFailureBeforeId = $null
+            $lastFailureBefore = Get-LastFailure
+            if ($lastFailureBefore) { $lastFailureBeforeId = $lastFailureBefore.FailureId }
             $totalSw = [Diagnostics.Stopwatch]::StartNew()
+            try {
 
             if ($dartTestsToRun.Count -eq 0 -and $pythonTestsToRun.Count -eq 0 -and $reusedTests.Count -gt 0) {
-                Write-Host ""
-                Write-Host "All $($reusedTests.Count) required verification check(s) matched valid evidence. No execution needed." -ForegroundColor Green
+                if (-not $Json) {
+                    Write-Host ""
+                    Write-Host "All $($reusedTests.Count) required verification check(s) matched valid evidence. No execution needed." -ForegroundColor Green
+                }
             } else {
-                Write-Host "Impact analysis: $($reusedTests.Count) reused, $($dartTestsToRun.Count) Dart suite(s) + $($pythonTestsToRun.Count) Python check(s) to execute." -ForegroundColor White
+                if (-not $Json) { Write-Host "Impact analysis: $($reusedTests.Count) reused, $($dartTestsToRun.Count) Dart suite(s) + $($pythonTestsToRun.Count) Python check(s) to execute." -ForegroundColor White }
             }
 
             # Python dependencies are not fingerprinted. Run these gates again on resume.
@@ -391,13 +408,13 @@ try {
                 $pyTimeout = if ($PSBoundParameters.ContainsKey('TimeoutSeconds')) { $TimeoutSeconds } else { 120 }
                 $pyIdle = if ($PSBoundParameters.ContainsKey('InactivityTimeoutSeconds')) { $InactivityTimeoutSeconds } else { 90 }
                 foreach ($pyTest in $pythonTestsToRun) {
-                    Write-Host "Running Python check: $pyTest" -ForegroundColor Cyan
+                    if (-not $Json) { Write-Host "Running Python check: $pyTest" -ForegroundColor Cyan }
                     $pyArgs = if ($pyTest -match 'check-docs\.py$') { @($pyTest) } else { @('-m', 'unittest', 'discover', '-s', (Split-Path -Parent $pyTest), '-p', (Split-Path -Leaf $pyTest)) }
                     $pyRes = Invoke-BoundedProcess -FilePath $pyExe -Arguments $pyArgs -WorkingDirectory $repoRoot -TimeoutSeconds $pyTimeout -InactivityTimeoutSeconds ([math]::Min($pyTimeout, $pyIdle)) -RepoRoot $repoRoot
                     $executedChecks.Add($pyTest)
                     if ($pyRes.ExitCode -ne 0) {
                         $failedChecks.Add($pyTest)
-                        Write-Host $pyRes.Output -ForegroundColor Red
+                        if (-not $Json) { Write-Host $pyRes.Output -ForegroundColor Red }
                         $recovery = Get-VerificationRecovery -Status $pyRes.Status -Output $pyRes.Output
                         $null = Save-FailureRecord -TestPath $pyTest -Command "python $($pyArgs -join ' ')" -RawLog $pyRes.Output -LogFile $pyRes.LogFile -Status $pyRes.Status -Diagnostics $pyRes.Diagnostics -ExitCode $pyRes.ExitCode -VerificationRetry $changedRetry -Recovery $recovery
                         throw "Python verification $($recovery.Kind) for $pyTest (exit $($pyRes.ExitCode)). Log: $($pyRes.LogFile). $($recovery.Action) Retry: $changedRetry"
@@ -430,7 +447,8 @@ try {
                 if ($Resume) { $verifyArgs['Resume'] = $true }
                 $dartSw = [Diagnostics.Stopwatch]::StartNew()
                 try {
-                    & $verifyScript @verifyArgs
+                    if ($Json) { $null = & $verifyScript @verifyArgs *>&1 }
+                    else { & $verifyScript @verifyArgs }
                 } catch {
                     $dartSw.Stop()
                     foreach ($dt in $dartTestsToRun) { $failedChecks.Add($dt) }
@@ -444,14 +462,20 @@ try {
 
             # Optional real shadow verification (only when explicitly requested via -Shadow)
             if ($Shadow -and -not $Plan) {
-                Write-Host ""
-                Write-Host "Running Verification Shadow Execution (Scope: $ShadowScope)..." -ForegroundColor Magenta
+                if (-not $Json) {
+                    Write-Host ""
+                    Write-Host "Running Verification Shadow Execution (Scope: $ShadowScope)..." -ForegroundColor Magenta
+                }
                 $shadowExec = Invoke-ShadowVerification -SelectedTests $selected -ChangedFiles $changed -Execute -ShadowScope $ShadowScope -ShadowLimit $ShadowLimit
-                Write-Host "Shadow Execution: $($shadowExec.ExecutedShadowTestsCount) omitted suite(s) checked | Missed failures: $($shadowExec.MissedFailures.Count)" -ForegroundColor $(if ($shadowExec.ShadowPassed) { 'Green' } else { 'Red' })
-                Write-Host "Shadow Report: $($shadowExec.ReportPath)" -ForegroundColor Gray
+                if (-not $Json) {
+                    Write-Host "Shadow Execution: $($shadowExec.ExecutedShadowTestsCount) omitted suite(s) checked | Missed failures: $($shadowExec.MissedFailures.Count)" -ForegroundColor $(if ($shadowExec.ShadowPassed) { 'Green' } else { 'Red' })
+                    Write-Host "Shadow Report: $($shadowExec.ReportPath)" -ForegroundColor Gray
+                }
                 if (-not $shadowExec.ShadowPassed) {
-                    foreach ($mf in $shadowExec.MissedFailures) {
-                        Write-Host " [MISSED FAILURE] $($mf.TestPath) (exit $($mf.ExitCode))" -ForegroundColor Red
+                    if (-not $Json) {
+                        foreach ($mf in $shadowExec.MissedFailures) {
+                            Write-Host " [MISSED FAILURE] $($mf.TestPath) (exit $($mf.ExitCode))" -ForegroundColor Red
+                        }
                     }
                     throw "Shadow verification detected $($shadowExec.MissedFailures.Count) failure(s) missed by impact selection. See $($shadowExec.ReportPath)"
                 }
@@ -459,8 +483,37 @@ try {
 
             $totalSw.Stop()
             $receipt = New-VerificationReceipt -Scope 'Changed' -RequiredChecks $selected -ExecutedChecks $executedChecks.ToArray() -ReusedChecks $reusedTests.ToArray() -FailedChecks $failedChecks.ToArray() -TotalDurationSeconds $totalSw.Elapsed.TotalSeconds -SelectionRationale 'Impact analysis with 4-fingerprint evidence verification'
-            if ($Json) { $receipt | ConvertTo-Json -Depth 6 -Compress }
+            if ($Json) {
+                $changedReceiptDir = Join-Path $repoRoot '.buildlog/verify'
+                New-Item -ItemType Directory -Path $changedReceiptDir -Force | Out-Null
+                $changedReceiptPath = Join-Path $changedReceiptDir ('changed-' + (Get-Date -Format 'yyyyMMdd-HHmmss-ffff') + '.json')
+                if ($InvocationId) { $receipt | Add-Member -NotePropertyName invocationId -NotePropertyValue $InvocationId }
+                $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $changedReceiptPath -Encoding UTF8
+                $reuseDecision = if ($selected.Count -eq 0) { 'not_eligible' }
+                    elseif ($reusedTests.Count -eq $selected.Count) { 'reused' }
+                    elseif ($reusedTests.Count -gt 0) { 'mixed' }
+                    else { 'none' }
+                $summary = New-VerificationSummary -Mode 'Changed' -Status 'PASS' -Feature $Feature -Platform $Platform -ChangedPaths $changed -Tests $selected -EvidenceReuse $reuseDecision -Reused @($reusedTests.ToArray()) -ReceiptPath (ConvertTo-TdatRepoRelativePath -RepoRoot $repoRoot -Path $changedReceiptPath)
+                $summary | ConvertTo-Json -Depth 8 -Compress
+            }
             return
+            } catch {
+                if (-not $Json) { throw }
+                $lastFail = Get-LastFailure
+                if ($lastFail -and $lastFail.FailureId -eq $lastFailureBeforeId) { $lastFail = $null }
+                $failure = [ordered]@{
+                    kind = if ($lastFail -and $lastFail.Recovery) { $lastFail.Recovery.Kind } else { 'CHECK_FAILURE' }
+                    action = if ($lastFail -and $lastFail.Recovery) { $lastFail.Recovery.Action } else { $_.Exception.Message }
+                    retryCommand = if ($lastFail -and $lastFail.VerificationRetry) { $lastFail.VerificationRetry } else { $changedRetry }
+                    step = if ($lastFail) { $lastFail.TestPath } else { $null }
+                    exitCode = if ($lastFail) { $lastFail.ExitCode } else { $null }
+                    log = if ($lastFail) { ConvertTo-TdatRepoRelativePath -RepoRoot $repoRoot -Path $lastFail.LogFile } else { $null }
+                }
+                $reuseDecision = if ($reusedTests.Count -gt 0) { 'mixed' } else { 'none' }
+                $summary = New-VerificationSummary -Mode 'Changed' -Status 'FAIL' -Feature $Feature -Platform $Platform -ChangedPaths $changed -Tests $selected -EvidenceReuse $reuseDecision -Reused @($reusedTests.ToArray()) -ReceiptPath '' -Failure $failure
+                $summary | ConvertTo-Json -Depth 8 -Compress
+                exit 1
+            }
         }
 
         $verifyArgs = @{
@@ -472,9 +525,15 @@ try {
         foreach ($name in $verifyOptions.Keys) { $verifyArgs[$name] = $verifyOptions[$name] }
         if ($Feature) { $verifyArgs['Feature'] = $Feature }
         if ($Plan) { $verifyArgs['Plan'] = $true }
+        if ($Json) { $verifyArgs['Json'] = $true }
         if ($Resume) { $verifyArgs['Resume'] = $true }
 
-        & $verifyScript @verifyArgs
+        try {
+            & $verifyScript @verifyArgs
+        } catch {
+            if ($Json -and $_.Exception.Data -and $_.Exception.Data['VerificationSummary']) { exit 1 }
+            throw
+        }
     }
     'diagnose' {
         $lastFail = Get-LastFailure
