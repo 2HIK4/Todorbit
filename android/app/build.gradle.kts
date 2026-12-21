@@ -154,7 +154,7 @@ flutter {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
-    implementation("androidx.core:core:1.17.0")
+    implementation("androidx.core:core:1.20.0")
     "githubImplementation"("com.android.tools.build:apksig:9.1.0")
     "devImplementation"("com.android.tools.build:apksig:9.1.0")
 }
