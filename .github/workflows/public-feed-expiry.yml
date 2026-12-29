@@ -13,6 +13,9 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,4 +26,34 @@ jobs:
           PUBLIC_UPDATE_KEY: ${{ vars.TODORBIT_PUBLIC_UPDATE_KEY }}
         run: |
           python3 -u tools/update-feed.py check-public-expiry \
-            --public-key "$PUBLIC_UPDATE_KEY" --warn-days 5 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+            --public-key "$PUBLIC_UPDATE_KEY" --warn-days 5 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/feed-check.txt"
+      # A red scheduled run is easy to miss. Keep exactly one assigned issue open
+      # while the feed needs attention, and close it when the check passes again.
+      - name: Open or close the renewal issue
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_RESULT: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Public update feed needs attention'
+          issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --app github-actions \
+            --limit 100 --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [ "$CHECK_RESULT" = success ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "The feed check passed again: $RUN_URL"
+            fi
+          elif [ -z "$issue" ]; then
+            {
+              echo 'The scheduled public update feed check failed:'
+              echo
+              sed 's/^/    /' "$RUNNER_TEMP/feed-check.txt" 2>/dev/null || true
+              echo
+              echo "Run: $RUN_URL"
+              echo
+              echo 'Renewal needs the owner signing key. Follow "Renew the public feed" in the release guide.'
+            } > "$RUNNER_TEMP/issue.md"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --assignee "$GITHUB_REPOSITORY_OWNER" --body-file "$RUNNER_TEMP/issue.md"
+          fi

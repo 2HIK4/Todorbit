@@ -487,7 +487,7 @@ def main() -> None:
     signed = commands.add_parser("sign")
     signed.add_argument("--track", choices=("public", "dev"), required=True)
     signed.add_argument("--sequence", type=int, required=True)
-    signed.add_argument("--days", type=int, default=7)
+    signed.add_argument("--days", type=int, default=MAX_VALID_DAYS)
     signed.add_argument("--commit")
     signed.add_argument("--version")
     signed.add_argument("--build", type=int)
